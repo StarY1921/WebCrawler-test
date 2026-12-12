@@ -75,6 +75,7 @@ from .cookie_dialog import CookieDialog
 from ..selector_check import format_report_text, run_selector_check
 from . import effects
 from .backdrop import BackdropCanvas, repaint_all
+from .glass import apply_frost
 from .fx import CompositionChart, PulseDot, Sparkline, lerp_color
 from .guide import GuideWindow
 from .motion import DUR, REDUCED_MOTION, Tween
@@ -288,6 +289,7 @@ class CrawlerApp(
         apply_ui_scale(self.root, self.settings.ui_scale if settings else 1.0)
         apply_theme(self.root)
         self._build_ui()
+        self._set_frost(settings.frosted if settings else True)
         # 上次停在离线示例上：先把本机服务拉起来，选择才能命中
         if self.settings is not None and self.settings.site in (
             DEMO_KEY, DEMO_JSON_KEY
@@ -591,6 +593,8 @@ class CrawlerApp(
             pass
 
     def _on_window_map(self, _event=None) -> None:
+        if _event is not None and _event.widget is not self.root:
+            return
         try:
             if self.root.state() == "iconic":
                 return
@@ -598,6 +602,8 @@ class CrawlerApp(
             return
         # 还原 / 最大化后系统可能重置标题栏，再刷一次深色
         style_window(self.root)
+        # 首次显示或还原时外层 HWND 可能重建。
+        self._set_frost(self.settings.frosted if self.settings else True)
         if not self._ambient_paused:
             return
         self._ambient_paused = False
@@ -970,13 +976,31 @@ class CrawlerApp(
 
         Tween(self.root, 280, frame, ease_out_expo, frame_ms=34).start()
 
+    def _set_frost(self, enabled: bool) -> None:
+        if enabled or self._live_flow.frosted:
+            if apply_frost(self.root, enabled):
+                self._live_flow.frosted = enabled
+        self._live_flow.redraw()
+
+    def _toggle_frost(self, _event=None) -> str:
+        enabled = not self._live_flow.frosted
+        self._set_frost(enabled)
+        if self._live_flow.frosted != enabled:
+            self._toast("当前系统无法切换磨砂效果", WARN)
+            return "break"
+        if self.settings is None:
+            self.settings = self._collect_settings()
+        self.settings.frosted = enabled
+        self._save_settings()
+        return "break"
+
     def _apply_look_preferences(self, settings: Optional[Settings] = None) -> None:
         """设置保存后立即套用动效强度与背景样式，不用重启。"""
         source = settings or self.settings
         if source is not None:
             effects.configure(source.effects, source.background)
         repaint_all()
-        self._live_flow.redraw()
+        self._set_frost(source.frosted if source else True)
         try:
             self._draw_pipeline(grid=True)
         except tk.TclError:
@@ -2021,6 +2045,7 @@ class CrawlerApp(
 
     def _build_shortcuts(self) -> None:
         self.root.bind("<F5>", lambda _event: self._start())
+        self.root.bind("<Control-Shift-T>", self._toggle_frost)
         self.root.bind("<Escape>", self._handle_escape)
         self.root.bind("<Control-k>", self._toggle_palette)
         self.root.bind(

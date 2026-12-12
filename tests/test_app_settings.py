@@ -1069,6 +1069,44 @@ class EffectsAndBackdropTest(unittest.TestCase):
         app._start_trend_intro()
         self.assertEqual(app._trend_progress, 1.0)
 
+    def test_frosted_workspace_preserves_controls_and_metrics(self):
+        from crawler.ui.theme import BG, LIGHT_BG
+        self.assertTrue(Settings.from_dict({}).frosted)
+        self.assertFalse(Settings.from_dict(Settings(frosted=False).to_dict()).frosted)
+        app = self._make_app(effects="off", frosted=False)
+        app._save_settings = lambda: True
+        app.root.geometry("1150x850")
+        app.root.deiconify()
+        app.root.update()
+        alpha = app.root.attributes("-alpha")
+        button = app.start_btn["bg"]
+        app._set_metric("items", 3)
+        with mock.patch("crawler.ui.app.apply_frost", return_value=True) as apply:
+            app._apply_settings(Settings(site="quotes", effects="off", frosted=True))
+            app.root.update()
+            apply.assert_called_with(app.root, True)
+            self.assertEqual(app.root.attributes("-alpha"), alpha)
+            if app.root.tk.call("tk", "windowingsystem") == "win32":
+                self.assertEqual(app.root.attributes("-transparentcolor"), "")
+            self.assertEqual(app._live_flow["bg"], BG)
+            self.assertEqual(app.start_btn["bg"], button)
+            self.assertTrue(app._collect_settings().frosted)
+            app._toggle_frost()
+            app.root.update()
+            apply.assert_called_with(app.root, False)
+            self.assertEqual(app._live_flow["bg"], LIGHT_BG)
+            self.assertFalse(app._collect_settings().frosted)
+            self.assertEqual(app._monitor_values["items"][0].get(), "3")
+
+    def test_unavailable_frost_keeps_solid_workspace(self):
+        app = self._make_app(effects="off", frosted=False)
+        with mock.patch("crawler.ui.app.apply_frost", return_value=False), \
+                mock.patch.object(app, "_toast") as toast:
+            app._toggle_frost()
+            toast.assert_called_once()
+            self.assertFalse(app._live_flow.frosted)
+            self.assertFalse(app._collect_settings().frosted)
+
     def test_background_styles_paint_and_plain_falls_back(self):
         app = self._make_app(effects="rich", background="orbit")
         head, main = app._head_canvas, app._main_canvas
@@ -1103,9 +1141,11 @@ class EffectsAndBackdropTest(unittest.TestCase):
         self.assertEqual(dialog._background_var.get(), "点阵（默认）")
         dialog._effects_var.set("丰富")
         dialog._background_var.set("星轨")
+        dialog._frosted_var.set("实色")
         with mock.patch.object(dialog, "_sync_api"):
             dialog._save()
         self.assertEqual((saved[0].effects, saved[0].background), ("rich", "orbit"))
+        self.assertFalse(saved[0].frosted)
 
     def test_apply_settings_applies_look_without_restart(self):
         app = self._make_app(effects="simple", background="grid")

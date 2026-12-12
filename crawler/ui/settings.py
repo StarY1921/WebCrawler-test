@@ -101,6 +101,8 @@ class Settings:
     # 按画布宽高取比例，窗口缩放后位置仍然合理。只属于界面，不进 sites.yaml。
     pipeline_layout: Dict[str, List[float]] = field(default_factory=dict)
 
+    frosted: bool = True
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "site": self.site,
@@ -120,6 +122,7 @@ class Settings:
             "motion": self.motion,
             "effects": self.effects,
             "background": self.background,
+            "frosted": self.frosted,
             "ui_scale": self.ui_scale,
             "font_weight": self.font_weight,
             "proxy": self.proxy,
@@ -178,6 +181,7 @@ class Settings:
             motion=motion if motion in MOTIONS else "auto",
             effects=effects if effects in EFFECT_LEVELS else "simple",
             background=background if background in BACKGROUND_STYLES else "grid",
+            frosted=raw.get("frosted", True) is not False,
             ui_scale=_clamp_float(raw.get("ui_scale"), default=1.0, low=0.8, high=1.6),
             font_weight=(
                 "bold" if str(raw.get("font_weight", "") or "").lower() == "bold"

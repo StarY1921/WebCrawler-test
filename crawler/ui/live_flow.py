@@ -9,7 +9,7 @@ from ..quality import QualityTracker
 from . import effects
 from .motion import DUR, FRAME_MS, color, ease_in_out
 from .theme import (
-    ACCENT, BORDER_STRONG, CARD, ERROR, FONT_BOLD, FONT_CODE,
+    ACCENT, BG, BORDER_STRONG, CARD, ERROR, FONT_BOLD, FONT_CODE,
     FONT_SMALL, LIGHT_BG, LIGHT_INK, LIGHT_LINE, LIGHT_MUTED, MUTED,
     PAPER_HEAD, PAPER_SELECT, TEXT,
 )
@@ -29,6 +29,7 @@ class LiveFlow(tk.Canvas):
     def __init__(self, parent):
         super().__init__(parent, bg=LIGHT_BG, bd=0, highlightthickness=1, height=96, width=1,
                          highlightbackground=CARD, highlightcolor=ACCENT, takefocus=True)
+        self.frosted = False
         self.summary = tk.StringVar(self)
         self.font = tkfont.Font(root=self, font=FONT_SMALL)
         self.job = None
@@ -174,6 +175,7 @@ class LiveFlow(tk.Canvas):
         self._lift = offsets
 
     def redraw(self):
+        self.configure(bg=BG if self.frosted else LIGHT_BG)
         if not effects.enabled():
             self._cancel()
         self._layout()
@@ -190,10 +192,11 @@ class LiveFlow(tk.Canvas):
         self.compact = h < 118
         self.axis = round((h - (30 if self.compact else 41)) * .53)
         self.scale = max(5, min(self.pitch * .215, (h - 50) * .39, 78))
-        self.create_rectangle(self.split, 0, w, h, fill=CARD, outline="")
+        if not self.frosted:
+            self.create_rectangle(self.split, 0, w, h, fill=CARD, outline="")
         self._lift = [0] * 4
         # 顺着底盘投影画浅色轴测网格，保留底部的文字留白。
-        if effects.background() != "plain" and h >= 96:
+        if not self.frosted and effects.background() != "plain" and h >= 96:
             grid = color(LIGHT_BG, LIGHT_LINE, .39)
             floor = h - (37 if self.compact else 48)
             span = floor / .47
@@ -332,11 +335,11 @@ class LiveFlow(tk.Canvas):
                                       fill=PAPER_SELECT, outline="", tags="readout")
                 self.create_rectangle(x - 53, y - 10, x - 49, y + 10,
                                       fill=ACCENT, outline="", tags="readout")
-            self.create_text(x, y, text=label, fill=TEXT if selected else LIGHT_INK,
+            self.create_text(x, y, text=label, fill=TEXT if selected or self.frosted else LIGHT_INK,
                              font=FONT_SMALL, tags="readout")
             if h >= 44:
                 self.create_text(x, y + (17 if small else 20), text=values[i],
-                                 fill=LIGHT_MUTED, font=FONT_SMALL, tags="readout")
+                                 fill=TEXT if self.frosted else LIGHT_MUTED, font=FONT_SMALL, tags="readout")
         room = self.winfo_width() - self.split
         if room <= 0:
             return

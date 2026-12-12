@@ -58,6 +58,7 @@ _SCALE_LABELS = (("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25))
 _WEIGHT_LABELS = (("常规", "normal"), ("加粗", "bold"))
 _MOTION_LABELS = (("跟随系统", "auto"), ("始终开启", "on"), ("关闭", "off"))
 _EFFECT_LABELS = (("关闭", "off"), ("简洁（默认）", "simple"), ("丰富", "rich"))
+_FROSTED_LABELS = (("深色磨砂（默认）", True), ("实色", False))
 _BACKGROUND_LABELS = (("纯色", "plain"), ("点阵（默认）", "grid"), ("星轨", "orbit"))
 
 
@@ -178,7 +179,7 @@ class SettingsDialog(tk.Toplevel):
         inner = page("外观与采集", "GENERAL")
         tk.Label(
             inner,
-            text="重启后应用主题、字体和系统动画。动效与背景在保存后立即更新。",
+            text="重启后应用主题、字体和系统动画。动效、背景和窗口材质在保存后立即更新。",
             font=FONT_SMALL,
             fg=MUTED,
             bg=CARD,
@@ -209,10 +210,12 @@ class SettingsDialog(tk.Toplevel):
             value=_label_of(_BACKGROUND_LABELS, self._base.background)
         )
         self._build_row(inner, "动效强度", self._effects_var, _EFFECT_LABELS)
-        self._build_row(inner, "背景", self._background_var, _BACKGROUND_LABELS)
+        self._build_row(inner, "背景图案", self._background_var, _BACKGROUND_LABELS)
+        self._frosted_var = tk.StringVar(value=_label_of(_FROSTED_LABELS, self._base.frosted))
+        self._build_row(inner, "窗口材质", self._frosted_var, _FROSTED_LABELS)
         tk.Label(
             inner,
-            text="简洁模式保留数字滚动和连线动画。丰富模式增加扫光等效果。"
+            text="Ctrl+Shift+T 可切换深色磨砂和实色。系统不支持磨砂时使用实色。"
             "关闭系统动画或启用 Windows 减少动画后，所有动效都会关闭。",
             font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="w", justify="left",
             wraplength=430,
@@ -566,6 +569,7 @@ class SettingsDialog(tk.Toplevel):
             motion=_value_of(_MOTION_LABELS, self._motion_var.get()),
             effects=_value_of(_EFFECT_LABELS, self._effects_var.get()),
             background=_value_of(_BACKGROUND_LABELS, self._background_var.get()),
+            frosted=_value_of(_FROSTED_LABELS, self._frosted_var.get()),
             auto_dedupe=self._auto_dedupe_var.get(),
             proxy=proxies[0] if proxies else "",
             proxies=proxies,
