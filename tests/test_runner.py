@@ -113,6 +113,22 @@ class CrawlRunnerTest(unittest.TestCase):
         logger.setLevel(logging.WARNING)
         return logger
 
+    def test_precheck_duplicate_has_one_live_event_before_finish(self):
+        for concurrency in (1, 2):
+            with self.subTest(concurrency=concurrency):
+                seen = []
+                result = CrawlRunner(
+                    self._request(concurrency=concurrency, output=self.root / str(concurrency)),
+                    events=RunEvents(
+                        on_precheck_duplicate=lambda: seen.append("early"),
+                        on_item=lambda _, ok, count: seen.append("written" if ok else "duplicate"),
+                    ),
+                    logger=self._logger(),
+                ).run()
+                self.assertEqual(seen.count("early"), 1)
+                self.assertEqual(seen.count("written"), result.stats.items)
+                self.assertEqual(len(seen), result.stats.items + result.stats.duplicates)
+
     def test_count_matches_fixture_and_writes_both_formats(self):
         result = self._run()
         self.assertEqual(result.stats.pages, 2)

@@ -452,6 +452,83 @@ class OverviewPipelineLayoutTest(unittest.TestCase):
         btn.configure(state="disabled")
         self.assertFalse(btn.find_withtag("sweep"))
 
+    def test_live_flow_counts_written_fields_and_final_totals(self):
+        from crawler.spider import Stats
+        app = self._make_app()
+        flow = app._live_flow
+        self.assertTrue(flow.winfo_manager())
+        flow.reset(app._current_site(), running=True)
+        app.ui_queue.put(("dup", 1))
+        app.ui_queue.put(("live", dict(pages=2, details=1, items=1, dups=1, errors=0,
+                                       phase="detail", url="https://example.com/")))
+        app.ui_queue.put(("item", {"text": "sample"}))
+        app.ui_queue.put(("progress", 2))
+        app.ui_queue.put(("item", {"text": " "}))
+        app.ui_queue.put(("dup", 1))
+        app._drain_queue()
+        self.assertEqual(app._metric_value("items"), 2)
+        self.assertEqual(app._metric_value("dups"), 2)
+        self.assertEqual(flow.quality.fields["text"].rate, .5)
+        self.assertEqual((flow.pages, flow.details, flow.written, flow.dups), (2, 1, 2, 2))
+        self.assertIsNone(flow.job)
+        flow.finish(Stats(items=2, pages=2, detail_pages=1, duplicates=3, errors=1), False)
+        self.assertEqual((flow.state, flow.dups), ("partial", 3))
+        app._show_live(False)
+        self.assertFalse(flow.winfo_manager())
+        self.assertTrue(app._trend_canvas.winfo_manager())
+        app._show_live(True)
+        self.assertEqual(flow.written, 2)
+        app._reset_site_metrics()
+        self.assertEqual((flow.state, flow.quality.items, flow.dups), ("idle", 0, 0))
+
+    def test_live_flow_field_scroll_and_weakest_first(self):
+        from types import SimpleNamespace
+        app = self._make_app()
+        flow = app._live_flow
+        app.root.geometry("1150x840")
+        app.root.deiconify()
+        app.root.update()
+        names = [f"col{i}" for i in range(17)]
+        flow.reset(SimpleNamespace(key="demo", unique_by=[], field_names=names), running=True)
+        flow.receive(None, [dict.fromkeys(names[:-1], 0)], 0, 0)
+        self.assertEqual(flow.field_rows()[0].name, "col16")
+        flow.scroll_fields(100)
+        self.assertEqual(flow.field_rows()[-1].name, "col15")
+        flow.reset(app._current_site())
+        self.assertEqual(flow.offset, 0)
+
+    def test_live_flow_pause_stop_and_visibility_cancel_animation(self):
+        from crawler.spider import Stats
+        app = self._make_app()
+        flow = app._live_flow
+        app.root.geometry("1100x850")
+        app.root.deiconify()
+        app.root.update()
+        with mock.patch.object(effects, "enabled", return_value=True):
+            flow.reset(app._current_site(), running=True)
+            app._set_metric("items", 17)
+            self.assertEqual(app._monitor_values["items"][0].get(), "17")
+            self.assertNotIn("items", app._metric_jobs)
+            flow.receive(None, [{"text": "x"}], 0, 0)
+            self.assertIsNotNone(flow.job)
+            flow.set_state("paused")
+            self.assertIsNone(flow.job)
+            flow.receive(None, [{"text": "y"}], 0, 0)
+            self.assertEqual((flow.state, flow.written), ("paused", 2))
+            self.assertIsNone(flow.job)
+            flow.set_state("running")
+            flow.receive(None, [], 1, 0)
+            self.assertIsNotNone(flow.job)
+            app._show_live(False)
+            app.root.update()
+            self.assertIsNone(flow.job)
+            flow.finish(Stats(items=2, duplicates=1), True)
+            self.assertEqual(flow.state, "stopped")
+            self.assertIsNone(flow.job)
+            flow.reset(app._current_site(), running=True)
+            flow.set_state("error")
+            self.assertIsNone(flow.job)
+
     def test_startup_seek_reuses_geometry_and_clamps_readout(self):
         from crawler.ui.startup import StartupScreen
         root = tk.Tk()

@@ -1,4 +1,4 @@
-"""采集概览：三张大号状态卡 + 一条整宽的运行趋势。
+"""采集概览：三张状态卡、实时采集图与运行趋势。
 
 参考 Resend 的指标页：留白多、层级少，数字说话。读数全部来自已有的
 ``metric_vars`` / 派生指标和运行历史 ``self._history``，不新增任何内核接口。
@@ -13,6 +13,7 @@ from typing import Optional
 from ..theme import (
     ACCENT,
     ACCENT_SOFT_2,
+    ACTION_TEXT,
     BG,
     BORDER,
     CARD,
@@ -28,7 +29,6 @@ from ..theme import (
     FONT_KICKER,
     FONT_METRIC,
     IDLE,
-    FONT_SECTION,
     FONT_SMALL,
     GAP,
     MUTED,
@@ -40,6 +40,7 @@ from ..theme import (
 from .. import effects
 from ..backdrop import BackdropCanvas
 from ..effects import NumberTicker
+from ..live_flow import LiveFlow
 from ..motion import Tween, ease_out_expo
 from ..widgets import card, link_button
 
@@ -196,20 +197,20 @@ class MonitorMixin:
 
         head = tk.Frame(inner, bg=CARD)
         head.pack(fill="x")
-        # 标题只占一行：衬线标题 + 拉丁标识 + 汇总，把高度留给折线
-        title_row = tk.Frame(head, bg=CARD)
-        title_row.pack(side="left")
-        tk.Label(
-            title_row, text="运行趋势", font=FONT_SECTION, fg=TEXT, bg=CARD,
-        ).pack(side="left")
+        self._live_flow = LiveFlow(inner)
+        self._view_tabs = {}
+        for live, name in ((True, "采集现场"), (False, "运行趋势")):
+            tab = tk.Label(head, text=name, font=FONT_BOLD, padx=12, pady=4, cursor="hand2",
+                           takefocus=True, highlightthickness=1, highlightcolor=TEXT)
+            tab.pack(side="left", padx=(0, 4))
+            for event in ("<Button-1>", "<Return>", "<space>"):
+                tab.bind(event, lambda _e, show=live: self._show_live(show))
+            self._view_tabs[live] = tab
         self._trend_total_var = tk.StringVar(value="")
-        tk.Label(
-            title_row, textvariable=self._trend_total_var, font=FONT_SMALL,
-            fg=MUTED, bg=CARD,
-        ).pack(side="left", padx=(16, 0), pady=(3, 0))
-
-        tools = tk.Frame(head, bg=CARD)
-        tools.pack(side="right")
+        self._monitor_summary = tk.Label(head, font=FONT_SMALL, anchor="w", fg=MUTED, bg=CARD)
+        self._flow_hint = tk.Label(head, font=FONT_SMALL, fg=MUTED, bg=CARD,
+                                   text="点击节点查看明细    ←  →")
+        tools = self._trend_tools = tk.Frame(head, bg=CARD)
         link_button(tools, "运行历史", self._show_history).pack(side="right", padx=(14, 0))
         self._history_tools = tk.Frame(tools, bg=CARD)
         self._history_tools.pack(side="right")
@@ -241,12 +242,32 @@ class MonitorMixin:
         self._trend_canvas = tk.Canvas(
             inner, bg=CARD, highlightthickness=0, bd=0, height=96,
         )
-        self._trend_canvas.pack(fill="both", expand=True, pady=(8, 0))
         self._trend_hover: Optional[int] = None
         self._trend_points: list[tuple[float, float, dict]] = []
         self._trend_canvas.bind("<Configure>", lambda _e: self._draw_trend())
         self._trend_canvas.bind("<Motion>", self._trend_motion)
         self._trend_canvas.bind("<Leave>", lambda _e: self._trend_motion(None))
+
+        self._show_live(True)
+
+    def _show_live(self, live: bool) -> None:
+        for selected, tab in self._view_tabs.items():
+            bg = ACCENT if selected == live else CARD_2
+            tab.configure(bg=bg, highlightbackground=bg, fg=ACTION_TEXT if selected == live else MUTED)
+        self._monitor_summary.pack_forget()
+        if live:
+            self._trend_canvas.pack_forget()
+            self._trend_tools.pack_forget()
+            self._flow_hint.pack(side="right")
+            self._live_flow.pack(fill="both", expand=True, pady=(8, 0))
+        else:
+            self._live_flow.pack_forget()
+            self._flow_hint.pack_forget()
+            self._trend_tools.pack(side="right")
+            self._trend_canvas.pack(fill="both", expand=True, pady=(8, 0))
+            self._start_trend_intro()
+        self._monitor_summary.configure(textvariable=self._live_flow.summary if live else self._trend_total_var)
+        self._monitor_summary.pack(side="left", padx=(12, 0), fill="x", expand=True)
 
     # ------------------------------------------------------------------
     # 状态卡
@@ -263,7 +284,7 @@ class MonitorMixin:
             caption = self._monitor_captions[key]
             dot_color = MUTED
             if live not in ("—", ""):
-                self._monitor_tickers[key].set(live)
+                self._monitor_tickers[key].set(live, immediate=self._live_flow.state != "idle")
                 label.configure(fg=ERROR if key == "errors" and live != "0" else TEXT)
                 running = self.worker is not None and self.worker.is_alive()
                 caption.set("本次运行 · 实时" if running else "本次运行")
@@ -337,6 +358,7 @@ class MonitorMixin:
 
     def _reset_site_metrics(self) -> None:
         """切站时取消旧读数的异步动画，避免下一帧写回上一站的数据。"""
+        self._live_flow.reset(self._current_site())
         self._set_metric_details(False)
         self._view_results_btn.pack_forget()
         for job in self._metric_jobs.values():

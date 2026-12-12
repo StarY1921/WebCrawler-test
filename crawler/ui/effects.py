@@ -72,8 +72,8 @@ class NumberTicker:
         self._tween: Optional[motion.Tween] = None
         self._target: Optional[str] = None
 
-    def set(self, text: str) -> None:
-        animate = enabled("simple")
+    def set(self, text: str, *, immediate: bool = False) -> None:
+        animate = not immediate and enabled("simple")
         if self._tween is not None:
             if animate and text == self._target:
                 return

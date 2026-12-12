@@ -116,7 +116,8 @@ class DashboardMixin:
 
         start = self._metric_values.get(key, 0)
         self._metric_values[key] = target
-        if target == start:
+        # 实时快照必须与现场图同帧显示，避免用补间生成错误的中间条数。
+        if target == start or self._live_flow.state != "idle":
             var.set(str(target))
         elif abs(target - start) >= 6:
             steps = 10

@@ -673,7 +673,12 @@ class CrawlerApp(
         self._toast_label.configure(text=message)
         self._toast_bar.configure(bg=color)
         self._toast_frame.configure(highlightbackground=color)
-        self._toast_frame.place(relx=1.0, rely=1.0, x=24, y=-52, anchor="se")
+        # 现场图右下角是字段读数，提示改在页标题处短暂停留。
+        flow = getattr(self, "_live_flow", None)
+        if flow and flow.winfo_ismapped():
+            self._toast_frame.place(relx=1.0, rely=0.0, x=24, y=72, anchor="ne")
+        else:
+            self._toast_frame.place(relx=1.0, rely=1.0, x=24, y=-52, anchor="se")
         self._toast_frame.lift()
 
         start = {"x": 24}
@@ -971,6 +976,7 @@ class CrawlerApp(
         if source is not None:
             effects.configure(source.effects, source.background)
         repaint_all()
+        self._live_flow.redraw()
         try:
             self._draw_pipeline(grid=True)
         except tk.TclError:
@@ -2746,6 +2752,7 @@ class CrawlerApp(
         logs: list[str] = []
         preview_items: list[dict] = []
         dups = 0
+        after_dups = after_errors = 0
         live_info = None
         progress_items = None
         page_errors: list[dict] = []
@@ -2778,12 +2785,16 @@ class CrawlerApp(
                 progress_items = message[1]
             elif kind == "live":
                 live_info = message[1]
+                # 快照已经包含之前的重复和失败，只补之后的增量。
+                after_dups = after_errors = 0
             elif kind == "item":
                 preview_items.append(message[1])
             elif kind == "dup":
                 dups += int(message[1])
+                after_dups += int(message[1])
             elif kind == "page_error":
                 page_errors.append(message[1])
+                after_errors += 1
             elif kind == "risk":
                 risk_info = message[1]
             elif kind == "failures":
@@ -2817,9 +2828,17 @@ class CrawlerApp(
 
         if logs:
             self._append_many(logs)
+        if live_info or preview_items or dups or page_errors:
+            self._live_flow.receive(live_info, preview_items, after_dups, after_errors)
+            if live_info is not None:
+                # 同一批次里，收页快照可能早于其后发出的条目和去重消息。
+                live_info = dict(live_info, items=max(live_info["items"], progress_items or 0),
+                                 dups=live_info["dups"] + after_dups, errors=live_info["errors"] + after_errors)
+            elif after_errors:
+                self._set_metric("errors", self._metric_value("errors") + after_errors)
         if preview_items:
             self.preview.add_many(preview_items)
-        if dups:
+        if dups and live_info is None:
             self._set_metric("dups", self._metric_value("dups") + dups)
         if page_errors:
             self._page_errors.extend(page_errors)
@@ -2939,7 +2958,8 @@ class CrawlerApp(
                 "running", {"pages": self._metric_value("pages")}
             ),
         )
-        self._set_status(f"运行中 · {items} 条", ACCENT)
+        if not self.pause_event.is_set() and not self.stop_event.is_set():
+            self._set_status(f"运行中 · {items} 条", ACCENT)
         self._update_progress_bar()
         self._update_derived()
 
@@ -2959,6 +2979,10 @@ class CrawlerApp(
         phase = "列表页" if info["phase"] == "list" else "详情页"
         self.activity_var.set(f"{phase} · {_clip_url(info['url'])}{eta_text}")
         self._current_stage = 1 if info["phase"] == "list" else 2
+        if self.pause_event.is_set() or self.stop_event.is_set():
+            self._update_progress_bar()
+            self._update_derived()
+            return
         self._set_hero_flow(self._current_stage, "running")
         self.phase_rail.set_state(
             stage=self._current_stage,
@@ -2995,6 +3019,7 @@ class CrawlerApp(
         diagnosis: Optional[CrawlDiagnosis] = None,
         review: Optional[QualityReview] = None,
     ) -> None:
+        self._live_flow.finish(stats, self.stop_event.is_set())
         self._set_running(False)
         if review is not None and review.site.key == self._selected_key():
             self._set_quality_review(review)
@@ -3147,6 +3172,7 @@ class CrawlerApp(
             self._toast("批量队列已全部完成", OK)
 
     def _on_error(self, message: str) -> None:
+        self._live_flow.set_state("error")
         self._set_running(False)
         self._stats_edge.configure(bg=ERROR)
         self._set_status("运行失败", ERROR)
@@ -3281,6 +3307,8 @@ class CrawlerApp(
 
     def _set_running(self, running: bool) -> None:
         if running:
+            self._live_flow.reset(self._current_site(), running=True)
+            self._show_live(True)
             self._set_quality_review(None)
             self._hide_diagnostics()
             self._show_quick_card(False)

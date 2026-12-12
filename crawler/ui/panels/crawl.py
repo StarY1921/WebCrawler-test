@@ -415,6 +415,7 @@ class CrawlFlowMixin:
         self.pause_event.clear()
         self._page_errors.clear()
         self._hide_diagnostics()
+        self._metric_values.clear()
         for var in self.metric_vars.values():
             var.set("0")
         self._reset_dashboard()
@@ -596,6 +597,7 @@ class CrawlFlowMixin:
                 enricher=enricher,
                 events=RunEvents(
                     on_item=on_item,
+                    on_precheck_duplicate=lambda: self.ui_queue.put(("dup", 1)),
                     on_query=on_query,
                     on_progress=on_progress,
                     on_page_error=on_page_error,
@@ -809,6 +811,7 @@ class CrawlFlowMixin:
             self._run_state_label.configure(fg=WARN)
             self.phase_rail.set_state(state="stopping")
             self._set_hero_flow(self._current_stage, "stopping")
+            self._live_flow.set_state("stopping")
             self._set_status("正在停止…", WARN)
             self._append("收到停止指令：当前条目处理完就停…")
             self._toast("正在停止 · 当前条目处理完即结束", WARN)
@@ -823,6 +826,7 @@ class CrawlFlowMixin:
             self._run_state_label.configure(fg=ACCENT)
             self.phase_rail.set_state(state="running")
             self._set_hero_flow(self._current_stage, "running")
+            self._live_flow.set_state("running")
             self._set_status("运行中 · 已继续", ACCENT)
             self._append("已继续抓取。")
         else:
@@ -832,6 +836,7 @@ class CrawlFlowMixin:
             self._run_state_label.configure(fg=WARN)
             self.phase_rail.set_state(state="paused")
             self._set_hero_flow(self._current_stage, "paused")
+            self._live_flow.set_state("paused")
             self._set_status("已暂停", WARN)
             self._append("已暂停：当前请求处理完会停在页面/条目边界。")
 

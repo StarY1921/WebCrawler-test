@@ -87,6 +87,8 @@ class RunEvents:
     on_page_error: Optional[Callable[..., None]] = None
     should_stop: Optional[Callable[[], bool]] = None
     should_pause: Optional[Callable[[], bool]] = None
+    # 预检查跳过的条目不会再进入 on_item。这一通知不携带行内容。
+    on_precheck_duplicate: Optional[Callable[[], None]] = None
 
 
 @dataclass
@@ -180,6 +182,16 @@ class CrawlRunner:
             if events.on_page_error is not None:
                 events.on_page_error(stage, url, reason, item)
 
+        def should_skip(item: Dict[str, Any]) -> bool:
+            if pipeline is None or not pipeline.contains(item):
+                return False
+            if events.on_precheck_duplicate is not None:
+                try:
+                    events.on_precheck_duplicate()
+                except Exception:  # 展示层异常不能改变去重判定
+                    logger.debug("预检查通知失败", exc_info=True)
+            return True
+
         def on_item(item: Dict[str, Any]) -> bool:
             nonlocal accepted
             if should_stop():
@@ -254,7 +266,7 @@ class CrawlRunner:
                     keyword=query,
                     variables=request.variables,
                     max_items=item_limit - accepted if item_limit else None,
-                    should_skip=pipeline.contains if pipeline is not None else None,
+                    should_skip=should_skip if pipeline is not None else None,
                     on_page_error=on_page_error,
                     on_progress=on_progress if events.on_progress is not None else None,
                     should_stop=events.should_stop,
