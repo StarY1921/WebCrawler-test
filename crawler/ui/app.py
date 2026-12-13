@@ -289,7 +289,6 @@ class CrawlerApp(
         apply_ui_scale(self.root, self.settings.ui_scale if settings else 1.0)
         apply_theme(self.root)
         self._build_ui()
-        self._set_frost(settings.frosted if settings else True)
         # 上次停在离线示例上：先把本机服务拉起来，选择才能命中
         if self.settings is not None and self.settings.site in (
             DEMO_KEY, DEMO_JSON_KEY
@@ -330,6 +329,8 @@ class CrawlerApp(
         # 最小化 / 还原：暂停或恢复环境动效，避免后台空转
         self.root.bind("<Unmap>", self._on_window_unmap, add="+")
         self.root.bind("<Map>", self._on_window_map, add="+")
+        if self.root.winfo_ismapped():
+            self.root.after_idle(self._restore_material)
         if self.settings is not None and self.settings.update_url:
             self.root.after(5000, self._auto_check_update)
 
@@ -600,10 +601,8 @@ class CrawlerApp(
                 return
         except tk.TclError:
             return
-        # 还原 / 最大化后系统可能重置标题栏，再刷一次深色
-        style_window(self.root)
-        # 首次显示或还原时外层 HWND 可能重建。
-        self._set_frost(self.settings.frosted if self.settings else True)
+        # 首帧先用普通窗口完成布局，随后再给已映射的 HWND 应用磨砂。
+        self.root.after_idle(self._restore_material)
         if not self._ambient_paused:
             return
         self._ambient_paused = False
@@ -975,6 +974,10 @@ class CrawlerApp(
         from .motion import ease_out_expo
 
         Tween(self.root, 280, frame, ease_out_expo, frame_ms=34).start()
+
+    def _restore_material(self) -> None:
+        if self.root.winfo_viewable():
+            self._set_frost(self.settings.frosted if self.settings else True)
 
     def _set_frost(self, enabled: bool) -> None:
         if enabled or self._live_flow.frosted:
@@ -3558,6 +3561,25 @@ def _enable_dpi_awareness() -> None:
             pass
 
 
+def _show_workspace(root: tk.Tk, base: Path, bundled: Optional[Path]) -> None:
+    """主窗始终不透明，启动动画只覆盖已可用的工作台。"""
+    if root.state() == "withdrawn":
+        root.deiconify()
+    root.update_idletasks()
+    _close_splash()
+    root.lift()
+    root.focus_set()
+    if not effects.enabled("rich"):
+        return
+    startup = None
+    try:
+        startup = StartupScreen(root, base, bundled, duration=360)
+        startup.show()
+    except Exception:  # 可选动效失败不阻断工作台
+        if startup is not None:
+            startup.destroy()
+
+
 def main(
     base_dir: Optional[Path] = None,
     bundled_dir: Optional[Path] = None,
@@ -3582,10 +3604,6 @@ def main(
     root = tk.Tk()
     root.withdraw()
     style_window(root)
-    try:
-        root.attributes("-alpha", 0.0)
-    except tk.TclError:
-        pass
     app = CrawlerApp(  # noqa: F841 - 保持引用，防止被回收
         root,
         base,
@@ -3599,28 +3617,8 @@ def main(
         _close_splash()
         root.withdraw()
         root.after(500, root.destroy)
-    elif REDUCED_MOTION or not effects.enabled("simple"):
-        _close_splash()
-        try:
-            root.attributes("-alpha", 1.0)
-        except tk.TclError:
-            pass
-        root.deiconify()
     else:
-        startup = None
-        try:
-            startup = StartupScreen(root, base, bundled)
-            startup.show()
-            _close_splash()
-        except Exception:  # noqa: BLE001 - 启动动画失败不能挡住主窗口
-            _close_splash()
-            try:
-                root.attributes("-alpha", 1.0)
-            except tk.TclError:
-                pass
-            root.deiconify()
-            if startup is not None:
-                startup.destroy()
+        _show_workspace(root, base, bundled)
 
     root.mainloop()
     app.shutdown()

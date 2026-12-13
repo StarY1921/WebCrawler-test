@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from typing import Optional
 
-from .motion import REDUCED_MOTION, Tween, clamp, color, ease_in_out
+from .motion import Tween, clamp, color, ease_in_out
 
 WIDTH, HEIGHT = 760, 412
 # 固定品牌色，与解压阶段的静态首帧保持一致，不受界面字号缩放影响。
@@ -48,7 +48,7 @@ class StartupScreen(tk.Toplevel):
         self.configure(bg=_WHITE)
         self.attributes("-topmost", True)
         self._duration = max(0, duration)
-        self._progress_tween = self._fade_tween = self._finish_job = None
+        self._progress_tween = self._finish_job = None
         self._finished = False
         x = max(0, (self.winfo_screenwidth() - WIDTH) // 2)
         y = max(0, (self.winfo_screenheight() - HEIGHT) // 2)
@@ -141,8 +141,10 @@ class StartupScreen(tk.Toplevel):
         self.lift()
         self.update_idletasks()
         self.focus_set()
+        # 即使画布绘制中断，置顶层也会按时退出。
+        self._finish_job = self.after(self._duration + 100, self._finish)
         self._progress_tween = Tween(self, self._duration, self._on_progress,
-                                     ease=ease_in_out, on_done=self._on_progress_done, frame_ms=15)
+                                     ease=ease_in_out, on_done=self._finish, frame_ms=15)
         self._progress_tween.start()
 
     def _on_progress(self, t: float) -> None:
@@ -189,49 +191,15 @@ class StartupScreen(tk.Toplevel):
         c.itemconfigure(self._reading, text=f"{round(t * 100):03}%")
         c.itemconfigure(self._status, text=_STEPS[min(3, int(t * 3.15))])
 
-    def _on_progress_done(self) -> None:
-        self._finish_job = self.after(45, self._fade_to_main)
-
-    def _fade_to_main(self) -> None:
-        self._finish_job = None
-        master = self.master
-        if REDUCED_MOTION:
-            self._finish()
-            return
-
-        alpha_ok = True
-        try:
-            master.attributes("-alpha", 0.0)
-            master.deiconify()
-            master.update_idletasks()
-        except tk.TclError:
-            alpha_ok = False
-
-        if not alpha_ok:
-            self._finish()
-            return
-        self._fade_tween = Tween(
-            self, 180, self._on_fade, ease=ease_in_out, on_done=self._finish,
-        )
-        self._fade_tween.start()
-
-    def _on_fade(self, t: float) -> None:
-        master = self.master
-        try:
-            self.attributes("-alpha", max(0.0, 1.0 - t))
-            master.attributes("-alpha", max(0.0, min(1.0, t)))
-        except tk.TclError:
-            pass
-
     def _finish(self) -> None:
         if self._finished:
             return
         self._finished = True
         master = self.master
         try:
-            master.deiconify()
-            master.attributes("-alpha", 1.0)
-            master.lift()
+            if master.state() == "withdrawn":
+                master.deiconify()
+            master.focus_set()
         except tk.TclError:
             pass
         try:
@@ -247,7 +215,6 @@ class StartupScreen(tk.Toplevel):
             except tk.TclError:
                 pass
             self._finish_job = None
-        for tween in (self._progress_tween, self._fade_tween):
-            if tween is not None:
-                tween.cancel()
+        if self._progress_tween is not None:
+            self._progress_tween.cancel()
         super().destroy()

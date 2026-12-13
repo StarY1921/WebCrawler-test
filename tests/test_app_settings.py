@@ -529,6 +529,36 @@ class OverviewPipelineLayoutTest(unittest.TestCase):
             flow.set_state("error")
             self.assertIsNone(flow.job)
 
+    def test_default_startup_presents_without_an_alpha_transition(self):
+        from crawler.ui.app import _show_workspace
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(_destroy_root, root)
+        with mock.patch("crawler.ui.app.effects.enabled", return_value=False), \
+                mock.patch("crawler.ui.app.StartupScreen") as scene, \
+                mock.patch("crawler.ui.app._close_splash") as close, \
+                mock.patch.object(root, "attributes", wraps=root.attributes) as attributes:
+            _show_workspace(root, Path.cwd(), None)
+            self.assertTrue(root.winfo_viewable())
+            self.assertFalse(any(call.args[:1] == ("-alpha",) for call in attributes.call_args_list))
+            scene.assert_not_called()
+            close.assert_called_once()
+
+    def test_failed_rich_intro_leaves_main_window_visible(self):
+        from crawler.ui.app import _show_workspace
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(_destroy_root, root)
+        with mock.patch("crawler.ui.app.effects.enabled", return_value=True), \
+                mock.patch("crawler.ui.app.StartupScreen") as scene, \
+                mock.patch("crawler.ui.app._close_splash") as close:
+            scene.return_value.show.side_effect = tk.TclError("intro failed")
+            _show_workspace(root, Path.cwd(), None)
+            self.assertTrue(root.winfo_viewable())
+            self.assertEqual(float(root.attributes("-alpha")), 1.0)
+            scene.return_value.destroy.assert_called_once()
+            close.assert_called_once()
+
     def test_startup_seek_reuses_geometry_and_clamps_readout(self):
         from crawler.ui.startup import StartupScreen
         root = tk.Tk()
