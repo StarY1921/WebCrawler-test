@@ -7,6 +7,7 @@ from tkinter import font as tkfont
 
 from ..quality import QualityTracker
 from . import effects
+from .glass import paint_matte
 from .motion import DUR, FRAME_MS, color, ease_in_out
 from .theme import (
     ACCENT, BG, BORDER_STRONG, CARD, ERROR, FONT_BOLD, FONT_CODE,
@@ -192,7 +193,9 @@ class LiveFlow(tk.Canvas):
         self.compact = h < 118
         self.axis = round((h - (30 if self.compact else 41)) * .53)
         self.scale = max(5, min(self.pitch * .215, (h - 50) * .39, 78))
-        if not self.frosted:
+        if self.frosted:
+            paint_matte(self, w, h)
+        else:
             self.create_rectangle(self.split, 0, w, h, fill=CARD, outline="")
         self._lift = [0] * 4
         # 顺着底盘投影画浅色轴测网格，保留底部的文字留白。

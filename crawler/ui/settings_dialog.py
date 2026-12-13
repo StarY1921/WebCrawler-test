@@ -58,7 +58,7 @@ _SCALE_LABELS = (("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25))
 _WEIGHT_LABELS = (("常规", "normal"), ("加粗", "bold"))
 _MOTION_LABELS = (("跟随系统", "auto"), ("始终开启", "on"), ("关闭", "off"))
 _EFFECT_LABELS = (("关闭", "off"), ("简洁（默认）", "simple"), ("丰富", "rich"))
-_FROSTED_LABELS = (("深色磨砂（默认）", True), ("实色", False))
+_FROSTED_LABELS = (("深色雾面（默认）", True), ("实色", False))
 _BACKGROUND_LABELS = (("纯色", "plain"), ("点阵（默认）", "grid"), ("星轨", "orbit"))
 
 
@@ -215,7 +215,7 @@ class SettingsDialog(tk.Toplevel):
         self._build_row(inner, "窗口材质", self._frosted_var, _FROSTED_LABELS)
         tk.Label(
             inner,
-            text="Ctrl+Shift+T 可切换深色磨砂和实色。系统不支持磨砂时使用实色。"
+            text="Ctrl+Shift+T 可切换深色雾面和实色。两种样式均使用不透明窗口。"
             "关闭系统动画或启用 Windows 减少动画后，所有动效都会关闭。",
             font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="w", justify="left",
             wraplength=430,

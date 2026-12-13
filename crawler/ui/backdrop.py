@@ -17,6 +17,7 @@ import weakref
 from typing import Optional
 
 from . import effects
+from .glass import paint_matte
 from .theme import (
     ACCENT,
     ACCENT_DIM,
@@ -160,6 +161,7 @@ class BackdropCanvas(tk.Canvas):
         kw.setdefault("bd", 0)
         super().__init__(master, **kw)
         self.role = role
+        self.frosted = False
         self.target = target          # shell：要围住的主区
         self.rule_after = rule_after  # main：在这个控件下面画一条分隔线
         self._job: Optional[str] = None
@@ -207,6 +209,8 @@ class BackdropCanvas(tk.Canvas):
         style = effects.background()
         if style == "plain" or width < 24 or height < 4:
             return
+        if self.frosted:
+            paint_matte(self, width, height, workspace=True)
         origin = self._origin()
         seed = {"shell": 11, "main": 23, "head": 37, "content": 53}.get(self.role, 7)
         if self.role in ("shell", "main", "content"):
@@ -340,7 +344,7 @@ class BackdropCanvas(tk.Canvas):
         Tween(self, duration, frame, ease_in_out, frame_ms=33).start()
 
 
-def repaint_all() -> None:
+def repaint_all(root: tk.Misc, frosted: bool) -> None:
     """设置里改了背景样式：所有底板重画。"""
     alive = []
     for ref in _REGISTRY:
@@ -353,5 +357,7 @@ def repaint_all() -> None:
         except tk.TclError:
             continue
         alive.append(ref)
-        canvas.schedule()
+        if canvas.winfo_toplevel() is root:
+            canvas.frosted = frosted
+            canvas.schedule()
     _REGISTRY[:] = alive

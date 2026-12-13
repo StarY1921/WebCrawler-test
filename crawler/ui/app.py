@@ -75,7 +75,6 @@ from .cookie_dialog import CookieDialog
 from ..selector_check import format_report_text, run_selector_check
 from . import effects
 from .backdrop import BackdropCanvas, repaint_all
-from .glass import apply_frost
 from .fx import CompositionChart, PulseDot, Sparkline, lerp_color
 from .guide import GuideWindow
 from .motion import DUR, REDUCED_MOTION, Tween
@@ -289,6 +288,7 @@ class CrawlerApp(
         apply_ui_scale(self.root, self.settings.ui_scale if settings else 1.0)
         apply_theme(self.root)
         self._build_ui()
+        self._set_frost(settings.frosted if settings else True)
         # 上次停在离线示例上：先把本机服务拉起来，选择才能命中
         if self.settings is not None and self.settings.site in (
             DEMO_KEY, DEMO_JSON_KEY
@@ -329,8 +329,6 @@ class CrawlerApp(
         # 最小化 / 还原：暂停或恢复环境动效，避免后台空转
         self.root.bind("<Unmap>", self._on_window_unmap, add="+")
         self.root.bind("<Map>", self._on_window_map, add="+")
-        if self.root.winfo_ismapped():
-            self.root.after_idle(self._restore_material)
         if self.settings is not None and self.settings.update_url:
             self.root.after(5000, self._auto_check_update)
 
@@ -601,8 +599,6 @@ class CrawlerApp(
                 return
         except tk.TclError:
             return
-        # 首帧先用普通窗口完成布局，随后再给已映射的 HWND 应用磨砂。
-        self.root.after_idle(self._restore_material)
         if not self._ambient_paused:
             return
         self._ambient_paused = False
@@ -975,22 +971,14 @@ class CrawlerApp(
 
         Tween(self.root, 280, frame, ease_out_expo, frame_ms=34).start()
 
-    def _restore_material(self) -> None:
-        if self.root.winfo_viewable():
-            self._set_frost(self.settings.frosted if self.settings else True)
-
     def _set_frost(self, enabled: bool) -> None:
-        if enabled or self._live_flow.frosted:
-            if apply_frost(self.root, enabled):
-                self._live_flow.frosted = enabled
+        repaint_all(self.root, enabled)
+        self._live_flow.frosted = enabled
         self._live_flow.redraw()
 
     def _toggle_frost(self, _event=None) -> str:
         enabled = not self._live_flow.frosted
         self._set_frost(enabled)
-        if self._live_flow.frosted != enabled:
-            self._toast("当前系统无法切换磨砂效果", WARN)
-            return "break"
         if self.settings is None:
             self.settings = self._collect_settings()
         self.settings.frosted = enabled
@@ -1002,7 +990,6 @@ class CrawlerApp(
         source = settings or self.settings
         if source is not None:
             effects.configure(source.effects, source.background)
-        repaint_all()
         self._set_frost(source.frosted if source else True)
         try:
             self._draw_pipeline(grid=True)

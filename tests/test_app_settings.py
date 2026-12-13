@@ -1108,34 +1108,36 @@ class EffectsAndBackdropTest(unittest.TestCase):
         app.root.geometry("1150x850")
         app.root.deiconify()
         app.root.update()
-        alpha = app.root.attributes("-alpha")
         button = app.start_btn["bg"]
         app._set_metric("items", 3)
-        with mock.patch("crawler.ui.app.apply_frost", return_value=True) as apply:
-            app._apply_settings(Settings(site="quotes", effects="off", frosted=True))
+        legacy = Settings.from_dict({"site": "quotes", "effects": "off", "frosted": True})
+        with mock.patch.object(app.root, "attributes", wraps=app.root.attributes) as attributes:
+            app._apply_settings(legacy)
             app.root.update()
-            apply.assert_called_with(app.root, True)
-            self.assertEqual(app.root.attributes("-alpha"), alpha)
-            if app.root.tk.call("tk", "windowingsystem") == "win32":
-                self.assertEqual(app.root.attributes("-transparentcolor"), "")
             self.assertEqual(app._live_flow["bg"], BG)
+            self.assertTrue(app._live_flow.find_withtag("matte"))
             self.assertEqual(app.start_btn["bg"], button)
             self.assertTrue(app._collect_settings().frosted)
             app._toggle_frost()
             app.root.update()
-            apply.assert_called_with(app.root, False)
             self.assertEqual(app._live_flow["bg"], LIGHT_BG)
+            self.assertFalse(app._live_flow.find_withtag("matte"))
             self.assertFalse(app._collect_settings().frosted)
             self.assertEqual(app._monitor_values["items"][0].get(), "3")
+            self.assertFalse(any(c.args and c.args[0] in ("-alpha", "-transparentcolor")
+                                 for c in attributes.call_args_list))
 
-    def test_unavailable_frost_keeps_solid_workspace(self):
-        app = self._make_app(effects="off", frosted=False)
-        with mock.patch("crawler.ui.app.apply_frost", return_value=False), \
-                mock.patch.object(app, "_toast") as toast:
-            app._toggle_frost()
-            toast.assert_called_once()
-            self.assertFalse(app._live_flow.frosted)
-            self.assertFalse(app._collect_settings().frosted)
+    def test_matte_is_bounded_and_survives_remapping(self):
+        app = self._make_app(effects="off", frosted=True)
+        app.root.geometry("1160x860")
+        for _ in range(2):
+            app.root.deiconify()
+            app.root.update()
+            app._live_flow.redraw()
+            self.assertTrue(app._live_flow.winfo_viewable())
+            self.assertIn(len(app._live_flow.find_withtag("matte")), range(1, 50))
+            app.root.withdraw()
+            app.root.update()
 
     def test_background_styles_paint_and_plain_falls_back(self):
         app = self._make_app(effects="rich", background="orbit")
