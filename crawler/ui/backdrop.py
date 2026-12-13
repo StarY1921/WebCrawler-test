@@ -17,7 +17,6 @@ import weakref
 from typing import Optional
 
 from . import effects
-from .glass import paint_matte
 from .theme import (
     ACCENT,
     ACCENT_DIM,
@@ -96,23 +95,6 @@ def orbit_rings(
         )
 
 
-def glow(
-    canvas: tk.Canvas, cx: float, cy: float, rx: float, ry: float, steps: int = 12,
-    tags: str | tuple = "bd",
-) -> None:
-    """径向光晕：同心实心椭圆，颜色逐级靠近光晕色（实底，不是透明度）。
-
-    ``ry`` 不要超过画布高度的一半，否则上下会被裁成一道平边。
-    """
-    for index in range(steps):
-        t = (index + 1) / steps
-        k = 1 - index / steps
-        canvas.create_oval(
-            cx - rx * k, cy - ry * k, cx + rx * k, cy + ry * k,
-            fill=color(BG, BACKDROP_GLOW, 0.9 * t), outline="", tags=tags,
-        )
-
-
 def horizon(
     canvas: tk.Canvas, width: int, height: int, style: str, tags: str | tuple = "dots",
 ) -> None:
@@ -161,7 +143,6 @@ class BackdropCanvas(tk.Canvas):
         kw.setdefault("bd", 0)
         super().__init__(master, **kw)
         self.role = role
-        self.frosted = False
         self.target = target          # shell：要围住的主区
         self.rule_after = rule_after  # main：在这个控件下面画一条分隔线
         self._job: Optional[str] = None
@@ -209,8 +190,6 @@ class BackdropCanvas(tk.Canvas):
         style = effects.background()
         if style == "plain" or width < 24 or height < 4:
             return
-        if self.frosted:
-            paint_matte(self, width, height, workspace=True)
         origin = self._origin()
         seed = {"shell": 11, "main": 23, "head": 37, "content": 53}.get(self.role, 7)
         if self.role in ("shell", "main", "content"):
@@ -268,14 +247,11 @@ class BackdropCanvas(tk.Canvas):
             self.create_line(x, y - 2, x, y + 3, fill=BORDER, tags="bd")
 
     def _paint_head(self, width: int, height: int, origin, style: str) -> None:
-        """标题带：右侧一团暖色光晕，叠星轨环；点阵样式只铺点阵。"""
+        """点阵模式的标题带与标签保持同色，星轨模式保留轨道。"""
         if style == "grid":
-            dotted_rows(self, width, height, origin, BACKDROP_DOT)
-            glow(self, width * 0.72, height * 0.5, width * 0.2, height * 0.5, steps=10)
             return
         stars(self, width, height, 37)
         cx, cy = width * 0.66, height * 0.5
-        glow(self, cx, cy, width * 0.24, height * 0.5)
         orbit_rings(self, cx, cy, (46, 92, 150, 226, 330))
         self.create_oval(
             cx - 4, cy - 4, cx + 4, cy + 4, fill=ACCENT_DIM, outline="", tags="bd",
@@ -344,7 +320,7 @@ class BackdropCanvas(tk.Canvas):
         Tween(self, duration, frame, ease_in_out, frame_ms=33).start()
 
 
-def repaint_all(root: tk.Misc, frosted: bool) -> None:
+def repaint_all(root: tk.Misc) -> None:
     """设置里改了背景样式：所有底板重画。"""
     alive = []
     for ref in _REGISTRY:
@@ -358,6 +334,5 @@ def repaint_all(root: tk.Misc, frosted: bool) -> None:
             continue
         alive.append(ref)
         if canvas.winfo_toplevel() is root:
-            canvas.frosted = frosted
             canvas.schedule()
     _REGISTRY[:] = alive

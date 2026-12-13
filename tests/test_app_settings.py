@@ -1139,6 +1139,36 @@ class EffectsAndBackdropTest(unittest.TestCase):
             app.root.withdraw()
             app.root.update()
 
+    def test_flow_reflows_for_wide_workspace(self):
+        from types import SimpleNamespace
+        app = self._make_app(effects="off", frosted=True)
+        app.root.deiconify()
+        app.root.update()
+        flow = app._live_flow
+        site = SimpleNamespace(key="demo", unique_by=[], field_names=[f"field{i}" for i in range(12)])
+        flow.reset(site, running=True)
+        flow.receive(None, [{"field0": "sample"}], 0, 0)
+        with mock.patch.object(flow, "winfo_height", return_value=685), \
+                mock.patch.object(flow, "winfo_width", return_value=2384):
+            flow.redraw()
+            self.assertTrue(flow.below)
+            self.assertLess(flow.label_y - flow.axis - flow.scale * .78, 48)
+            self.assertLess(flow.label_y + 36, flow.floor)
+            flow.select(2)
+            flow._pick(SimpleNamespace(x=40, y=610))
+            self.assertEqual(flow.index, 2)
+            flow._pick(SimpleNamespace(x=flow.centers[1], y=flow.axis))
+            self.assertEqual(flow.index, 1)
+            flow.scroll_fields(99)
+            self.assertEqual(flow.field_rows()[-1].name, "field0")
+            self.assertLessEqual(flow.bbox("readout")[3], 685)
+        with mock.patch.object(flow, "winfo_height", return_value=156), \
+                mock.patch.object(flow, "winfo_width", return_value=1000):
+            flow.redraw()
+            self.assertFalse(flow.below)
+            self.assertLess(flow.split, 1000)
+            self.assertEqual(flow.written, 1)
+
     def test_background_styles_paint_and_plain_falls_back(self):
         app = self._make_app(effects="rich", background="orbit")
         head, main = app._head_canvas, app._main_canvas
@@ -1147,13 +1177,16 @@ class EffectsAndBackdropTest(unittest.TestCase):
                 mock.patch.object(main, "winfo_width", return_value=900), \
                 mock.patch.object(main, "winfo_height", return_value=600):
             head.paint()
-            self.assertGreater(len(head.find_withtag("bd")), 20)
+            rings = [item for item in head.find_withtag("bd")
+                     if head.type(item) == "oval" and not head.itemcget(item, "fill")]
+            self.assertEqual(len(rings), 5)
             self.assertTrue(head.find_withtag("sat92"))
             effects.configure("rich", "grid")
             head.paint()
             main.paint()
             self.assertGreater(len(main.find_withtag("bd")), 5)
             self.assertFalse(head.find_withtag("sat92"))
+            self.assertFalse(any(head.type(i) == "oval" for i in head.find_withtag("bd")))
             effects.configure("rich", "plain")
             head.paint()
             main.paint()

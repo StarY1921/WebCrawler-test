@@ -8,20 +8,9 @@ from .motion import color
 from .theme import BG
 
 
-def paint_matte(canvas: tk.Canvas, width: int, height: int, *, workspace: bool = False) -> None:
-    """各底板按窗口坐标对齐渐变。只在布局或样式变化时绘制，避免逐帧刷新。"""
-    if workspace:
-        top = canvas.winfo_toplevel()
-        offset = canvas.winfo_rooty() - top.winfo_rooty()
-        span = max(1, top.winfo_height())
-        tint = "#243245"
-    else:
-        offset, span, tint = 0, max(1, height), "#30455B"
-    step = max(1, math.ceil(span / 48))
-    end = min(height, span - offset)
-    for y in range(-(offset % step), end, step):
-        t = max(0.0, (offset + y) / span)
-        shade = color(BG, tint, .14 + .72 * (1 - t) ** 2)
-        canvas.create_rectangle(0, y, width, y + step, fill=shade, outline="", tags=("bd", "matte"))
-    if not workspace:
-        canvas.create_line(0, 0, width, 0, fill="#526174", tags=("bd", "matte"))
+def paint_matte(canvas: tk.Canvas, width: int, height: int) -> None:
+    """低对比石墨渐变，按实际高度绘制至多 48 层。"""
+    step = max(1, math.ceil(height / 48))
+    for y in range(0, height, step):
+        shade = color(BG, "#24272A", .34 + .66 * (1 - y / height) ** 2)
+        canvas.create_rectangle(0, y, width, y + step, fill=shade, outline="", tags="matte")

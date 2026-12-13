@@ -36,6 +36,7 @@ class LiveFlow(tk.Canvas):
         self.job = None
         self.pulses = []
         self._lift = [0] * 4
+        self.below = False
         self.split = 0
         self.reset(None)
         self.bind("<Configure>", self._layout)
@@ -187,32 +188,42 @@ class LiveFlow(tk.Canvas):
             return
         self.delete("all")
         self.height = h
-        self.split = w - max(208, int(w * .24)) if w >= 680 and h >= 88 else w
+        # 宽屏把明细横排在下方，节点和文字共享剩余高度。
+        self.below = w >= 940 and h >= 390
+        self.floor = h - 136 if self.below else h
+        sidebar = w >= 680 and h >= 88 and not self.below
+        self.split = w - min(400, max(208, int(w * .24))) if sidebar else w
         self.pitch = (self.split - 16) / 4
         self.centers = [round(8 + (i + .5) * self.pitch) for i in range(4)]
         self.compact = h < 118
-        self.axis = round((h - (30 if self.compact else 41)) * .53)
-        self.scale = max(5, min(self.pitch * .215, (h - 50) * .39, 78))
+        self.axis = round((self.floor - (30 if self.compact else 48)) * .51)
+        self.scale = max(5, min(self.pitch * .215, (self.floor - 50) * .39, 98))
+        gap = 39 if self.below else 28
+        self.label_y = min(self.floor - (48 if self.below else 34), round(self.axis + self.scale * .8 + gap))
         if self.frosted:
-            paint_matte(self, w, h)
-        else:
+            paint_matte(self, self.split, self.floor)
+        if self.below:
+            self.create_rectangle(0, self.floor, w, h, fill=CARD, outline="")
+            self.create_line(0, self.floor, w, self.floor, fill=BORDER_STRONG)
+        elif sidebar:
             self.create_rectangle(self.split, 0, w, h, fill=CARD, outline="")
+            self.create_line(self.split, 0, self.split, h, fill=BORDER_STRONG)
         self._lift = [0] * 4
         # 顺着底盘投影画浅色轴测网格，保留底部的文字留白。
-        if not self.frosted and effects.background() != "plain" and h >= 96:
-            grid = color(LIGHT_BG, LIGHT_LINE, .39)
-            floor = h - (37 if self.compact else 48)
+        if effects.background() != "plain" and self.floor >= 96:
+            grid = "#25282A" if self.frosted else color(LIGHT_BG, LIGHT_LINE, .39)
+            floor = self.floor - 1 if self.frosted else self.floor - (37 if self.compact else 48)
             span = floor / .47
-            for x in range(-int(span), self.split, 56):
+            for x in range(-int(span), self.split, 84 if self.below else 56):
                 a, b = max(x, 0), min(x + span, self.split - 1)
                 if a >= b:
                     continue
                 ya, yb = (a-x)*.47, (b-x)*.47
                 self.create_line(a, ya, b, yb, fill=grid)
                 self.create_line(a, floor-ya, b, floor-yb, fill=grid)
-            self.create_line(0, floor, self.split, floor, fill=LIGHT_LINE)
+            self.create_line(0, floor, self.split, floor, fill=grid)
         for x in (14, self.split - 14):
-            for y in (12, h - 12):
+            for y in (12, self.floor - 12):
                 self.create_line(x - 4, y, x + 4, y, fill=LIGHT_MUTED)
                 self.create_line(x, y - 4, x, y + 4, fill=LIGHT_MUTED)
         for a, b in zip(self.centers, self.centers[1:]):
@@ -221,15 +232,12 @@ class LiveFlow(tk.Canvas):
             self.create_line(a, y, b, y, fill=LIGHT_MUTED, width=2)
             self.create_line(a, y + 5, b, y + 5, fill=LIGHT_LINE)
             for x in (mid - 5, mid + 1):
-                self.create_line(x, y - 4, x + 5, y, x, y + 4, fill=LIGHT_INK, width=2)
+                self.create_line(x, y - 4, x + 5, y, x, y + 4, fill=MUTED if self.frosted else LIGHT_INK, width=2)
         if h >= 82:
             for i, x in enumerate(self.centers):
                 r = self.scale * 1.18
                 y = self.axis + self.scale * .16
                 self.create_polygon(x-r, y, x, y-r*.47, x+r, y, x, y+r*.47, fill=LIGHT_LINE)
-                if not self.compact:
-                    self.create_line(x, y+r*.47, x, h-49, fill=LIGHT_LINE)
-                    self.create_rectangle(x-2, h-51, x+2, h-47, fill=LIGHT_INK, outline="")
                 self._station(x, self.axis, self.scale, i)
         self._refresh()
 
@@ -275,16 +283,17 @@ class LiveFlow(tk.Canvas):
 
     def _hover(self, event):
         self.delete("hover")
-        self.configure(cursor="hand2" if event.x < self.split else "")
-        if event.x < self.split and self.height >= 82:
+        over = event.x < self.split and event.y < self.floor
+        self.configure(cursor="hand2" if over else "")
+        if over and self.height >= 82:
             x = min(self.centers, key=lambda pos: abs(pos - event.x))
             for side in (-1, 1):
                 edge = x + side * self.scale * 1.23
                 self.create_line(edge-side*5, self.axis-9, edge, self.axis-9, edge, self.axis+9,
-                                 edge-side*5, self.axis+9, fill=LIGHT_INK, width=2, tags="hover")
+                                 edge-side*5, self.axis+9, fill=ACCENT if self.frosted else LIGHT_INK, width=2, tags="hover")
 
     def _pick(self, event):
-        if event.x < self.split:
+        if event.x < self.split and event.y < self.floor:
             self.focus_set()
             self.select(max(0, min(3, int((event.x - 8) / self.pitch))))
 
@@ -327,45 +336,55 @@ class LiveFlow(tk.Canvas):
         values = (f"{self.pages + self.details} 页", rate, f"{self.dups} 重复", f"{self.written} 条")
         h = self.height
         small = self.compact
+        half_width, half_height = (68, 15) if self.below else (53, 10)
         for i, x in enumerate(self.centers):
             selected = self.index == i
-            y = h - (27 if small else 34)
+            y = h - 27 if small else self.label_y
             if h < 82:
                 y = h / 2 - 9
             label = _NAMES[i] if self.pitch < 126 else f"{i+1:02}   {_NAMES[i]}"
             if selected:
-                self.create_rectangle(x - 53, y - 10, x + 53, y + 10,
+                self.create_rectangle(x - half_width, y - half_height, x + half_width, y + half_height,
                                       fill=PAPER_SELECT, outline="", tags="readout")
-                self.create_rectangle(x - 53, y - 10, x - 49, y + 10,
+                self.create_rectangle(x - half_width, y - half_height, x - half_width + 4, y + half_height,
                                       fill=ACCENT, outline="", tags="readout")
             self.create_text(x, y, text=label, fill=TEXT if selected or self.frosted else LIGHT_INK,
-                             font=FONT_SMALL, tags="readout")
+                             font=FONT_BOLD if self.below else FONT_SMALL, tags="readout")
             if h >= 44:
-                self.create_text(x, y + (17 if small else 20), text=values[i],
+                self.create_text(x, y + (28 if self.below else 17 if small else 20), text=values[i],
                                  fill=TEXT if self.frosted else LIGHT_MUTED, font=FONT_SMALL, tags="readout")
-        room = self.winfo_width() - self.split
-        if room <= 0:
+        width = self.winfo_width()
+        if not self.below and self.split >= width:
             return
-        left = self.split + 18
-        right = self.winfo_width() - 4
+        top = self.floor if self.below else 0
+        left = 22 if self.below else self.split + 18
+        right = width - (22 if self.below else 8)
+        title_y = top + (24 if self.below else 14)
         titles = ("请求统计", "写入字段填充率", "去重统计", "输出统计")
-        self.create_text(left, 14, text=titles[self.index], font=FONT_BOLD, fill=TEXT,
+        self.create_text(left, title_y, text=titles[self.index], font=FONT_BOLD, fill=TEXT,
                          anchor="w", tags="readout")
         rows = self.field_rows() if self.index == 1 else []
         code = f"[ 0{self.index+1} ]"
         if rows and len(rows) < fields:
             code = f"↕ {self.offset+1}–{self.offset+len(rows)}/{fields}"
-        self.create_text(right, 14, text=code, font=FONT_CODE, fill=ACCENT, anchor="e", tags="readout")
+        self.create_text(right, title_y, text=code, font=FONT_CODE, fill=ACCENT, anchor="e", tags="readout")
         if self.index == 1:
+            columns = (len(rows) + 1) // 2 if len(rows) > 4 else len(rows)
             for i, field in enumerate(rows):
-                y = 43 + i * 31
+                if self.below:
+                    pitch = (right - left + 36) / columns
+                    x = left + (i % columns) * pitch
+                    end = x + pitch - 36
+                    y = top + (56 if len(rows) > 4 else 76) + i // columns * 44
+                else:
+                    x, end, y = left, right, 43 + i * 31
                 value = f"{field.rate:.0%}" if field.total else "—"
-                self.create_text(left, y, text=self._short(field.name, right-left-50), anchor="w",
+                self.create_text(x, y, text=self._short(field.name, end-x-50), anchor="w",
                                  font=FONT_SMALL, fill=TEXT, tags="readout")
-                self.create_text(right, y, text=value, anchor="e", font=FONT_CODE, fill=TEXT, tags="readout")
-                self.create_line(left, y+12, right, y+12, width=3, fill=BORDER_STRONG, tags="readout")
+                self.create_text(end, y, text=value, anchor="e", font=FONT_CODE, fill=TEXT, tags="readout")
+                self.create_line(x, y+12, end, y+12, width=3, fill=BORDER_STRONG, tags="readout")
                 if field.filled:
-                    self.create_line(left, y+12, left+(right-left)*field.rate, y+12,
+                    self.create_line(x, y+12, x+(end-x)*field.rate, y+12,
                                      width=3, fill=ACCENT, tags="readout")
             return
         lines = {
@@ -374,6 +393,13 @@ class LiveFlow(tk.Canvas):
             3: (("成功写入", self.written), ("输出字段", fields), ("空值", total - hits)),
         }
         for i, (label, value) in enumerate(lines[self.index]):
+            if self.below:
+                x = left + i * (right - left) / len(lines)
+                self.create_text(x, top+58, text=label, anchor="w", font=FONT_SMALL, fill=MUTED, tags="readout")
+                size = (right - left) / len(lines) - 24
+                self.create_text(x, top+92, text=self._short(str(value), size), anchor="w",
+                                 font=FONT_BOLD, fill=ERROR if label == "失败" and value else TEXT, tags="readout")
+                continue
             y = 41 + i * min(33, (h - 54) // 2)
             self.create_text(left, y, text=label, anchor="w", font=FONT_SMALL, fill=MUTED, tags="readout")
             self.create_text(right, y, text=self._short(str(value), right-left-75), anchor="e",

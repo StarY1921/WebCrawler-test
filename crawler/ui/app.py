@@ -972,7 +972,6 @@ class CrawlerApp(
         Tween(self.root, 280, frame, ease_out_expo, frame_ms=34).start()
 
     def _set_frost(self, enabled: bool) -> None:
-        repaint_all(self.root, enabled)
         self._live_flow.frosted = enabled
         self._live_flow.redraw()
 
@@ -990,6 +989,7 @@ class CrawlerApp(
         source = settings or self.settings
         if source is not None:
             effects.configure(source.effects, source.background)
+        repaint_all(self.root)
         self._set_frost(source.frosted if source else True)
         try:
             self._draw_pipeline(grid=True)
