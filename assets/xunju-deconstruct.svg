@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<title>Xunju / Offset Index</title>
+<polygon fill="#161417" points="10,2 47,2 62,17 62,53 53,62 17,62 2,47 2,10"/>
+<polygon fill="#333037" points="10,2 47,2 62,17 62,20 46,5 12,5 5,12 5,47 2,47 2,10"/>
+<polygon fill="#F0EEE9" points="12,14 33,14 42,23 34,23 30,20 18,20 18,31 12,37"/>
+<polygon fill="#F0EEE9" points="50,28 50,50 31,50 21,40 30,40 34,44 44,44 44,34"/>
+<polygon fill="#FF534D" points="19,41 45,15 52,15 52,21 26,47 19,47"/>
+</svg>

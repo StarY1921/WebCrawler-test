@@ -31,6 +31,7 @@ from .theme import (
     style_window,
 )
 from .widgets import card, ghost_button, link_button, scrollbar, section_label
+from .workers import start_worker
 
 _STATUS_COLORS = {
     "ok": OK,
@@ -163,7 +164,7 @@ class TaskHealthDialog(tk.Toplevel):
             except Exception as exc:  # noqa: BLE001 - 面板不能把异常抛给 Tk
                 self._queue.put(("error", f"检查失败：{exc}"))
 
-        threading.Thread(target=worker, daemon=True).start()
+        start_worker(threading.Thread(target=worker, daemon=True))
         self.after(120, self._poll)
 
     def _poll(self) -> None:

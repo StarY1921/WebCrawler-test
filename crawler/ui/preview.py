@@ -170,6 +170,8 @@ class ResultPreview(tk.Frame):
         self._fresh_iid: Optional[str] = None
         self._fresh_base: Optional[str] = None
         self._fresh_job: Optional[str] = None
+        self._follow_job: Optional[str] = None
+        self.bind("<Destroy>", self._cancel_scheduled, add="+")
         self._follow = True     # 用户手动往上滚之前，新行一直跟着显示
 
         header = tk.Frame(self, bg=CARD)
@@ -229,7 +231,7 @@ class ResultPreview(tk.Frame):
         self.tree.tag_configure("even", background=CARD)
         self.tree.tag_configure("fresh", background=PREVIEW_FLASH)
         bind_row_feedback(self.tree)
-        self.tree.bind("<MouseWheel>", lambda _e: self.after_idle(self._sync_follow), add="+")
+        self.tree.bind("<MouseWheel>", self._schedule_follow, add="+")
 
         self.tree.bind("<Double-1>", self._open_detail)
         self.tree.bind("<Return>", self._open_detail)
@@ -368,7 +370,7 @@ class ResultPreview(tk.Frame):
                 pass
             self._width_job = None
         if immediate:
-            self.after_idle(self._fit_widths)
+            self._width_job = self.after_idle(self._fit_widths)
         else:
             self._width_job = self.after(140, self._fit_widths)
 
@@ -552,7 +554,10 @@ class ResultPreview(tk.Frame):
             self._sync_empty(hint)
 
     def _render(self) -> None:
-        self._render_job = None
+        # 切换筛选时会直接调用 _render，同时取消尚未到期的延时绘制。
+        if self._render_job is not None:
+            self.after_cancel(self._render_job)
+            self._render_job = None
         children = self.tree.get_children()
         if children:
             self.tree.delete(*children)
@@ -576,6 +581,23 @@ class ResultPreview(tk.Frame):
         """滚动条：用户往上拖就暂停跟随，拖回底部再继续跟随。"""
         self.tree.yview(*args)
         self._sync_follow()
+
+    def _schedule_follow(self, _event) -> None:
+        if self._follow_job is None:
+            self._follow_job = self.after_idle(self._finish_follow)
+
+    def _finish_follow(self) -> None:
+        self._follow_job = None
+        self._sync_follow()
+
+    def _cancel_scheduled(self, event) -> None:
+        if event.widget is not self:
+            return
+        for attr in ("_render_job", "_width_job", "_fresh_job", "_follow_job"):
+            pending = getattr(self, attr)
+            if pending is not None:
+                self.after_cancel(pending)
+                setattr(self, attr, None)
 
     def _sync_follow(self) -> None:
         self._follow = self.tree.yview()[1] >= 0.999

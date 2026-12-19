@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import sys
 import threading
 import tkinter as tk
@@ -16,6 +17,7 @@ from ..schedule_dialog import SchedulerDialog
 from ..settings import Settings, save_settings, settings_path
 from ..settings_dialog import SettingsDialog
 from ..theme import ERROR, OK
+from ..workers import start_worker
 
 
 class SettingsPanelMixin:
@@ -53,7 +55,9 @@ class SettingsPanelMixin:
             zoomed = False
             geometry = self.root.geometry()
 
-        return Settings(
+        # 只覆写采集面板实际管理的字段；新增设置不应因普通关窗而恢复默认。
+        return replace(
+            previous,
             site=self._selected_key() or previous.site,
             max_pages=_to_int(self.max_pages_var.get(), previous.max_pages),
             limit=_to_int(self.limit_var.get(), previous.limit),
@@ -66,34 +70,11 @@ class SettingsPanelMixin:
             zoomed=zoomed,
             seen_guide=bool(getattr(self, "_guide_collapsed", False)),
             simple_mode=self._simple_mode,
-            auto_dedupe=previous.auto_dedupe,
             log_height=self._log_height,
             preview_widths=self.preview.widths if hasattr(self, "preview") else {},
-            theme=previous.theme,
-            motion=previous.motion,
-            effects=previous.effects,
-            background=previous.background,
-            frosted=previous.frosted,
-            ui_scale=previous.ui_scale,
-            font_weight=previous.font_weight,
-            proxy=previous.proxy,
             proxies=list(previous.proxies),
             user_agents=list(previous.user_agents),
-            cookie=previous.cookie,
-            update_url=previous.update_url,
-            mysql_host=previous.mysql_host,
-            mysql_port=previous.mysql_port,
-            mysql_user=previous.mysql_user,
-            mysql_password=previous.mysql_password,
-            mysql_database=previous.mysql_database,
-            mysql_table=previous.mysql_table,
             scheduled_tasks=[dict(item) for item in previous.scheduled_tasks],
-            default_webhook=previous.default_webhook,
-            llm_enabled=previous.llm_enabled,
-            llm_consent=previous.llm_consent,
-            llm_api_key=previous.llm_api_key,
-            llm_base_url=previous.llm_base_url,
-            llm_model=previous.llm_model,
             history=list(self._history),
             pipeline_layout={
                 key: list(values)
@@ -189,9 +170,9 @@ class SettingsPanelMixin:
         url = self.settings.update_url if self.settings else ""
         if not url:
             return
-        threading.Thread(
+        start_worker(threading.Thread(
             target=self._update_worker, args=(url,), daemon=True
-        ).start()
+        ))
 
     def _update_worker(self, url: str) -> None:
         """启动后静默检查版本；网络错误不打扰用户。"""

@@ -40,6 +40,7 @@ from .theme import (
     style_window,
 )
 from .widgets import card, ghost_button, primary_button
+from .workers import start_worker
 
 
 class LoginTakeoverDialog(tk.Toplevel):
@@ -131,7 +132,7 @@ class LoginTakeoverDialog(tk.Toplevel):
         ).pack(side="right")
 
         self.grab_set()
-        threading.Thread(target=self._worker, daemon=True).start()
+        start_worker(threading.Thread(target=self._worker, daemon=True))
         self.after(400, self._poll)
 
     # ----- 后台线程 -----

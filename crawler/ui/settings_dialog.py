@@ -23,6 +23,7 @@ from ..api import (
 )
 from ..config_io import export_config, import_config
 from ..update import describe_manifest, fetch_manifest
+from .ai_tools import ai_status, probe_llm, settings_for_llm
 from .motion import animate_window
 from .settings import Settings
 from .theme import (
@@ -49,9 +50,10 @@ from .widgets import (
     section_label,
     secondary_button,
 )
+from .workers import start_worker
 
 _THEME_LABELS = (
-    ("石墨亮黄 ORBITAL", "orbital"),
+    ("石墨信号红 ORBITAL", "orbital"),
     ("冷钢灰 STEEL", "steel"),
 )
 _SCALE_LABELS = (("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25))
@@ -60,6 +62,21 @@ _MOTION_LABELS = (("跟随系统", "auto"), ("始终开启", "on"), ("关闭", "
 _EFFECT_LABELS = (("关闭", "off"), ("简洁（默认）", "simple"), ("丰富", "rich"))
 _FROSTED_LABELS = (("深色雾面（默认）", True), ("实色", False))
 _BACKGROUND_LABELS = (("纯色", "plain"), ("点阵（默认）", "grid"), ("星轨", "orbit"))
+_LLM_PROFILE_LABELS = (
+    ("自动（读 .env / 环境变量）", ""),
+    ("本地模型（llama.cpp / Ollama）", "local"),
+    ("在线 API（OpenAI 兼容）", "cloud"),
+)
+_VIDEO_QUALITY_LABELS = (
+    ("1080P（默认，按可用清晰度回退）", 80),
+    ("720P", 64),
+    ("480P", 32),
+    ("360P（省流量）", 16),
+)
+_VIDEO_ENGINE_LABELS = (
+    ("内置下载器（默认，无需额外安装）", "native"),
+    ("yt-dlp（可选，需本机已安装）", "ytdlp"),
+)
 
 
 def _label_of(labels: tuple[tuple[str, object], ...], value: object) -> str:
@@ -215,7 +232,7 @@ class SettingsDialog(tk.Toplevel):
         self._build_row(inner, "窗口材质", self._frosted_var, _FROSTED_LABELS)
         tk.Label(
             inner,
-            text="Ctrl+Shift+T 可切换深色雾面和实色。两种样式均使用不透明窗口。"
+            text="采集页 Ctrl+Shift+T 切换雾面；资料浏览器中该键恢复标签。"
             "关闭系统动画或启用 Windows 减少动画后，所有动效都会关闭。",
             font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="w", justify="left",
             wraplength=430,
@@ -231,6 +248,69 @@ class SettingsDialog(tk.Toplevel):
             inner,
             text="开启后跨次运行会跳过已抓条目，并在输出旁多一个 .sqlite3 去重库；"
             "关闭后只做本次运行内去重。",
+            font=FONT_SMALL,
+            fg=MUTED,
+            bg=CARD,
+            anchor="w",
+            justify="left",
+            wraplength=430,
+        ).pack(fill="x", pady=(0, 4))
+
+        inner = page("视频下载", "VIDEO")
+        tk.Label(
+            inner,
+            text="采集页任务卡勾选「同时下载视频」后生效：按结果里的视频链接保存文件，"
+            "只下载公开免费视频。B 站支持 1080P 以下的单文件清晰度，拿不到就自动降档。",
+            font=FONT_SMALL,
+            fg=MUTED,
+            bg=CARD,
+            anchor="w",
+            justify="left",
+            wraplength=430,
+        ).pack(fill="x", pady=(2, 8))
+
+        self._video_qn_var = tk.StringVar(
+            value=_label_of(_VIDEO_QUALITY_LABELS, self._base.video_qn)
+        )
+        self._video_engine_var = tk.StringVar(
+            value=_label_of(_VIDEO_ENGINE_LABELS, self._base.video_engine)
+        )
+        self._build_row(inner, "清晰度", self._video_qn_var, _VIDEO_QUALITY_LABELS)
+        self._build_row(inner, "下载引擎", self._video_engine_var, _VIDEO_ENGINE_LABELS)
+
+        self._video_dir_var = tk.StringVar(value=self._base.video_dir)
+        dir_row = tk.Frame(inner, bg=CARD)
+        dir_row.pack(fill="x", pady=(0, 6))
+        tk.Label(
+            dir_row, text="下载目录", font=FONT_SMALL, fg=MUTED, bg=CARD, width=10,
+            anchor="w",
+        ).pack(side="left")
+        ttk.Entry(
+            dir_row, textvariable=self._video_dir_var, font=FONT_SMALL
+        ).pack(side="left", fill="x", expand=True)
+        link_button(dir_row, "浏览", self._pick_video_dir).pack(
+            side="right", padx=(8, 0)
+        )
+
+        self._video_max_var = tk.StringVar(
+            value=str(self._base.video_max_size_mb)
+            if self._base.video_max_size_mb
+            else ""
+        )
+        self._entry_row(inner, "大小上限MB", self._video_max_var)
+        self._video_ytdlp_var = tk.StringVar(value=self._base.video_ytdlp_path)
+        self._entry_row(inner, "yt-dlp 路径", self._video_ytdlp_var)
+        self._video_scan_var = tk.BooleanVar(value=self._base.video_scan_pages)
+        ttk.Checkbutton(
+            inner,
+            text="扫描普通网页找视频地址（<video> / og:video / JSON-LD）",
+            variable=self._video_scan_var,
+        ).pack(anchor="w", pady=(0, 2))
+        tk.Label(
+            inner,
+            text="下载目录留空 = 输出前缀旁的 <输出>_videos；相对路径相对程序目录。"
+            "大小上限 0 或留空表示不限制。yt-dlp 路径留空时按命令行工具查找，"
+            "仅下载引擎选 yt-dlp 时才需要。",
             font=FONT_SMALL,
             fg=MUTED,
             bg=CARD,
@@ -276,9 +356,9 @@ class SettingsDialog(tk.Toplevel):
         inner = page("AI 服务", "MODEL")
         tk.Label(
             inner,
-            text="只在本地规则认不出站点时调用。只发送你输入的一句话和站点名称/别名，"
-            "不上传网页内容；API Key 用 Windows DPAPI 加密保存在本机。"
-            "每次启动最多调用 200 次，留空 Key 则不调用。",
+            text="云端 DeepSeek / OpenAI / 本地 llama.cpp 都走同一接口。"
+            "启用后可做五件事：抓取时补字段与过滤、关键词扩展、检索重排、"
+            "语义去重、解析规则建议。正文默认不发送；API Key 用 DPAPI 加密保存。",
             font=FONT_SMALL,
             fg=MUTED,
             bg=CARD,
@@ -287,16 +367,64 @@ class SettingsDialog(tk.Toplevel):
             wraplength=430,
         ).pack(fill="x", pady=(2, 8))
 
+        profile_row = tk.Frame(inner, bg=CARD)
+        profile_row.pack(fill="x", pady=(0, 6))
+        tk.Label(
+            profile_row,
+            text="连接方式",
+            font=FONT_SMALL,
+            fg=MUTED,
+            bg=CARD,
+            width=10,
+            anchor="w",
+        ).pack(side="left")
+        self._llm_profile_var = tk.StringVar(
+            value=_label_of(_LLM_PROFILE_LABELS, self._base.llm_profile)
+        )
+        ttk.Combobox(
+            profile_row,
+            textvariable=self._llm_profile_var,
+            values=[text for text, _raw in _LLM_PROFILE_LABELS],
+            state="readonly",
+            font=FONT_SMALL,
+        ).pack(side="left", fill="x", expand=True)
+
         self._llm_enabled_var = tk.BooleanVar(value=self._base.llm_enabled)
         ttk.Checkbutton(
-            inner, text="启用（默认关闭）", variable=self._llm_enabled_var
+            inner, text="启用 AI 增强（默认关闭）", variable=self._llm_enabled_var
+        ).pack(anchor="w", pady=(0, 6))
+        self._llm_allow_var = tk.BooleanVar(value=self._base.llm_allow_content)
+        ttk.Checkbutton(
+            inner,
+            text="允许把网页正文发给模型（抽取 / 分类需要；本地模型不出本机）",
+            variable=self._llm_allow_var,
         ).pack(anchor="w", pady=(0, 6))
         self._llm_key_var = tk.StringVar(value=self._base.llm_api_key)
         self._llm_base_var = tk.StringVar(value=self._base.llm_base_url)
         self._llm_model_var = tk.StringVar(value=self._base.llm_model)
-        self._entry_row(inner, "API Key", self._llm_key_var, show="*")
-        self._entry_row(inner, "接口地址", self._llm_base_var)
-        self._entry_row(inner, "模型", self._llm_model_var)
+        self._llm_local_base_var = tk.StringVar(value=self._base.llm_local_base_url)
+        self._llm_local_model_var = tk.StringVar(value=self._base.llm_local_model)
+        self._entry_row(inner, "云端 Key", self._llm_key_var, show="*")
+        self._entry_row(inner, "云端地址", self._llm_base_var)
+        self._entry_row(inner, "云端模型", self._llm_model_var)
+        self._entry_row(inner, "本地地址", self._llm_local_base_var)
+        self._entry_row(inner, "本地模型", self._llm_local_model_var)
+
+        llm_row = tk.Frame(inner, bg=CARD)
+        llm_row.pack(fill="x", pady=(2, 0))
+        self._llm_status_var = tk.StringVar(value=self._llm_status_text())
+        tk.Label(
+            llm_row,
+            textvariable=self._llm_status_var,
+            font=FONT_SMALL,
+            fg=MUTED,
+            bg=CARD,
+            anchor="w",
+            justify="left",
+            wraplength=300,
+        ).pack(side="left", fill="x", expand=True)
+        link_button(llm_row, "测试连接", self._check_llm).pack(side="right")
+        self._llm_queue: queue.Queue[str] = queue.Queue()
 
         inner = page("MySQL 输出", "DATABASE")
         tk.Label(
@@ -577,6 +705,16 @@ class SettingsDialog(tk.Toplevel):
             cookie=cookie,
             default_webhook=self._default_webhook_var.get().strip(),
             update_url=self._update_url_var.get().strip(),
+            video_qn=int(
+                _value_of(_VIDEO_QUALITY_LABELS, self._video_qn_var.get())
+            ),
+            video_dir=self._video_dir_var.get().strip(),
+            video_scan_pages=self._video_scan_var.get(),
+            video_max_size_mb=self._video_max_size(),
+            video_engine=str(
+                _value_of(_VIDEO_ENGINE_LABELS, self._video_engine_var.get())
+            ),
+            video_ytdlp_path=self._video_ytdlp_var.get().strip(),
             mysql_host=mysql["host"],
             mysql_port=mysql["port"],
             mysql_user=mysql["user"],
@@ -587,6 +725,12 @@ class SettingsDialog(tk.Toplevel):
             llm_api_key=self._llm_key_var.get().strip(),
             llm_base_url=self._llm_base_var.get().strip() or self._base.llm_base_url,
             llm_model=self._llm_model_var.get().strip() or self._base.llm_model,
+            llm_profile=str(
+                _value_of(_LLM_PROFILE_LABELS, self._llm_profile_var.get()) or ""
+            ),
+            llm_local_base_url=self._llm_local_base_var.get().strip(),
+            llm_local_model=self._llm_local_model_var.get().strip(),
+            llm_allow_content=self._llm_allow_var.get(),
             api_enabled=self._api_enabled_var.get(),
             api_port=api_port,
         )
@@ -599,6 +743,25 @@ class SettingsDialog(tk.Toplevel):
             return max(1024, min(65535, int(self._api_port_var.get().strip())))
         except (TypeError, ValueError):
             return self._base.api_port
+
+    def _video_max_size(self) -> int:
+        """单文件大小上限（MB）；留空表示不限制。"""
+        text = self._video_max_var.get().strip()
+        if not text:
+            return 0
+        try:
+            return max(0, min(10240, int(text)))
+        except (TypeError, ValueError):
+            return self._base.video_max_size_mb
+
+    def _pick_video_dir(self) -> None:
+        current = self._video_dir_var.get().strip()
+        initial = current if current and Path(current).is_dir() else str(self._base_dir)
+        target = filedialog.askdirectory(
+            parent=self, title="选择视频下载目录", initialdir=initial
+        )
+        if target:
+            self._video_dir_var.set(target)
 
     # ----- 本地 API -----
 
@@ -711,9 +874,9 @@ class SettingsDialog(tk.Toplevel):
     def _check_mysql(self) -> None:
         values = self._mysql_values()
         self._mysql_status_var.set("正在连接…")
-        threading.Thread(
+        start_worker(threading.Thread(
             target=self._test_mysql, args=(values,), daemon=True
-        ).start()
+        ))
         self.after(200, self._poll_mysql)
 
     def _test_mysql(self, values: dict) -> None:
@@ -744,6 +907,57 @@ class SettingsDialog(tk.Toplevel):
         self._mysql_status_var.set(message)
 
     # ------------------------------------------------------------------
+    # AI 连接测试
+
+    def _llm_status_text(self) -> str:
+        info = ai_status(self._base, base_dir=self._base_dir)
+        source = str(info.get("source", ""))
+        if not info.get("enabled"):
+            return f"当前未启用（来源：{source}）；勾选启用并保存后生效。"
+        profile = "本地模型" if info.get("profile") == "local" else "在线 API"
+        return (
+            f"当前生效：{profile} · {info.get('model')} @ {info.get('base_url')}"
+            f"（来源：{source}）"
+        )
+
+    def _llm_test_settings(self) -> Settings:
+        profile = _value_of(_LLM_PROFILE_LABELS, self._llm_profile_var.get())
+        return settings_for_llm(
+            self._base,
+            llm_profile=str(profile or ""),
+            llm_enabled=self._llm_enabled_var.get(),
+            llm_allow_content=self._llm_allow_var.get(),
+            llm_api_key=self._llm_key_var.get().strip(),
+            llm_base_url=self._llm_base_var.get().strip() or self._base.llm_base_url,
+            llm_model=self._llm_model_var.get().strip() or self._base.llm_model,
+            llm_local_base_url=self._llm_local_base_var.get().strip(),
+            llm_local_model=self._llm_local_model_var.get().strip(),
+        )
+
+    def _check_llm(self) -> None:
+        test = self._llm_test_settings()
+        self._llm_status_var.set("正在连接…（本地模型可能需要几十秒启动）")
+        start_worker(threading.Thread(target=self._test_llm, args=(test,), daemon=True))
+        self.after(300, self._poll_llm)
+
+    def _test_llm(self, settings: Settings) -> None:
+        try:
+            _ok, message = probe_llm(settings, base_dir=self._base_dir)
+        except Exception as exc:  # noqa: BLE001 - 面板里展示可读错误
+            message = f"连接失败：{exc}"
+        self._llm_queue.put(message)
+
+    def _poll_llm(self) -> None:
+        if not self.winfo_exists():
+            return
+        try:
+            message = self._llm_queue.get_nowait()
+        except queue.Empty:
+            self.after(300, self._poll_llm)
+            return
+        self._llm_status_var.set(message)
+
+    # ------------------------------------------------------------------
     # 更新检查
 
     def _check_update(self) -> None:
@@ -752,9 +966,9 @@ class SettingsDialog(tk.Toplevel):
             self._update_var.set("未配置版本清单 URL。")
             return
         self._update_var.set("正在检查…")
-        threading.Thread(
+        start_worker(threading.Thread(
             target=self._fetch_update, args=(url,), daemon=True
-        ).start()
+        ))
         self.after(150, self._poll_update)
 
     def _fetch_update(self, url: str) -> None:

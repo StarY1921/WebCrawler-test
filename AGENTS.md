@@ -11,7 +11,7 @@
 1. 读 `DEVLOG.md` 的 §1 当前基线、§2 版本号规则、最近 1–2 条会话记录。
 2. 读本文件 §4 代码地图、§5 数据契约、§6 硬约束。
 3. 需要改功能时，再读 `docs/维护者手册.md` 的「架构」「扩展」「发版」三章。
-4. 动手前跑一次 `tools\check.ps1`，确认基线是绿的；改完再跑一次。
+4. 动手前跑一次 `.\tools\check.ps1`，确认基线是绿的；改完再跑一次。本机默认跳过 Ruff，仍验证语法、依赖契约和测试。
 
 ## 2. 项目一句话
 
@@ -22,25 +22,27 @@ Windows 桌面网页采集工具：用 YAML 描述站点（起始页、列表容
 **不做什么**：不破解验证码、不绕过登录 / 风控、不伪造浏览器指纹；默认遵守
 robots.txt；只面向公开页面与用户自有登录态。
 
-## 3. 当前基线（2026-11-24）
+## 3. 当前基线（2026-12-15，本机）
 
 | 项目 | 值 |
 |---|---|
 | 版本 | `1.38.5`，三处版本文件必须一致：`crawler/__init__.py`、`version_gui.txt`、`installer.iss` |
-| 测试 | 827 个离线测试（`unittest`，含本地 HTTP 端到端） |
-| 静态检查 | ruff，`select = ["E4","E7","E9","F"]`，行宽 120 |
-| 成品 | `WebCrawler/` 约 23 MB（含交接文档）；`WebCrawler.exe` 约 21.50 MB；无 `picker_deps` |
-| 体检 | `docs/health-check.md` 当前 42/42 项通过 |
+| 测试 | 1,150 个离线测试（Windows 启用 Tk，含本地 HTTP 端到端）；独立冻结回归 310 个，与前者有重叠 |
+| 静态检查 | 本机默认编译语法与 import-linter；CI 继续执行 Ruff（`select = ["E4","E7","E9","F"]`，行宽 120） |
+| 成品 | `WebCrawler/00 启动寻据（最新版）.lnk` → `Glass/WebCrawler-Glass.exe`；含原运行库 43,915,915 字节，不含个人数据 |
+| 体检 | `docs/health-check.md` 历史基线 42/42 项通过；新版验收见 [资料工作台](docs/资料工作台.md) |
 | 运行环境 | Python 3.9+（CI 用 3.12）；Windows 11 为主要验证环境 |
+
+本次使用 `tools/build_navigator.py` 隔离构建，产物位于独立临时目录的 `dist/WebCrawler-Glass/`。§7–8 里的 `build_exe.ps1` 和 `WebCrawler.exe` 是旧打包流程，不能在现有成品目录原地使用。保留回退文件期间勿整体清空 `.tmp`，位置和校验依据见 DEVLOG 最新条目。
 
 ## 4. 代码地图
 
 主链路（内核不依赖界面，可单独跑 CLI / 测试）：
 
 ```
-cli.py / ui  →  runner.py（一次抓取的编排）→  spider.py
-                                              ├ fetcher.py（+ cdp.py）→ parser.py
-                                              └ pipeline.py / failures.py / snapshot.py
+config.py → fetcher.py（+ cdp.py）→ parser.py → spider.py → pipeline.py / storage*.py
+                                      ↑
+                               selector_check.py / autodetect.py（辅助）
 ```
 
 | 路径 | 职责 | 什么时候改 |
@@ -50,29 +52,41 @@ cli.py / ui  →  runner.py（一次抓取的编排）→  spider.py
 | `crawler/cdp.py` | 系统 Edge / Chrome 的 DevTools 协议；JS 渲染、页面动作、点选 | 浏览器驱动 |
 | `crawler/parser.py` | CSS / XPath / 点路径取值、多值、清洗、翻页链接 | 解析规则 |
 | `crawler/autodetect.py` | 从页面结构自动识别容器 / 字段 / 下一页 | 一键抓、编辑器向导 |
-| `crawler/runner.py` | 一次抓取的用例：组装请求、落盘、失败清单、快照；CLI 与界面共用 | 运行参数、关闭顺序、回调 |
-| `crawler/crawl_diagnostics.py` | 采集诊断、首屏历史命中与字段填充率 | 采集质量与诊断条 |
-| `crawler/site_pack.py` | 离线站点包：zip 里是站点配置、HTML/JSON 样本和说明；导入后抓取读本地文件 | 分享一个可离线复现的站点 |
 | `crawler/spider.py` | 翻页推进、详情补字段、sitemap 遍历、失败记录、统计 | 调度流程 |
+| `crawler/runner.py` | 一次抓取的编排：查询循环、失败清单、快照、进度回调；CLI 与界面共用 | 抓取编排 |
+| `crawler/crawl_diagnostics.py` | 采集诊断、首屏历史命中与字段填充率 | 采集质量与诊断条 |
+| `crawler/site_pack.py` | 站点包导入 / 导出与离线样本定位 | 分享配置、离线回归 |
 | `crawler/pipeline.py` | 字段顺序、去重、CSV / JSONL / SQLite / Excel / MySQL 边抓边写 | 输出格式 |
+| `crawler/video.py` | 视频下载：B 站 WBI `playurl` 渐进流、通用直链 / 网页发现 / 未加密 HLS、可选 yt-dlp 接口 | 视频下载 |
 | `crawler/storage.py` / `storage_mysql.py` | SQLite / MySQL 跨次去重与 upsert | 落盘实现 |
 | `crawler/selector_check.py` | `check` 与界面共用的选择器检查 | 检查逻辑 |
+| `crawler/rule_suggest.py` | 骨架化 HTML、校验模型建议的选择器、生成 YAML 片段 | `suggest` 命令 |
+| `crawler/search.py` | 本地 FTS5 全文检索：bigram 分词、BM25、短语 / 排除 / 字段过滤 | `search` 命令 |
+| `crawler/records.py` / `textutil.py` | 已有输出读取、字段拼接；文本归一化与分词（去重 / 搜索共用） | 后处理与分词 |
 | `crawler/sitemap.py` | sitemap 解析、递归、过滤、`collect_rule` | sitemap 模式 |
 | `crawler/retry.py` | 失败清单补跑（详情页 / 列表页 / sitemap） | 重跑逻辑 |
 | `crawler/scheduler.py` | Windows 计划任务创建 / 删除 / 查询、任务校验 | 定时任务 |
-| `crawler/cli.py` | `run/list/check/retry/login/refresh/cookies/accounts/tasks/api/config/har/probe/templates/check-config`；`templates import-pack` / `export-pack` 是离线站点包 | 命令行 |
-| `crawler/ui/app.py` + `ui/panels/` | 窗口装配与各面板（mixin）；只调内核 API | 界面行为 |
+| `crawler/cli.py` | `run/list/check/retry/login/refresh/cookies/accounts/tasks/api/config/har/probe/templates/check-config/llm-query/dedupe/search/suggest` | 命令行 |
+| `crawler/llm_client/` | OpenAI 兼容客户端层：配置、缓存、限流、重试、熔断、指标、抽取 / 分类 / 打分 / 改写 / 语义去重 / 规则建议与爬虫钩子 | LLM 能力 |
+| `crawler/ui/navigator.py` / `start_page.py` / `suggestions.py` | 标签、草稿、联想、检索范围、批量导入 | 首页与检索 |
+| `crawler/ui/reader_board.py` / `ui/reading.py` | 原始记录、趋势、新闻与 A/B 并读视图 | 阅读界面 |
+| `crawler/reading.py` / `research.py` | 两条快照、口径判定、导出及研究夹 | 证据与持久化 |
+| `crawler/ui/workers.py` | Tk 回收与线程派发边界 | 后台工作与关闭 |
+| `tests/test_workbench.py` / `test_reading.py` / `test_ui_workers.py` | 资料工作台与派发回归 | 桌面验证 |
+| `crawler/ui/app.py` + `ui/panels/` | 窗口装配与各面板（mixin）、本地检索 / 去重 / 规则建议 / AI 能力总览窗口；只调内核 API | 界面行为 |
 | `crawler/ui/editor.py` / `picker.py` | 站点表单、浏览器点选 | 配置编辑体验 |
 | `launcher_gui.py` | 统一入口：默认 GUI，`--cli` 走命令行，`--smoke` 自检 | 启动逻辑 |
-| `tools/check.ps1` | compileall + ruff + import-linter + 全量测试 | 日常检查 |
+| `tools/check.ps1` | compileall + import-linter + 全量测试；本机 Ruff 须显式启用 | 日常检查 |
+| `tools/clean.ps1` | 清理 `.tmp`、`__pycache__`、ruff / pytest 缓存 | 工作区减负 |
 | `tools/health_check.py` | 打包版、干净目录、预设、登录、实验功能的系统体检 | 发版前 |
-| `build_exe.ps1` / `installer.iss` | PyInstaller 打包 / 可选安装包 | 发版 |
+| `build_exe.ps1` / `installer.iss` | PyInstaller 打包（含裁剪排除表与 `--optimize 1`）/ 可选安装包 | 发版 |
 
 ## 5. 数据契约（改动前先确认）
 
 - **配置**：一个站点是 `SiteConfig`；核心字段见 `crawler/config.py` 的 dataclass。
   常用：`start_urls`、`list`、`next`、`detail`、`unique_by`、`max_pages`、`delay`、
-  `render`、`storage_state`、`request`、`cursor`、`actions`、`sitemap`、`extract`。
+  `render`、`storage_state`、`request`、`cursor`、`actions`、`sitemap`、`extract`、
+  `llm`（可选：抽取字段 / 分类 / 打分）。
 - **页数上限**：普通站点看 `max_pages`；配了 `sitemap` 时看 `sitemap.max_urls`，
   统一用 `SiteConfig.page_limit` 取当前模式的上限（界面显示也用它）。
 - **入口**：统一用 `SiteConfig.entry_url`；仅配 sitemap 时它就是 sitemap 地址。
@@ -84,9 +98,6 @@ cli.py / ui  →  runner.py（一次抓取的编排）→  spider.py
   `data/`，不提交。
 - **登录态**：`storage_state` 为 Playwright 格式（cookies / origins.localStorage）；
   账号与登录态用 Windows DPAPI 加密，密码不回显、不进日志。
-- **离线样本**：站点可选 `fixtures`（相对项目目录的样本文件夹）。设置后 `Fetcher`
-  按 URL 路径读本地 HTML / JSON，缺文件即失败，不访问网络。站点包导入时写入
-  `data/fixtures/<key>/`，起始地址使用 `http://pack.invalid/...`。
 
 ## 6. 硬约束（不要破坏）
 
@@ -106,7 +117,7 @@ cli.py / ui  →  runner.py（一次抓取的编排）→  spider.py
 
 1. 搜索并读完相关模块与对应测试（`tests/test_*.py`）。
 2. 先补 / 改测试，再改内核；界面最后接线。
-3. 跑 `powershell -ExecutionPolicy Bypass -File tools\check.ps1`。
+3. 跑 `.\tools\check.ps1`。
 4. 涉及打包 / 版本 / 界面时：`build_exe.ps1` → `WebCrawler.exe --cli --version` →
    `WebCrawler.exe --smoke`（界面自检不带 `--cli`）；必要时跑 `tools\health_check.py`。
 5. 更新 `CHANGELOG.md`（面向使用者）与 `DEVLOG.md`（面向开发者，追加会话记录）。
@@ -116,8 +127,8 @@ cli.py / ui  →  runner.py（一次抓取的编排）→  spider.py
 ## 8. 验证矩阵
 
 ```powershell
-# 日常：语法 + ruff + import-linter + 全量离线测试
-powershell -ExecutionPolicy Bypass -File tools\check.ps1
+# 日常：语法 + 架构契约 + 全量离线测试；本机默认不启动 Ruff
+.\tools\check.ps1
 
 # 打包并验证版本 / 冒烟
 powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
@@ -133,6 +144,7 @@ powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
 
 ## 9. 已知坑
 
+- **本机 Ruff（2026-12-15）**：Windows 事件确认 `ruff.exe` 产生过 `0xc0000142`，不是寻据程序的报错。日常检查不要单独运行 `ruff.exe`、`python -m ruff`，也不要传 `-RunRuff`。本机工具在单独维护、确认恢复后才显式启用 `.\tools\check.ps1 -RunRuff`。语法、import-linter、测试照常。CI 的 Ruff 检查保持开启。
 - **PowerShell 5.1**：不支持 `&&` / 三元 / 空合并；用 `;` 和 `if/else`。脚本保存为
   UTF-8 with BOM，否则英文系统上 PS 5.1 解析中文会出错。
 - **PyInstaller onefile**：解压到 `%TEMP%`。若 `.venv` 的 python.exe 带 Low 完整性标签，
@@ -151,17 +163,20 @@ powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
 |---|---|---|
 | 使用者 | [README.md](README.md) | 安装、图形界面、配置详解、CLI、排错 |
 | 维护者 | [docs/维护者手册.md](docs/维护者手册.md) | 架构、扩展、测试、发版、交接 |
-| 评审 / 对外 | `docs/配置化网页爬虫-技术说明.docx`、`docs/待解决问题清单.docx` | 一页纸说明与待决项 |
+| 架构 / 搜索 | [docs/架构与搜索功能说明.md](docs/架构与搜索功能说明.md) | 分层、模块职责、抓取链路、本地检索 `search` |
+| AI 能力 / 交接 | [docs/AI能力接入说明.md](docs/AI能力接入说明.md) | LLM 层结构、新命令、成本与降级、实测记录 |
+| 换会话 / 续做 | [docs/会话交接日志.md](docs/会话交接日志.md) | 当前快照、最新进度、下一步、开场提示 |
+| 评审 / 对外 | `docs/review/配置化网页爬虫-技术说明.docx`、`docs/review/待解决问题清单.docx` | 一页纸说明与待决项 |
 | AI / 交接 | 本文件、[DEVLOG.md](DEVLOG.md) | 基线、版本规则、每轮取舍 |
 | 变更记录 | [CHANGELOG.md](CHANGELOG.md) | 面向使用者的逐版结果 |
 
 ## 11. 交接检查清单
 
-- [ ] `tools\check.ps1` 通过（827 测试，含 import-linter）
+- [ ] `tools\check.ps1` 通过（915 测试）
 - [ ] 三处版本文件一致，README 徽章 / 测试数同步
 - [ ] `WebCrawler.exe --cli --version` 与 `WebCrawler.exe --smoke` 正常
 - [ ] 成品体积无异常增长，目录里无 `picker_deps`
-- [ ] 分享成品前删除 `WebCrawler\data\` 与 `WebCrawler\settings.json`（含密钥 / 运行数据），
-      或直接用 `tools\make_archive.py` 生成标准包
+- [ ] 分享成品前删除 `WebCrawler\data\`、`WebCrawler\settings.json` 与 `WebCrawler\.env`
+      （含密钥 / 本机模型路径 / 运行数据），或直接用 `tools\make_archive.py` 生成标准包
 - [ ] `CHANGELOG.md` 与 `DEVLOG.md` 已追加本轮记录
 - [ ] 发版时两份 docx 的版本、测试数、体积已更新

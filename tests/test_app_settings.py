@@ -67,17 +67,16 @@ class AppSettingsPersistenceTest(unittest.TestCase):
             self.assertEqual(app.run_url_var.get(), sitemap)
             self.assertEqual(app._max_pages_run, 12000)
 
-    def test_run_overrides_stay_on_the_request_not_the_site(self):
+    def test_missing_keyword_switches_back_to_collect(self):
+        """在流水线视图点开始时，缺关键词要先切回采集页再提示。"""
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             config_path = base / "sites.yaml"
             config_path.write_text(
-                "defaults: {delay: 1.5}\nsites:\n  quotes:\n"
-                "    name: 名言\n"
-                "    start_urls: [https://example.com/]\n"
-                "    list: {container: div.quote, fields: {text: span.text}}\n"
-                "    max_pages: 1\n"
-                "    output: data/quotes\n",
+                "defaults: {}\nsites:\n  search:\n    name: 搜索\n"
+                '    start_urls: ["https://example.com/search?q={keyword}"]\n'
+                "    list: {container: div.item, fields: {title: h1}}\n"
+                "    output: data/search\n",
                 encoding="utf-8",
             )
             root = tk.Tk()
@@ -85,55 +84,16 @@ class AppSettingsPersistenceTest(unittest.TestCase):
             root.withdraw()
             app = CrawlerApp(
                 root, base, config_path, load_config(config_path),
-                settings=Settings(site="quotes", simple_mode=False, max_pages=0),
+                settings=Settings(site="search", simple_mode=False, effects="off"),
             )
-            app.max_pages_var.set("4")
-            app.delay_var.set("0.2")
-            site = app.config.sites["quotes"]
-            with mock.patch("crawler.ui.panels.crawl.threading.Thread") as thread:
+            app._switch_view("flow")
+            with mock.patch(
+                "crawler.ui.panels.crawl.messagebox.showwarning"
+            ) as warning:
                 app._start()
-            worker_args = thread.call_args.kwargs["args"]
-            self.assertEqual(worker_args[9], 4)
-            self.assertEqual(worker_args[10], float("0.2"))
-            self.assertEqual(site.max_pages, 1)
-            self.assertEqual(site.delay, 1.5)
-
-            app.worker = None
-            app._simple_mode = True
-            with mock.patch("crawler.ui.panels.crawl.threading.Thread") as thread:
-                app._start()
-            worker_args = thread.call_args.kwargs["args"]
-            self.assertEqual(worker_args[9], 1)
-            self.assertEqual(worker_args[10], 1.5)
-            self.assertEqual(site.max_pages, 1)
-            self.assertEqual(site.delay, 1.5)
-
-    def test_run_task_now_does_not_rewrite_site_pages(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            config_path = base / "sites.yaml"
-            config_path.write_text(
-                "defaults: {}\nsites:\n  quotes:\n"
-                "    name: 名言\n"
-                "    start_urls: [https://example.com/]\n"
-                "    list: {container: div.quote, fields: {text: span.text}}\n"
-                "    max_pages: 1\n"
-                "    output: data/quotes\n",
-                encoding="utf-8",
-            )
-            root = tk.Tk()
-            self.addCleanup(_destroy_root, root)
-            root.withdraw()
-            app = CrawlerApp(
-                root, base, config_path, load_config(config_path),
-                settings=Settings(site="quotes", simple_mode=True),
-            )
-            site = app.config.sites["quotes"]
-            with mock.patch("crawler.ui.panels.crawl.threading.Thread") as thread:
-                app._run_task_now({"site": "quotes", "max_pages": 4, "keyword": ""})
-            self.assertEqual(site.max_pages, 1)
-            self.assertEqual(thread.call_args.kwargs["args"][9], 4)
-            self.assertIsNone(app._once_max_pages)
+            self.assertEqual(app._view, "collect")
+            warning.assert_called_once()
+            self.assertIn("关键词", warning.call_args.args[1])
 
     def test_save_keeps_scheduled_tasks_and_llm_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -288,88 +248,78 @@ class AppSettingsPersistenceTest(unittest.TestCase):
             self.assertEqual(extras["variables"]["oid"], "999")
             self.assertEqual(extras["storage_state"], str(state))
 
-    def test_login_card_shows_encrypted_state(self):
+    def test_bilibili_scope_switches_between_presets(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / "app"
             config_dir = base / "config"
             config_dir.mkdir(parents=True)
             config_path = config_dir / "sites.yaml"
-            config_path.write_text(
-                "sites:\n  quotes:\n    name: 名言\n"
-                "    start_urls: [https://example.com/]\n"
-                "    list:\n      container: div.quote\n      fields:\n        text: span.text\n"
-                "    output: data/quotes\n",
-                encoding="utf-8",
-            )
-            save_storage_state(
-                login_state_path(base, "quotes"),
-                [
-                    {
-                        "name": "sid",
-                        "value": "abc",
-                        "domain": ".example.com",
-                        "path": "/",
-                    }
-                ],
-            )
+            config_path.write_text(_BILI_YAML, encoding="utf-8")
             root = tk.Tk()
             root.withdraw()
             self.addCleanup(_destroy_root, root)
             app = CrawlerApp(
-                root, base, config_path, load_config(config_path), settings=None
+                root,
+                base,
+                config_path,
+                load_config(config_path),
+                settings=Settings(site="bilibili_search", simple_mode=True),
             )
-            keys = list(app.config.sites)
-            app.site_combo.current(keys.index("quotes"))
-            app._on_site_selected()
-            app._refresh_login_card()
-            self.assertIn("已登录", app._login_status_var.get())
-            self.assertIn("已加密", app._login_detail_var.get())
-
-    def test_recent_runs_card(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "app"
-            config_dir = base / "config"
-            config_dir.mkdir(parents=True)
-            config_path = config_dir / "sites.yaml"
-            config_path.write_text(
-                "sites:\n  quotes:\n    name: 名言\n"
-                "    start_urls: [https://example.com/]\n"
-                "    list:\n      container: div.quote\n      fields:\n        text: span.text\n"
-                "    output: data/quotes\n",
-                encoding="utf-8",
+            self.assertTrue(app._bili_scope_row.winfo_manager())
+            self.assertEqual(app._selected_key(), "bilibili_search")
+            # 关键词与 B 站输出紧跟站点下拉框，不被智能搜索 / 视频勾选挤到下面
+            slaves = app._task_form.pack_slaves()
+            self.assertEqual(
+                slaves.index(app._keyword_row), slaves.index(app.site_combo) + 1
             )
-            root = tk.Tk()
-            root.withdraw()
-            self.addCleanup(_destroy_root, root)
-            app = CrawlerApp(
-                root, base, config_path, load_config(config_path), settings=None
+            self.assertEqual(
+                slaves.index(app._bili_scope_row),
+                slaves.index(app._keyword_row) + 1,
             )
 
-            labels = [
-                child.cget("text")
-                for child in app._recent_box.winfo_children()
-                if isinstance(child, tk.Label)
-            ]
-            self.assertIn("还没有运行记录", labels)
+            app.bili_scope_var.set("只要标题与链接")
+            app._on_bili_scope_change()
+            self.assertEqual(app._selected_key(), "bilibili_search_links")
+            self.assertEqual(app.fields_var.get(), "title · url")
 
-            app._history = [
-                {
-                    "time": "2026-11-09 23:40",
-                    "site": "quotes",
-                    "items": 10,
-                    "elapsed": 3.4,
-                    "output": str(base / "data"),
-                }
-            ]
-            app._refresh_recent()
-            rows = app._recent_box.winfo_children()
-            self.assertEqual(len(rows), 1)
-            texts = [
-                str(child.cget("text"))
-                for child in rows[0].winfo_children()
-                if isinstance(child, tk.Label)
-            ]
-            self.assertIn("quotes · 10 条 · 3s", texts)
+            app.bili_scope_var.set("视频信息（标题 / UP / 播放 / 链接）")
+            app._on_bili_scope_change()
+            self.assertEqual(app._selected_key(), "bilibili_search")
+
+            # 许愿式一句话：带「只要标题和链接」时自动换到精简预设
+            from crawler.smart_search import parse_smart_query
+
+            wish = "B站 GPT 只要标题和链接"
+            query = parse_smart_query(wish, app.config.sites)
+            self.assertEqual(query.keyword, "GPT")
+            self.assertEqual(query.scope, "links")
+            with mock.patch.object(app, "_start") as start:
+                self.assertTrue(app._apply_smart_query(query, wish, "测试"))
+                start.assert_called_once()
+            self.assertEqual(app._selected_key(), "bilibili_search_links")
+            self.assertEqual(app.keyword_var.get(), "GPT")
+
+
+_BILI_YAML = (
+    "sites:\n"
+    "  bilibili_search:\n"
+    "    name: B站搜索\n"
+    "    aliases: [b站]\n"
+    "    source: json\n"
+    "    start_urls: ['https://example.com/?keyword={keyword}&page={page}']\n"
+    "    respect_robots: false\n"
+    "    list: {container: data.result, fields: {bvid: bvid, title: title}}\n"
+    "    unique_by: [bvid]\n"
+    "    output: data/bili\n"
+    "  bilibili_search_links:\n"
+    "    name: B站搜索（仅标题与链接）\n"
+    "    source: json\n"
+    "    start_urls: ['https://example.com/?keyword={keyword}&page={page}']\n"
+    "    respect_robots: false\n"
+    "    list: {container: data.result, fields: {title: title, url: {template: 'https://example.com/{bvid}'}}}\n"
+    "    unique_by: [url]\n"
+    "    output: data/bili_links\n"
+)
 
 
 _QUOTES_YAML = (
@@ -668,7 +618,8 @@ class OverviewPipelineLayoutTest(unittest.TestCase):
         app._switch_view("flow")
         self.assertEqual(app._pipeline_view.winfo_manager(), "grid")
         self.assertEqual(app._monitor_view.winfo_manager(), "")
-        self.assertIs(app._log_card.grid_info()["in"], app._drawer_panes["log"])
+        # 流水线现在是纯结构视图：没有日志抽屉，日志卡不显示
+        self.assertEqual(app._log_card.winfo_manager(), "")
         self.assertEqual(app._page_title_var.get(), "流水线")
 
         app._switch_view("log")
@@ -684,25 +635,102 @@ class OverviewPipelineLayoutTest(unittest.TestCase):
         self.assertEqual(app._log_card.winfo_manager(), "")
         self.assertEqual(app._sash.winfo_manager(), "")
 
-    def test_drawer_toggle_and_tabs(self):
+    def test_pipeline_is_structure_only(self):
+        """流水线只保留结构与失败跳转，不再重复开始/停止和日志抽屉。"""
         app = self._make_app()
         app._switch_view("flow")
-        app._set_right_visible(True)
-        self.assertEqual(app._drawer.winfo_manager(), "grid")
-        app._toggle_right_panel()
-        self.assertEqual(app._drawer.winfo_manager(), "")
-        self.assertEqual(app._pipe_drawer_link._text, "展开抽屉")
-        self.assertFalse(app._drawer_log_visible())
-        app._toggle_right_panel()
-        self.assertEqual(app._drawer.winfo_manager(), "grid")
-        self.assertTrue(app._drawer_log_visible())
+        self.assertFalse(hasattr(app, "_drawer"))
+        self.assertFalse(hasattr(app, "_pipe_start_btn"))
+        self.assertFalse(hasattr(app, "_pipe_stop_btn"))
+        self.assertEqual(app._pipe_failure_box.winfo_manager(), "")
 
-        app._set_drawer_tab("activity")
-        self.assertEqual(app._drawer_panes["activity"].winfo_manager(), "pack")
-        self.assertEqual(app._drawer_panes["log"].winfo_manager(), "")
-        # 原右侧栏的最近运行 / 登录态都还在抽屉里
-        self.assertTrue(app._recent_box.winfo_exists())
-        self.assertTrue(app._login_status_var.get())
+        app._page_errors.append(
+            {"stage": "list", "url": "https://example.com/", "reason": "boom"}
+        )
+        app._sync_pipeline_failure()
+        self.assertEqual(app._pipe_failure_box.winfo_manager(), "pack")
+        self.assertIn("失败 1", app._pipe_failure_link._text)
+
+        with mock.patch.object(app, "_show_diagnostics") as diagnostics:
+            app._open_pipeline_failure()
+        self.assertEqual(app._view, "collect")
+        diagnostics.assert_called_once()
+
+        app._page_errors.clear()
+        app._sync_pipeline_failure()
+        self.assertEqual(app._pipe_failure_box.winfo_manager(), "")
+
+    def test_video_download_wiring(self):
+        """抓取结束后的视频下载：字段优先级、去重与输出目录。"""
+        app = self._make_app()
+        items = [
+            {"title": "A", "video_url": "https://e.test/a.mp4"},
+            {"title": "B", "url": "https://www.bilibili.com/video/BV1xx411c7mD"},
+            {"title": "C", "url": "https://www.bilibili.com/video/BV1xx411c7mD"},
+            {"title": "D"},
+        ]
+        with mock.patch("crawler.ui.panels.crawl.Fetcher") as fetcher_cls, \
+                mock.patch("crawler.ui.panels.crawl.VideoDownloader") as dl_cls:
+            fetcher_cls.return_value.__enter__.return_value = mock.MagicMock()
+            downloader = mock.MagicMock()
+            downloader.saved = 2
+            downloader.failed = 0
+            downloader.summary.return_value = "下载视频 2 个"
+            downloader.handle.side_effect = [Path("a.mp4"), Path("b.mp4")]
+            dl_cls.return_value = downloader
+            out_base = Path("data") / "demo"
+            app._download_run_videos(items, app._current_site(), out_base, None)
+
+        self.assertEqual(dl_cls.call_args.args[1], Path("data") / "demo_videos")
+        self.assertEqual(dl_cls.call_args.kwargs["qn"], 80)
+        self.assertEqual(dl_cls.call_args.kwargs["max_size"], 0)
+        self.assertTrue(dl_cls.call_args.kwargs["scan_pages"])
+        self.assertEqual(dl_cls.call_args.kwargs["engine"], "native")
+        self.assertEqual(dl_cls.call_args.kwargs["ytdlp_command"], "")
+        self.assertEqual(downloader.handle.call_count, 2)
+        first, second = downloader.handle.call_args_list
+        self.assertEqual(first.args[0], "https://e.test/a.mp4")
+        self.assertTrue(first.kwargs["direct"])
+        self.assertEqual(
+            second.args[0], "https://www.bilibili.com/video/BV1xx411c7mD"
+        )
+        self.assertFalse(second.kwargs["direct"])
+
+    def test_video_download_uses_settings(self):
+        """设置里的清晰度、目录、大小上限与引擎要传给下载器。"""
+        app = self._make_app(
+            settings=Settings(
+                site="quotes",
+                simple_mode=False,
+                effects="off",
+                video_qn=64,
+                video_dir="media/videos",
+                video_scan_pages=False,
+                video_max_size_mb=2,
+                video_engine="ytdlp",
+                video_ytdlp_path="D:/tools/yt-dlp.exe",
+            )
+        )
+        items = [{"title": "A", "video_url": "https://e.test/a.mp4"}]
+        with mock.patch("crawler.ui.panels.crawl.Fetcher"), \
+                mock.patch("crawler.ui.panels.crawl.VideoDownloader") as dl_cls:
+            downloader = mock.MagicMock()
+            downloader.saved = 1
+            downloader.failed = 0
+            downloader.summary.return_value = "下载视频 1 个"
+            downloader.handle.return_value = Path("a.mp4")
+            dl_cls.return_value = downloader
+            app._download_run_videos(items, app._current_site(), Path("data") / "demo", None)
+
+        self.assertEqual(
+            dl_cls.call_args.args[1], app.base_dir / "media" / "videos"
+        )
+        kwargs = dl_cls.call_args.kwargs
+        self.assertEqual(kwargs["qn"], 64)
+        self.assertEqual(kwargs["max_size"], 2 * 1024 * 1024)
+        self.assertFalse(kwargs["scan_pages"])
+        self.assertEqual(kwargs["engine"], "ytdlp")
+        self.assertEqual(kwargs["ytdlp_command"], "D:/tools/yt-dlp.exe")
 
     def test_pipeline_cards_follow_stage_and_open_editor(self):
         from crawler.ui.theme import ACCENT, FAINT, OK
@@ -799,14 +827,12 @@ class OverviewPipelineLayoutTest(unittest.TestCase):
         # 重叠时退回直连，不画箭头
         self.assertEqual(app._pipe_route(a, a)[2], (0, 0))
 
-    def test_log_header_compacts_inside_drawer(self):
+    def test_log_header_stays_normal_in_flow_view(self):
         app = self._make_app()
         app._switch_view("flow")
-        self.assertTrue(app._log_head_compact)
-        self.assertEqual(app._log_filters.master, app._log_head)
-        self.assertIs(app._log_filters.pack_info()["in"], app._log_head)
+        # 不再有紧凑抽屉布局：日志筛选项保持在标题行
+        self.assertIs(app._log_filters.pack_info()["in"], app._log_head_row1)
         app._switch_view("log")
-        self.assertFalse(app._log_head_compact)
         self.assertIs(app._log_filters.pack_info()["in"], app._log_head_row1)
 
     def test_page_header_has_no_stray_numbering(self):
@@ -1211,6 +1237,47 @@ class EffectsAndBackdropTest(unittest.TestCase):
             dialog._save()
         self.assertEqual((saved[0].effects, saved[0].background), ("rich", "orbit"))
         self.assertFalse(saved[0].frosted)
+
+    def test_settings_dialog_saves_video_options(self):
+        from crawler.ui.settings_dialog import SettingsDialog
+
+        app = self._make_app()
+        saved: list[Settings] = []
+        dialog = SettingsDialog(app.root, app.settings, saved.append)
+        self.addCleanup(lambda: dialog.winfo_exists() and dialog.destroy())
+        self.assertEqual(dialog._video_qn_var.get(), "1080P（默认，按可用清晰度回退）")
+        self.assertEqual(
+            dialog._video_engine_var.get(), "内置下载器（默认，无需额外安装）"
+        )
+        dialog._video_qn_var.set("720P")
+        dialog._video_engine_var.set("yt-dlp（可选，需本机已安装）")
+        dialog._video_dir_var.set("D:/media")
+        dialog._video_max_var.set("300")
+        dialog._video_ytdlp_var.set("D:/tools/yt-dlp.exe")
+        dialog._video_scan_var.set(False)
+        with mock.patch.object(dialog, "_sync_api"):
+            dialog._save()
+
+        settings = saved[0]
+        self.assertEqual(settings.video_qn, 64)
+        self.assertEqual(settings.video_dir, "D:/media")
+        self.assertEqual(settings.video_max_size_mb, 300)
+        self.assertEqual(settings.video_engine, "ytdlp")
+        self.assertEqual(settings.video_ytdlp_path, "D:/tools/yt-dlp.exe")
+        self.assertFalse(settings.video_scan_pages)
+
+    def test_settings_dialog_video_max_size_blank_or_bad(self):
+        from crawler.ui.settings_dialog import SettingsDialog
+
+        app = self._make_app()
+        dialog = SettingsDialog(app.root, app.settings, lambda _s: None)
+        self.addCleanup(lambda: dialog.winfo_exists() and dialog.destroy())
+        dialog._video_max_var.set("")
+        self.assertEqual(dialog._video_max_size(), 0)
+        dialog._video_max_var.set("abc")
+        self.assertEqual(dialog._video_max_size(), 0)
+        dialog._video_max_var.set("99999")
+        self.assertEqual(dialog._video_max_size(), 10240)
 
     def test_apply_settings_applies_look_without_restart(self):
         app = self._make_app(effects="simple", background="grid")

@@ -5,8 +5,11 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
-.import_linter_cache/
 data/
+ResearchData/
+# 本地检索索引（search 命令按需重建）
+*.search.sqlite
+*.search.sqlite-*
 *.log
 settings.json
 .screenshots/
@@ -14,6 +17,11 @@ settings.json
 # pip 被中断后会在项目根目录留下这些临时目录
 pip-*/
 .venv-freeze-old.txt
+
+# 本地密钥 / 模型配置：只提交 .env.example
+.env
+.env.*
+!.env.example
 
 # PyInstaller 产物（成品目录用显眼的 WebCrawler/）
 build/
@@ -28,11 +36,9 @@ assets/theme/*.ico
 
 # 内部文档（需求 / 技术说明），不随仓库发布
 docs/*.docx
+docs/**/*.docx
 
 # 存档包内的说明：由 tools/make_archive.py 打包时生成，不提交
 ARCHIVE-README.md
 
-# 本机 AI 配置
-.env
-.env.*
-!.env.example
+.import_linter_cache/

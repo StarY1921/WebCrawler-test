@@ -149,6 +149,8 @@ class BackdropCanvas(tk.Canvas):
         self._rule_y = 0
         self._size = (0, 0)
         self.bind("<Configure>", self._on_configure)
+        self._destroyed = False
+        self.bind("<Destroy>", self._on_destroy, add="+")
         _REGISTRY.append(weakref.ref(self))
 
     # -- 重画调度 ---------------------------------------------------------
@@ -159,8 +161,12 @@ class BackdropCanvas(tk.Canvas):
             return
         self.schedule()
 
+    def _on_destroy(self, _event) -> None:
+        self._destroyed = True
+        self._cancel_paint()
+
     def schedule(self) -> None:
-        if self._job is None:
+        if not self._destroyed and self._job is None:
             try:
                 self._job = self.after(60, self.paint)
             except tk.TclError:
@@ -178,8 +184,13 @@ class BackdropCanvas(tk.Canvas):
 
     # -- 绘制 -------------------------------------------------------------
 
+    def _cancel_paint(self) -> None:
+        if self._job is not None:
+            self.after_cancel(self._job)
+            self._job = None
+
     def paint(self) -> None:
-        self._job = None
+        self._cancel_paint()
         try:
             self.delete("bd")
             self.delete("sweep")

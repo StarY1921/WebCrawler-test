@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 from typing import Optional
 
 from ..fx import SegmentedBar
@@ -32,16 +32,10 @@ from ..theme import (
     FONT_SMALL,
     GAP,
     INPUT_BG,
-    LIGHT_BG,
-    LIGHT_INK,
-    LIGHT_LINE,
-    LIGHT_MUTED,
     LOG_BG,
     LOG_FG,
     LOG_INFO,
     MUTED,
-    PAPER_HOVER,
-    PAPER_PRESS,
     PREVIEW_SELECT,
     TEXT,
     WARN,
@@ -53,10 +47,7 @@ from ..widgets import (
     card,
     ghost_button,
     hairline,
-    ink_button,
     link_button,
-    paper_panel,
-    paper_scrollbar,
     primary_button,
     scrollbar,
     secondary_button,
@@ -88,10 +79,10 @@ class CardsMixin:
 
         head = tk.Frame(inner, bg=CARD)
         head.pack(fill="x")
-        section_label(head, "采集任务", "SOURCE").pack(side="left")
+        section_label(head, "按站点采集").pack(side="left")
         # 站点摘要从右侧栏移到这里：切换站点时不用横向来回看
         self._site_chips = tk.Frame(head, bg=CARD)
-        self._site_chips.pack(side="left", padx=(14, 0))
+        head.bind("<Configure>", self._fit_site_chips, add="+")
         for var in (
             self.chip_fields_var, self.chip_unique_var, self.chip_detail_var
         ):
@@ -116,6 +107,9 @@ class CardsMixin:
         )
         self._task_check_btn.pack(side="right")
         link_button(self._task_links, "登录", self._browser_login).pack(
+            side="right", padx=(0, 16)
+        )
+        link_button(self._task_links, "账号", self._show_accounts).pack(
             side="right", padx=(0, 16)
         )
         link_button(self._task_links, "新建站点", self._open_wizard).pack(
@@ -148,10 +142,67 @@ class CardsMixin:
             self._keyword_row, textvariable=self.keyword_var, font=FONT
         )
         self.keyword_entry.pack(side="left", fill="x", expand=True, padx=(8, 8))
-        self.expand_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
-            self._keyword_row, text="AI 扩展", variable=self.expand_var
+        tk.Label(
+            self._keyword_row, text="替换网址里的 {keyword}", font=FONT_CODE,
+            fg=FAINT, bg=CARD,
         ).pack(side="left")
+        # 勾选后先用模型扩展关键词，再逐个查询抓取（结果与统计合并）
+        self.expand_var = tk.BooleanVar(value=False)
+        self.expand_check = tk.Checkbutton(
+            self._keyword_row,
+            text="AI 扩展",
+            variable=self.expand_var,
+            bg=CARD,
+            fg=MUTED,
+            activebackground=CARD,
+            activeforeground=TEXT,
+            selectcolor=CARD_2,
+            font=FONT_SMALL,
+        )
+        self.expand_check.pack(side="right", padx=(8, 0))
+
+        # B 站搜索的输出范围：视频信息 / 只要标题与链接。
+        # 只在 B 站搜索类站点选中时显示，避免其它站点被误改字段。
+        self.bili_scope_var = tk.StringVar(value="full")
+        self._bili_scope_row = tk.Frame(self._task_form, bg=CARD)
+        tk.Label(
+            self._bili_scope_row, text="B站输出", font=FONT_SMALL, fg=MUTED, bg=CARD
+        ).pack(side="left")
+        self.bili_scope_combo = ttk.Combobox(
+            self._bili_scope_row,
+            textvariable=self.bili_scope_var,
+            values=["视频信息（标题 / UP / 播放 / 链接）", "只要标题与链接"],
+            state="readonly",
+            font=FONT_SMALL,
+            width=30,
+        )
+        self.bili_scope_combo.pack(side="left", padx=(8, 0))
+        self.bili_scope_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._on_bili_scope_change()
+        )
+
+        # 同时下载视频：完全内置，B 站按 BV 号，其它站点从条目链接的页面里找
+        self.video_download_var = tk.BooleanVar(value=False)
+        self._video_row = tk.Frame(self._task_form, bg=CARD)
+        self.video_download_check = tk.Checkbutton(
+            self._video_row,
+            text="同时下载视频",
+            variable=self.video_download_var,
+            bg=CARD,
+            fg=MUTED,
+            activebackground=CARD,
+            activeforeground=TEXT,
+            selectcolor=CARD_2,
+            font=FONT_SMALL,
+        )
+        self.video_download_check.pack(side="left")
+        tk.Label(
+            self._video_row,
+            text="仅限公开免费视频",
+            font=FONT_CODE,
+            fg=FAINT,
+            bg=CARD,
+        ).pack(side="left", padx=(8, 0))
 
         # 站点变量：如 B 站评论的 oid，按站点动态生成一行一个输入框
         self._vars_frame = tk.Frame(self._task_form, bg=CARD)
@@ -159,17 +210,19 @@ class CardsMixin:
 
         # 智能搜索：一句话「B站 猫」自动选站点、填关键词并开始（仅简单模式显示）
         self.smart_var = tk.StringVar()
-        self._smart_row = tk.Frame(self._task_form, bg=CARD)
+        self._smart_row = tk.Frame(inner, bg=CARD)
+        hairline(self._smart_row).pack(fill="x", pady=(0, 12))
         # 示例仅在空白且未聚焦时显示，不写入用户输入。
         smart_field = tk.Frame(self._smart_row, bg=CARD)
         smart_field.pack(fill="x", pady=(0, 0))
         tk.Label(
-            smart_field, text="智能搜索", font=FONT_SMALL, fg=TEXT, bg=CARD
+            smart_field, text="智能搜索", font=FONT_BOLD, fg=TEXT, bg=CARD
         ).pack(side="left", padx=(0, 10))
         self.smart_entry = ttk.Entry(
             smart_field, textvariable=self.smart_var, font=FONT,
             style="Search.TEntry",
         )
+        self.smart_entry.configure(width=6)
         self.smart_entry.pack(side="left", fill="x", expand=True, ipady=2)
         soft_button(
             smart_field, "搜索并抓取", self._smart_search
@@ -179,8 +232,10 @@ class CardsMixin:
         hint_row = tk.Frame(self._task_form, bg=CARD)
         hint_row.pack(fill="x", pady=(6, 0))
         self._hint_row = hint_row
+        # 视频下载勾选放在网址提示上方，简单模式也可见
+        self._video_row.pack(fill="x", pady=(6, 0), before=self._hint_row)
         example = tk.Label(
-            self.smart_entry, text="例如  B站 猫", bg=INPUT_BG, fg=MUTED, font=FONT_SMALL, cursor="xterm",
+            self.smart_entry, text="站点 + 关键词", bg=INPUT_BG, fg=MUTED, font=FONT_SMALL, cursor="xterm",
         )
 
         def update_example(*_):
@@ -233,12 +288,9 @@ class CardsMixin:
         self.format_var = tk.StringVar(value="both")
 
         def option_cell(column: int, label: str) -> tk.Frame:
-            """一行式参数：编号 + 标签 + 输入框并排，压缩任务卡高度。"""
+            """一行式参数：去掉占位的重复编号，优先显示输入框。"""
             cell = tk.Frame(options, bg=CARD)
-            cell.grid(row=0, column=column, sticky="w", padx=(0, 18))
-            tk.Label(
-                cell, text=f"{column + 1:02d}", font=FONT_CODE, fg=FAINT, bg=CARD
-            ).pack(side="left", padx=(0, 4))
+            cell.grid(row=0, column=column, sticky="w", padx=(0, 8))
             tk.Label(
                 cell, text=label, font=FONT_SMALL, fg=MUTED, bg=CARD
             ).pack(side="left", padx=(0, 6))
@@ -246,7 +298,7 @@ class CardsMixin:
 
         pages_box = option_cell(0, "页数")
         self.pages_spin = ttk.Spinbox(
-            pages_box, from_=1, to=9999, width=5,
+            pages_box, from_=1, to=9999, width=4,
             textvariable=self.max_pages_var, font=FONT,
         )
         self.pages_spin.pack(side="left")
@@ -263,7 +315,7 @@ class CardsMixin:
 
         delay_box = option_cell(2, "间隔")
         self.delay_spin = ttk.Spinbox(
-            delay_box, from_=0, to=120, increment=0.5, width=5,
+            delay_box, from_=0, to=120, increment=0.5, width=4,
             textvariable=self.delay_var, font=FONT,
         )
         self.delay_spin.pack(side="left")
@@ -273,20 +325,16 @@ class CardsMixin:
 
         concurrency_box = option_cell(3, "并发")
         self.concurrency_spin = ttk.Spinbox(
-            concurrency_box, from_=1, to=4, width=3,
+            concurrency_box, from_=1, to=4, width=2,
             textvariable=self.concurrency_var, font=FONT,
         )
         self.concurrency_spin.pack(side="left")
-        tk.Label(
-            concurrency_box, text="详情", font=FONT_CODE, fg=FAINT, bg=CARD
-        ).pack(side="left", padx=(4, 0))
-
         format_box = option_cell(4, "格式")
         ttk.Combobox(
             format_box,
             values=("both", "csv", "jsonl", "sqlite", "xlsx", "mysql", "all"),
             state="readonly",
-            width=8,
+            width=7,
             textvariable=self.format_var,
             font=FONT,
         ).pack(side="left")
@@ -369,10 +417,18 @@ class CardsMixin:
 
         # 右侧预算：按下开始前先确认这一轮要跑成什么样
         self.budget_var = tk.StringVar(value="")
-        tk.Label(
-            self._task_actions, textvariable=self.budget_var,
-            font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="e",
-        ).pack(side="right")
+        budget = tk.Label(self._task_actions, font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="e", width=1)
+        budget.pack(side="right", fill="x", expand=True, padx=(12, 0))
+        measure = tkfont.Font(root=budget, font=FONT_SMALL)
+
+        def fit_budget(*_):
+            pieces = self.budget_var.get().split(" · ")
+            while pieces and measure.measure(" · ".join(pieces)) + 6 > budget.winfo_width():
+                pieces.pop()
+            budget.configure(text=" · ".join(pieces))
+
+        budget.bind("<Configure>", fit_budget)
+        self.budget_var.trace_add("write", fit_budget)
         self._update_budget()
 
         self.progress = SegmentedBar(
@@ -385,6 +441,16 @@ class CardsMixin:
         hairline(phase_box).pack(fill="x", pady=(0, 4))
         self.phase_rail = PhaseRail(phase_box, bg=CARD, height=64)
         self.phase_rail.pack(fill="x")
+
+    def _fit_site_chips(self, _event=None) -> None:
+        """摘要是补充信息，不能挤掉详细模式下的编辑与模式切换入口。"""
+        chips = self._site_chips
+        head = chips.master
+        space = head.winfo_width() - sum(c.winfo_reqwidth() for c in head.winfo_children() if c is not chips)
+        if not self._simple_mode and self._task_form.winfo_manager() and space >= chips.winfo_reqwidth() + 48:
+            chips.pack(side="left", padx=(14, 0))
+        else:
+            chips.pack_forget()
 
     def _show_quick_card(self, show: bool) -> None:
         """简单模式两列与下方指标卡对齐，详细模式和运行时释放整行。"""
@@ -403,11 +469,11 @@ class CardsMixin:
         self._quick_card = card(self._task_card)
         body = tk.Frame(self._quick_card, bg=CARD)
         body.pack(fill="both", expand=True, padx=CARD_X, pady=12)
-        section_label(body, "快捷开始", "QUICK START").pack(anchor="w", pady=(0, 6))
+        section_label(body, "快捷开始").pack(anchor="w", pady=(0, 6))
         for index, (title, hint, action) in enumerate((
             ("粘贴网址", "自动识别页面结构", self._open_quick_crawl),
             ("站点库", "浏览已配置的站点", self._open_site_library),
-            ("离线试跑", "用本机示例试抓 3 条", self._quick_demo),
+            ("离线试跑", "本机示例 · 3 条", self._quick_demo),
         )):
             if index:
                 hairline(body).pack(fill="x")
@@ -432,14 +498,22 @@ class CardsMixin:
                     row.create_rectangle(x, y, x + 6, y + 6, outline=MUTED)
         else:
             row.create_polygon(14, 16, 26, 24, 14, 32, fill="", outline=MUTED, width=2)
-        row.create_text(52, 13, text=title, font=FONT_BOLD, anchor="w", fill=TEXT)
-        row.create_text(52, 36, text=hint, font=FONT_SMALL, anchor="w", fill=MUTED)
+        heading = row.create_text(52, 13, text=title, font=FONT_BOLD, anchor="w", fill=TEXT)
+        note = row.create_text(52, 36, text=hint, font=FONT_SMALL, anchor="w", fill=MUTED)
         arrow = row.create_line(0, 0, 1, 1, fill=MUTED, width=2)
 
         def align(event):
             row.move("all", 0, event.height // 2 - row.coords(circle)[1] - 17)
             x, y = event.width - 12, event.height // 2
             row.coords(arrow, x - 4, y - 5, x + 1, y, x - 4, y + 5)
+            row.itemconfigure(note, state="normal")
+            bounds = row.bbox(note)
+            leading = bounds[3] - bounds[1] + 3
+            show = bounds[2] + 12 < x and event.height >= leading * 2
+            row.coords(heading, 52, y - leading // 2 if show else y)
+            row.coords(note, 52, y + leading // 2)
+            if not show:
+                row.itemconfigure(note, state="hidden")
 
         def highlight(active):
             row.configure(bg=CARD_2 if active else CARD)
@@ -536,7 +610,7 @@ class CardsMixin:
         self._log_card = frame
 
         # 表头分两层：row1 = 标题 + 操作按钮；filters = 级别 + 搜索。
-        # 日志视图里 filters 并进 row1；流水线抽屉里窄，filters 换到第二行并撑满宽度。
+        # 日志视图里 filters 并进 row1；窄宽度时换到第二行并撑满。
         head = tk.Frame(frame, bg=CARD)
         head.grid(row=0, column=0, sticky="ew", padx=CARD_X, pady=(CARD_Y, 12))
         self._log_head = head
@@ -740,33 +814,40 @@ class CardsMixin:
         container.rowconfigure(1, weight=0)
         self._site_card_view = container
         self._build_site_config_area(container)
+        container.bind("<Configure>", self._fit_site_panel, add="+")
+
+    def _fit_site_panel(self, event) -> None:
+        # 历史区可滚动，矮屏时先保住站点字段和选择器表，不把表格挤到窗口外。
+        count = 1 if event.height < 520 else 2 if event.height < 610 else 4
+        if int(self.history_table["height"]) != count:
+            self.history_table.configure(height=count)
 
     def _build_site_config_area(self, parent: tk.Frame) -> None:
-        frame = paper_panel(parent)
+        frame = card(parent)
         frame.grid(row=0, column=0, sticky="nsew")
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(2, weight=1)
         self._site_config_card = frame
 
-        inner = tk.Frame(frame, bg=LIGHT_BG)
+        inner = tk.Frame(frame, bg=CARD)
         inner.pack(fill="both", expand=True, padx=CARD_X, pady=CARD_Y)
 
-        head = tk.Frame(inner, bg=LIGHT_BG)
+        head = tk.Frame(inner, bg=CARD)
         head.pack(fill="x")
-        tk.Frame(head, bg=LIGHT_INK, width=2, height=12).pack(
+        tk.Frame(head, bg=ACCENT, width=2, height=12).pack(
             side="left", padx=(0, 8)
         )
         tk.Label(
-            head, text="站点配置", font=FONT_SECTION, fg=LIGHT_INK, bg=LIGHT_BG
+            head, text="站点配置", font=FONT_SECTION, fg=TEXT, bg=CARD
         ).pack(side="left")
         tk.Label(
-            head, text="SITE CONFIG", font=FONT_CODE, fg=LIGHT_MUTED, bg=LIGHT_BG
+            head, text="SITE CONFIG", font=FONT_CODE, fg=MUTED, bg=CARD
         ).pack(side="left", padx=(8, 0), pady=(2, 0))
-        ink_button(head, "打开配置", self._open_config).pack(side="right")
-        ink_button(head, "编辑站点", self._open_editor).pack(
+        link_button(head, "打开配置", self._open_config).pack(side="right")
+        link_button(head, "编辑站点", self._open_editor).pack(
             side="right", padx=(0, 16)
         )
-        self._site_check_btn = ink_button(
+        self._site_check_btn = link_button(
             head, "检查选择器", lambda: self._on_check_click(self._site_check_btn)
         )
         self._site_check_btn.pack(side="right", padx=(0, 16))
@@ -774,10 +855,10 @@ class CardsMixin:
         self.site_out_var = tk.StringVar(value="—")
         self.site_limits_var = tk.StringVar(value="—")
 
-        summary = tk.Frame(inner, bg=LIGHT_BG)
+        summary = tk.Frame(inner, bg=CARD)
         summary.pack(fill="x", pady=(8, 8))
-        summary.columnconfigure(1, weight=1)
-        summary.columnconfigure(3, weight=1)
+        summary.columnconfigure(0, weight=1, uniform="columns")
+        summary.columnconfigure(1, weight=1, uniform="columns")
         rows = (
             ("起始 URL", self.site_url_var),
             ("输出前缀", self.site_out_var),
@@ -786,23 +867,25 @@ class CardsMixin:
             ("限制", self.site_limits_var),
         )
         for index, (label, var) in enumerate(rows):
-            cell = tk.Frame(summary, bg=LIGHT_BG)
+            cell = tk.Frame(summary, bg=CARD)
             cell.grid(
-                row=index // 2, column=(index % 2) * 2,
-                sticky="ew", pady=(0, 8), padx=(0, 16),
+                row=index // 2, column=index % 2, columnspan=2 if index == 4 else 1,
+                sticky="ew", pady=(0, 3), padx=(0, 16),
             )
             tk.Label(
-                cell, text=label, font=FONT_CODE, fg=LIGHT_MUTED, bg=LIGHT_BG,
+                cell, text=label, font=FONT_CODE, fg=MUTED, bg=CARD,
                 anchor="w", width=8,
             ).pack(side="left")
-            tk.Label(
-                cell, textvariable=var, font=FONT_SMALL, fg=LIGHT_INK, bg=LIGHT_BG,
-                anchor="w", justify="left", wraplength=260,
+            # 不让很长的 URL 撑高整个页面；仍可聚焦、选择、横向滚动和复制。
+            tk.Entry(
+                cell, textvariable=var, font=FONT_SMALL, fg=TEXT, width=8,
+                readonlybackground=CARD, state="readonly", bd=0, relief="flat",
+                highlightbackground=CARD, highlightcolor=BORDER_STRONG, highlightthickness=1,
             ).pack(side="left", fill="x", expand=True)
 
-        hairline(inner, LIGHT_LINE).pack(fill="x", pady=(0, 8))
+        hairline(inner, BORDER_STRONG).pack(fill="x", pady=(0, 8))
 
-        table_wrap = tk.Frame(inner, bg=LIGHT_BG)
+        table_wrap = tk.Frame(inner, bg=CARD)
         table_wrap.pack(fill="both", expand=True)
         table_wrap.columnconfigure(0, weight=1)
         table_wrap.rowconfigure(0, weight=1)
@@ -810,7 +893,7 @@ class CardsMixin:
             table_wrap,
             columns=("scope", "name", "selector", "attr", "multiple", "hit"),
             show="headings",
-            style="Paper.Treeview",
+            style="Preview.Treeview",
             height=6,
             selectmode="browse",
         )
@@ -828,63 +911,61 @@ class CardsMixin:
                 key, width=width, minwidth=44, stretch=True, anchor=anchor
             )
         self.site_table.grid(row=0, column=0, sticky="nsew")
-        table_bar = paper_scrollbar(table_wrap, self.site_table.yview, "vertical")
+        table_bar = scrollbar(table_wrap, self.site_table.yview, "vertical")
         table_bar.grid(row=0, column=1, sticky="ns")
         self.site_table.configure(yscrollcommand=table_bar.set, takefocus=True)
-        bind_row_feedback(
-            self.site_table, hover_bg=PAPER_HOVER, press_bg=PAPER_PRESS
-        )
+        bind_row_feedback(self.site_table)
         self.site_table.bind("<Double-1>", self._pick_site_row)
         self.site_table.bind("<Return>", self._pick_site_row)
-        self.site_table.tag_configure("empty", foreground=LIGHT_MUTED)
+        self.site_table.tag_configure("empty", foreground=MUTED)
         self._site_row_map: dict[str, tuple[str, str]] = {}
 
         tk.Label(
             inner,
             text="双击任意行 → 在浏览器里点选该字段的新选择器；改完会自动写回配置。",
             font=FONT_SMALL,
-            fg=LIGHT_MUTED,
-            bg=LIGHT_BG,
+            fg=MUTED,
+            bg=CARD,
             anchor="w",
         ).pack(fill="x", pady=(8, 0))
 
         self._build_history_card(parent)
 
     def _build_history_card(self, parent: tk.Frame) -> None:
-        frame = paper_panel(parent)
+        frame = card(parent)
         frame.grid(row=1, column=0, sticky="ew", pady=(GAP, 0))
-        inner = tk.Frame(frame, bg=LIGHT_BG)
+        inner = tk.Frame(frame, bg=CARD)
         inner.pack(fill="x", padx=CARD_X, pady=(8, 12))
 
-        head = tk.Frame(inner, bg=LIGHT_BG)
+        head = tk.Frame(inner, bg=CARD)
         head.pack(fill="x")
-        tk.Frame(head, bg=LIGHT_INK, width=2, height=12).pack(
+        tk.Frame(head, bg=ACCENT, width=2, height=12).pack(
             side="left", padx=(0, 8)
         )
         tk.Label(
-            head, text="最近运行", font=FONT_SECTION, fg=LIGHT_INK, bg=LIGHT_BG
+            head, text="最近运行", font=FONT_SECTION, fg=TEXT, bg=CARD
         ).pack(side="left")
         tk.Label(
-            head, text="HISTORY", font=FONT_CODE, fg=LIGHT_MUTED, bg=LIGHT_BG
+            head, text="HISTORY", font=FONT_CODE, fg=MUTED, bg=CARD
         ).pack(side="left", padx=(8, 0), pady=(2, 0))
         self.history_note_var = tk.StringVar(value="")
         tk.Label(
             head, textvariable=self.history_note_var, font=FONT_SMALL,
-            fg=LIGHT_MUTED, bg=LIGHT_BG,
+            fg=MUTED, bg=CARD,
         ).pack(side="left", padx=(10, 0))
-        ink_button(head, "重跑", self._rerun_history).pack(side="right")
-        ink_button(head, "打开输出", self._open_history_output).pack(
+        link_button(head, "重跑", self._rerun_history).pack(side="right")
+        link_button(head, "打开输出", self._open_history_output).pack(
             side="right", padx=(0, 14)
         )
 
-        body = tk.Frame(inner, bg=LIGHT_BG)
+        body = tk.Frame(inner, bg=CARD)
         body.pack(fill="x", pady=(8, 0))
         body.columnconfigure(0, weight=1)
         self.history_table = ttk.Treeview(
             body,
             columns=("time", "site", "items", "elapsed", "state"),
             show="headings",
-            style="Paper.Treeview",
+            style="Preview.Treeview",
             height=4,
             selectmode="browse",
             takefocus=True,
@@ -901,12 +982,13 @@ class CardsMixin:
                 key, width=width, minwidth=60, stretch=True, anchor=anchor
             )
         self.history_table.grid(row=0, column=0, sticky="ew")
-        bind_row_feedback(
-            self.history_table, hover_bg=PAPER_HOVER, press_bg=PAPER_PRESS
-        )
+        history_bar = scrollbar(body, self.history_table.yview, "vertical")
+        history_bar.grid(row=0, column=1, sticky="ns")
+        self.history_table.configure(yscrollcommand=history_bar.set)
+        bind_row_feedback(self.history_table)
         self.history_table.bind("<Double-1>", lambda _e: self._open_history_output())
         self.history_table.bind("<Return>", lambda _e: self._open_history_output())
-        self.history_table.tag_configure("empty", foreground=LIGHT_MUTED)
+        self.history_table.tag_configure("empty", foreground=MUTED)
         self._history_map: dict[str, dict] = {}
 
     # ------------------------------------------------------------------

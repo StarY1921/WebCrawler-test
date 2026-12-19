@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter.font import Font
 from typing import Optional
 
 from ..theme import (
@@ -80,8 +81,12 @@ class MonitorMixin:
         self._has_live_metrics = False
         frame.bind("<Configure>", lambda e: self._fit_metric_details(e.height), add="+")
 
-        cards = BackdropCanvas(frame, "content")
+        cards = self._metric_strip = BackdropCanvas(frame, "content")
         cards.grid(row=0, column=0, sticky="ew", pady=(0, GAP))
+        self._summary_limit = max(270, Font(root=frame, font=FONT_SMALL).metrics("linespace") * 9 + 90)
+        self._metric_summary = tk.Label(frame, bg=CARD, fg=TEXT, anchor="w", font=FONT_SMALL,
+                                        padx=14, pady=6, highlightthickness=1, highlightbackground=BORDER)
+        self._show_metrics = False
         self._monitor_cards: list[tk.Frame] = []
         self._monitor_tickers: dict[str, NumberTicker] = {}
         self._trend_progress = 1.0
@@ -209,7 +214,7 @@ class MonitorMixin:
         self._trend_total_var = tk.StringVar(value="")
         self._monitor_summary = tk.Label(head, font=FONT_SMALL, anchor="w", fg=MUTED, bg=CARD)
         self._flow_hint = tk.Label(head, font=FONT_SMALL, fg=MUTED, bg=CARD,
-                                   text="点击节点查看明细    ←  →")
+                                   text="节点明细   ←  →")
         tools = self._trend_tools = tk.Frame(head, bg=CARD)
         link_button(tools, "运行历史", self._show_history).pack(side="right", padx=(14, 0))
         self._history_tools = tk.Frame(tools, bg=CARD)
@@ -279,6 +284,16 @@ class MonitorMixin:
             return
         site_key = self._selected_key()
         last = next((r for r in reversed(self._run_history()) if r.get("site") == site_key), None)
+        # 首次打开没有可读指标；直接把空间给采集流程，不显示三张空卡。
+        current = self._has_live_metrics or any(self.metric_vars[key].get() not in ("", "—") for key in values)
+        self._show_metrics = current or last is not None
+        summary = []
+        for key, title, *_ in _MONITOR_CARDS:
+            number = self.metric_vars[key].get() if current else (last or {}).get(key, "—")
+            summary.append(f"{title} {number}")
+        scope = "本次" if current else "上次"
+        self._metric_summary.configure(text=scope + "    " + "     ·     ".join(summary))
+        self._fit_metric_details(self._monitor_view.winfo_height())
         for key, (_, label) in values.items():
             live = str(self.metric_vars[key].get())
             caption = self._monitor_captions[key]
@@ -345,11 +360,20 @@ class MonitorMixin:
 
     def _set_metric_details(self, available: bool) -> None:
         self._has_live_metrics = available
-        self._fit_metric_details(self._monitor_view.winfo_height())
+        self._sync_monitor()
 
     def _fit_metric_details(self, height: int) -> None:
-        # 矮窗口或诊断条展开时保留三个主读数和趋势图。
-        show = self._has_live_metrics and height >= 300
+        # 高缩放或诊断条占高时，读数收成一行，给流程的节点和趋势切换留位置。
+        compact = height < self._summary_limit
+        if self._show_metrics and compact:
+            self._metric_summary.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        else:
+            self._metric_summary.grid_remove()
+        if self._show_metrics and not compact:
+            self._metric_strip.grid()
+        else:
+            self._metric_strip.grid_remove()
+        show = self._has_live_metrics and height >= max(365, self._summary_limit + 60)
         for details in self._metric_details:
             if show and not details.winfo_manager():
                 details.pack(fill="x")

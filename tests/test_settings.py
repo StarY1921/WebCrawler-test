@@ -185,6 +185,61 @@ class SettingsLoadTest(unittest.TestCase):
         self.assertEqual(settings.proxy, "http://a:1")
         self.assertEqual(settings.to_dict()["proxies"][1], "socks5://b:2")
 
+    def test_video_settings_defaults(self):
+        settings = Settings()
+
+        self.assertEqual(settings.video_qn, 80)
+        self.assertEqual(settings.video_dir, "")
+        self.assertTrue(settings.video_scan_pages)
+        self.assertEqual(settings.video_max_size_mb, 0)
+        self.assertEqual(settings.video_engine, "native")
+        self.assertEqual(settings.video_ytdlp_path, "")
+
+    def test_video_settings_round_trip(self):
+        original = Settings(
+            video_qn=64,
+            video_dir="D:/media",
+            video_scan_pages=False,
+            video_max_size_mb=500,
+            video_engine="ytdlp",
+            video_ytdlp_path="D:/tools/yt-dlp.exe",
+        )
+        restored = Settings.from_dict(original.to_dict())
+
+        self.assertEqual(restored.video_qn, 64)
+        self.assertEqual(restored.video_dir, "D:/media")
+        self.assertFalse(restored.video_scan_pages)
+        self.assertEqual(restored.video_max_size_mb, 500)
+        self.assertEqual(restored.video_engine, "ytdlp")
+        self.assertEqual(restored.video_ytdlp_path, "D:/tools/yt-dlp.exe")
+
+    def test_bad_video_settings_fall_back(self):
+        settings = Settings.from_dict(
+            {
+                "video_qn": "高清",
+                "video_dir": 7,
+                "video_scan_pages": 0,
+                "video_max_size_mb": "很大",
+                "video_engine": "ffmpeg",
+                "video_ytdlp_path": ["x"],
+            }
+        )
+
+        self.assertEqual(settings.video_qn, 80)
+        self.assertEqual(settings.video_dir, "")
+        self.assertFalse(settings.video_scan_pages)
+        self.assertEqual(settings.video_max_size_mb, 0)
+        self.assertEqual(settings.video_engine, "native")
+        self.assertEqual(settings.video_ytdlp_path, "")
+
+    def test_video_values_are_clamped(self):
+        settings = Settings.from_dict(
+            {"video_qn": 9999, "video_max_size_mb": -3}
+        )
+
+        self.assertEqual(settings.video_qn, 127)
+        self.assertEqual(settings.video_max_size_mb, 0)
+
     def test_llm_defaults_off(self):
         settings = Settings()
 

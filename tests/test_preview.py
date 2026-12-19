@@ -24,6 +24,7 @@ def _tk_available() -> bool:
     except tk.TclError:
         return False
     root.withdraw()
+    root.update_idletasks()
     root.destroy()
     return True
 
@@ -108,8 +109,21 @@ class ResultPreviewWidgetTest(unittest.TestCase):
         self.root = tk.Tk()
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
+        self.addCleanup(self.root.update_idletasks)
         self.preview = ResultPreview(self.root)
         self.preview.pack()
+
+    def test_destroy_cancels_pending_preview_tasks(self):
+        self.preview.set_columns(["text"])
+        self.preview.add({"text": "测试记录"})
+        self.preview._filter_var.set("记录")
+        self.preview._schedule_follow(None)
+        self.preview._schedule_widths(immediate=True)
+        scheduled = tuple(getattr(self.preview, k) for k in
+                          ("_render_job", "_width_job", "_fresh_job", "_follow_job"))
+        self.assertTrue(all(scheduled))
+        self.preview.destroy()
+        self.assertTrue(set(scheduled).isdisjoint(self.root.tk.call("after", "info")))
 
     def test_columns_and_rows(self):
         self.preview.set_columns(["text", "author"])

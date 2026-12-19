@@ -53,7 +53,6 @@ class HistoryMixin:
                 "", "end", values=("暂无记录", "跑一次后会留在这里", "", "", ""),
                 tags=("empty",),
             )
-        self._refresh_stats_idle()
 
     def _record_history(self, stats, out_base: Path, *, stopped: bool) -> None:
         self._history.insert(
@@ -96,7 +95,6 @@ class HistoryMixin:
             pass
         self._refresh_history_summary()
         self._refresh_history()
-        self._refresh_recent()
 
     def _refresh_history_summary(self) -> None:
         """「最近运行」卡片上的一行近 7 天汇总。"""

@@ -1,12 +1,18 @@
-﻿# 一键检查：语法编译 + 静态检查 + 架构契约 + 全量离线测试。
-# 用法：powershell -ExecutionPolicy Bypass -File tools\check.ps1
+﻿# 一键检查：语法编译 + 架构契约 + 全量离线测试。
+# 用法：.\tools\check.ps1
+# Ruff 的 Windows 本地工具曾报 0xc0000142。默认不启动，不影响 CI。
+# 仅在已确认本机 Ruff 恢复后，有意运行 .\tools\check.ps1 -RunRuff。
+
+[CmdletBinding()]
+param(
+    [switch]$RunRuff
+)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $python = Join-Path $root ".venv\Scripts\python.exe"
-$ruff = Join-Path $root ".venv\Scripts\ruff.exe"
 
 if (-not (Test-Path $python)) {
     Write-Host "找不到 .venv，请先创建虚拟环境并安装依赖。" -ForegroundColor Red
@@ -17,12 +23,17 @@ Write-Host "[1/4] compileall" -ForegroundColor Cyan
 & $python -m compileall -q crawler launcher_gui.py tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-if (Test-Path $ruff) {
-    Write-Host "[2/4] ruff" -ForegroundColor Cyan
+if ($RunRuff) {
+    $ruff = Join-Path $root ".venv\Scripts\ruff.exe"
+    if (-not (Test-Path -LiteralPath $ruff -PathType Leaf)) {
+        Write-Host "[2/4] 指定了 -RunRuff，但本机未找到 ruff.exe。" -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[2/4] ruff（显式启用本机工具）" -ForegroundColor Cyan
     & $ruff check crawler launcher_gui.py tests
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } else {
-    Write-Host "[2/4] 未安装 ruff，跳过静态检查（pip install -r requirements-dev.txt）" -ForegroundColor Yellow
+    Write-Host "[2/4] 本机默认跳过 Ruff；继续执行架构检查与测试。CI 的 Ruff 检查不变。" -ForegroundColor Yellow
 }
 
 Write-Host "[3/4] import-linter" -ForegroundColor Cyan

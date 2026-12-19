@@ -86,8 +86,44 @@ if (-not (Test-Path $iconPath) -and (Test-Path "assets\app.ico")) {
 }
 $splashPath = "assets\startup.png"
 
+# 打包裁剪：运行时用不到的一律排除，主要收益有三块。
+#
+# 1) setuptools 是被 urllib3 的可选导入间接拖进来的：urllib3 会尝试
+#    `from backports import zstd`，PyInstaller 的 pre-safe hook 把它映射到
+#    setuptools 自带的 backports 副本，于是一整套 setuptools（130+ 模块）
+#    和它的启动钩子都进了包。这个导入在 urllib3 里本来就在 try/except
+#    ImportError 中，排除后只是不再向服务器宣告 zstd 编码，gzip / br 不受影响。
+#    注意不要直接排除 backports：PyInstaller 会先给它建排除节点，再让
+#    pre-safe hook 建别名，两者冲突会直接打包失败。
+# 2) lxml 的钩子默认收集全部子模块；objectify / isoschematron / html.diff
+#    这几个可选的扩展本项目没有用到，排除后能省下约 1.3 MB。
+# 3) doctest / unittest / pydoc / pip 等只在开发或测试时出现，运行时不加载。
+$excludeModules = @(
+    "setuptools",
+    "pkg_resources",
+    "distutils",
+    "_distutils_hack",
+    "doctest",
+    "unittest",
+    "pydoc",
+    "test",
+    "pytest",
+    "pip",
+    "wheel",
+    "tkinter.test",
+    "lxml.objectify",
+    "lxml.isoschematron",
+    "lxml.cssselect",
+    "lxml.html.diff",
+    "lxml.html._difflib",
+    "lxml.html.clean"
+)
+
+# --optimize 1 去掉 assert 语句的字节码：体积略小，也少一层开发期检查。
+# 不用 2，是因为 2 会删掉所有文档字符串，依赖 __doc__ 的第三方库会悄悄退化。
 $pyInstallerArgs = @(
     "--noconfirm", "--clean", "--onefile", "--console", "--hide-console", "hide-early",
+    "--optimize", "1",
     "--name", "WebCrawler",
     "--distpath", $outDir,
     "--version-file", "version_gui.txt",
@@ -96,6 +132,9 @@ $pyInstallerArgs = @(
     "--add-data", "assets;assets",
     "launcher_gui.py"
 )
+foreach ($module in $excludeModules) {
+    $pyInstallerArgs = @("--exclude-module", $module) + $pyInstallerArgs
+}
 if (Test-Path $iconPath) {
     $pyInstallerArgs = @("--icon", $iconPath) + $pyInstallerArgs
 } else {
@@ -119,10 +158,20 @@ Copy-Item README.md "$outDir\" -Force -ErrorAction Stop
 Copy-Item CHANGELOG.md "$outDir\" -Force -ErrorAction Stop
 Copy-Item AGENTS.md "$outDir\" -Force -ErrorAction Stop
 # README 引用了 docs/ 下的截图与说明，随包带一份，避免成品里链接裂开
-New-Item -ItemType Directory -Force -Path "$outDir\docs" -ErrorAction Stop | Out-Null
-foreach ($doc in @("gui.png", "维护者手册.md", "配置化网页爬虫-技术说明.docx", "待解决问题清单.docx")) {
+New-Item -ItemType Directory -Force -Path "$outDir\docs", "$outDir\docs\images", "$outDir\docs\review" -ErrorAction Stop | Out-Null
+foreach ($doc in @("维护者手册.md", "架构与搜索功能说明.md", "AI能力接入说明.md", "会话交接日志.md")) {
     if (Test-Path (Join-Path "docs" $doc)) {
         Copy-Item (Join-Path "docs" $doc) "$outDir\docs\" -Force -ErrorAction Stop
+    }
+}
+foreach ($image in @("gui.png", "guide-login.png", "bili-vars.png")) {
+    if (Test-Path (Join-Path "docs\images" $image)) {
+        Copy-Item (Join-Path "docs\images" $image) "$outDir\docs\images\" -Force -ErrorAction Stop
+    }
+}
+foreach ($doc in @("配置化网页爬虫-技术说明.docx", "待解决问题清单.docx")) {
+    if (Test-Path (Join-Path "docs\review" $doc)) {
+        Copy-Item (Join-Path "docs\review" $doc) "$outDir\docs\review\" -Force -ErrorAction Stop
     }
 }
 
@@ -207,6 +256,11 @@ Get-ChildItem . -Recurse -Directory -Filter __pycache__ -ErrorAction SilentlyCon
 
 Write-Host ""
 Write-Host "构建完成："
+$builtExe = Join-Path $outDir "WebCrawler.exe"
+if (Test-Path $builtExe) {
+    $sizeMb = [math]::Round((Get-Item $builtExe).Length / 1MB, 2)
+    Write-Host "  exe 体积            : $sizeMb MB"
+}
 Write-Host "  $outDir\WebCrawler.exe    双击启动图形界面"
 Write-Host "  $outDir\WebCrawler.exe --cli ...   命令行（参数与 python -m crawler 一致）"
 Write-Host "  点选 / JS 渲染使用系统 Edge 或 Chrome，不再附带 picker_deps"

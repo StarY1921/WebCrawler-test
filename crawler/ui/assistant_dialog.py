@@ -18,6 +18,7 @@ from .theme import (
     FONT_SMALL, GAP, INPUT_BG, MUTED, TEXT, style_window,
 )
 from .widgets import card, link_button, primary_button, scrollbar, section_label, soft_button
+from .workers import start_worker
 
 
 class AssistantDialog(tk.Toplevel):
@@ -405,7 +406,7 @@ class AssistantDialog(tk.Toplevel):
                 callback(result)
             self._controls(False)
 
-        threading.Thread(target=work, daemon=True).start()
+        start_worker(threading.Thread(target=work, daemon=True))
         self.job = self.after(60, poll)
 
     def _cleanup(self, event):

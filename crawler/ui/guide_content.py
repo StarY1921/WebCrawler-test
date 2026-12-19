@@ -951,4 +951,181 @@ CHAPTERS: Tuple[Chapter, ...] = (
             "登录态文件等同于账号密码，不要提交 Git、不要外发。",
         ),
     ),
+    Chapter(
+        key="ai-optional",
+        kicker="09 / AI → 可选增强",
+        title="AI 能力单独一块：开关、入口与降级",
+        summary=(
+            "模型不是抓取主链路的一部分。它只在三个位置出现：写盘前补字段、"
+            "运行前扩展查询、抓完后去重与建议规则；任何一处失败都退回纯规则。"
+        ),
+        nav_title="AI 能力怎么用",
+        source_file="crawler/llm_client/hooks.py",
+        paragraphs=(
+            "把 AI 单开一块，是因为它和 fetcher / parser / spider 的职责完全不同："
+            "请求、解析、翻页、落盘都是确定性的；模型只做「锦上添花」的后处理。"
+            "关掉 AI，抓取、去重、搜索、失败重跑照样工作，只是回到纯规则。",
+            "开关有两层：全局开关在设置面板的「AI 能力（可选）」里，"
+            "对应 .env 的 LLM_ENABLED；站点级开关是 YAML 的 llm: 块，"
+            "并且具体功能（extract / classify / score）还要在 LLM_FEATURES 里开启。"
+            "连接方式有三种：自动（读 .env）、本地模型、在线 API；选后两者时以设置面板为准，"
+            "所以云端不一定是 DeepSeek，本地也不一定在 11434 端口。"
+            "网页正文默认不上传，必须 LLM_ALLOW_CONTENT=1 或站点 llm.allow_content: true。",
+            "抓取时的挂点在 Spider 的页面级钩子：一页列表行先过 enrich_page，顺序是"
+            "分类 → 打分 → 缺字段抽取，被过滤的行在写盘前拿掉；详情页合并后，"
+            "enrich_item 再补一次页面级没拿到的字段。已有值不覆盖，unique_by 字段不碰。",
+            "抓取之前还可以让模型扩展搜索词：命令行 --llm-expand、界面关键词行的"
+            "「AI 扩展」。原词始终排第一，扩展失败只跑原词，统计与去重照常合并。",
+            "抓完之后有两个独立入口：语义去重先用归一化 + bigram 相似度筛候选块，"
+            "再让模型只回答「块内哪些是同一对象」；解析规则建议把页面压成骨架，"
+            "模型给出候选选择器，最后必须用真实页面跑一遍才算数。",
+            "这些入口不必记住快捷键：左侧导航栏的「AI」或 Ctrl+Shift+A 会打开「AI 能力」窗口，"
+            "里面显示当前生效的模型、配置来源，可以测试连接，也能直接跳到检索、去重、"
+            "规则建议和关键词扩展；设置面板只负责连接参数。",
+            "成本与稳定性由客户端层兜底：同一提示词命中 SQLite 缓存、每日 token 预算、"
+            "RPM 限流、超时重试、连续失败熔断；结束时打印 token / 缓存命中的一行摘要。"
+            "模型不可用时降级：增强返回原数据，去重只保留精确重复，规则建议直接失败并提示。",
+            "边界：不破解验证码、不绕过风控、不伪造浏览器指纹；模型建议不会自动写进"
+            "sites.yaml，必须由人确认。",
+        ),
+        code=(
+            CodeBlock(
+                caption="站点 YAML：llm 块只描述「要做什么」，连接信息仍走 .env / 设置",
+                text=(
+                    'sites:\n'
+                    '  jobs:\n'
+                    '    # ... start_urls / list / detail 等照旧 ...\n'
+                    '    llm:\n'
+                    '      enabled: true\n'
+                    '      allow_content: true        # 允许把网页正文发给模型\n'
+                    '      extract:\n'
+                    '        fields:\n'
+                    '          - {name: company, description: 公司名称}\n'
+                    '          - {name: salary, description: 月薪范围}\n'
+                    '          - {name: tags, description: 技能标签, type: array}\n'
+                    '      classify:\n'
+                    '        field: llm_category\n'
+                    '        labels: [后端, 前端, 数据]\n'
+                    '        target: 后端              # 只保留命中这个标签的行\n'
+                    '      score:\n'
+                    '        field: llm_score\n'
+                    '        query: 适合应届生的后端岗位\n'
+                    '        threshold: 0.6\n'
+                    '        drop_below: true         # 低于阈值直接丢弃\n'
+                ),
+            ),
+            CodeBlock(
+                caption="增强器入口：全局开关、站点规则、功能开关、正文授权四道门",
+                text=(
+                    'def build_enricher(site, config, *, keyword="", logger_=None):\n'
+                    '    if not config.enabled or site.fixtures:          # 全局没开\n'
+                    '        return None\n'
+                    '    rule = site.llm\n'
+                    '    if rule is None or not rule.enabled:   # 站点没配\n'
+                    '        return None\n'
+                    '    has_work = (\n'
+                    '        (rule.extract is not None and config.feature_enabled("extract"))\n'
+                    '        or (rule.classify is not None and config.feature_enabled("classify"))\n'
+                    '        or (rule.score is not None and config.feature_enabled("score"))\n'
+                    '    )\n'
+                    '    if not has_work:\n'
+                    '        return None\n'
+                    '    if not (config.allow_content or rule.allow_content):\n'
+                    '        return None                 # 没授权发送正文，只记警告\n'
+                    '    return ItemEnricher(site, config, LlmClient(config))\n'
+                ),
+                source_file="crawler/llm_client/hooks.py",
+                symbol="def build_enricher(",
+                anchor="if not config.enabled or site.fixtures:",
+            ),
+            CodeBlock(
+                caption="页面级处理顺序：先分类、再打分、最后抽字段",
+                text=(
+                    'if self._classify_enabled:\n'
+                    '    self._apply_classify(by_key, entries)\n'
+                    '    entries = self._kept_entries(by_key, entries)\n'
+                    'if self._score_enabled and entries:\n'
+                    '    self._apply_score(by_key, entries)\n'
+                    '    entries = self._kept_entries(by_key, entries)\n'
+                    'if self._extract_fields and entries:\n'
+                    '    fields = self._missing_fields(by_key, entries)\n'
+                    '    if fields:\n'
+                    '        self._apply_extract(by_key, entries, fields)\n'
+                    '# 被过滤的行带 _llm_drop 标记，写盘前统一拿掉\n'
+                ),
+                source_file="crawler/llm_client/hooks.py",
+                symbol="def enrich_page(",
+                anchor="if self._classify_enabled:",
+            ),
+            CodeBlock(
+                caption="语义去重：规则先筛候选块，模型只复核块内",
+                text=(
+                    'def find_duplicate_groups(client, items, *, threshold=0.45, max_block=12):\n'
+                    '    groups, blocks = candidate_blocks(\n'
+                    '        items, threshold=threshold, max_block=max_block\n'
+                    '    )\n'
+                    '    if client is None or not blocks:\n'
+                    '        return DedupeResult(groups=groups)   # 只做精确去重\n'
+                    '    for block in blocks:\n'
+                    '        confirmed = confirm_block(client, block)\n'
+                    '        if confirmed is None:\n'
+                    '            continue        # 模型失败：宁可漏，不误删\n'
+                    '        groups.extend(confirmed)\n'
+                    '    return DedupeResult(groups=groups)\n'
+                ),
+                source_file="crawler/llm_client/dedupe.py",
+                symbol="def find_duplicate_groups(",
+                anchor="groups, blocks = candidate_blocks(items, threshold=threshold, max_block=max_block)",
+            ),
+            CodeBlock(
+                caption="解析规则建议：模型给候选，真实页面校验才算数",
+                text=(
+                    'outline = outline_html(html)          # 压成标签 / id / class 骨架\n'
+                    'suggestion = suggest_selectors(client, outline)   # 只给候选\n'
+                    'report = validate_suggestion(html, suggestion, base_url)\n'
+                    'if report.error:\n'
+                    '    print("不能直接使用：", report.error)\n'
+                    'else:\n'
+                    '    print(format_yaml(report))         # 复制进 sites.yaml 前先核对\n'
+                ),
+                source_file="crawler/rule_suggest.py",
+                symbol="def validate_suggestion(",
+                anchor="rule = ListRule.parse(",
+            ),
+            CodeBlock(
+                caption="命令行速查：AI 能力都在这些子命令里",
+                text=(
+                    '# 1) 抓取时增强：字段抽取 / 分类 / 打分\n'
+                    'WebCrawler.exe --cli run jobs --llm\n'
+                    'WebCrawler.exe --cli run jobs --llm --llm-fields company:公司名称\n'
+                    '\n'
+                    '# 2) 搜索词扩展：原词优先，扩展失败只跑原词\n'
+                    'WebCrawler.exe --cli run jobs --keyword "Java 后端" --llm-expand --llm-expand-max 3\n'
+                    'WebCrawler.exe --cli llm-query "Java 后端" --max 3\n'
+                    '\n'
+                    '# 3) 抓完之后：语义去重 / 规则建议 / 检索重排\n'
+                    'WebCrawler.exe --cli dedupe data/jobs.jsonl --fields title,company\n'
+                    'WebCrawler.exe --cli suggest "https://example.com/jobs" --key jobs\n'
+                    'WebCrawler.exe --cli search "Java 后端" --llm-rerank 20\n'
+                ),
+            ),
+        ),
+        notes=(
+            "界面入口：左侧「AI」或 Ctrl+Shift+A 打开 AI 能力总览；设置里的「AI 能力（可选）」"
+            "管连接参数；关键词行的「AI 扩展」控制多查询；Ctrl+Shift+F / D / S 分别打开"
+            "本地检索、语义去重、解析规则建议。",
+            "本地模型推荐用 llama.cpp 的 OpenAI 兼容接口：连接方式选「本地模型」，"
+            "本地地址填 http://127.0.0.1:8080/v1，模型名与启动参数 --alias 保持一致；"
+            "想让程序按需拉起服务，在 .env 配 LLM_AUTOSTART=1 与 LLM_SERVER_CMD / ARGS。",
+            "两层开关同时打开才生效：全局 LLM_ENABLED + 站点 llm.enabled；"
+            "功能级还能用 LLM_FEATURES 单独关掉 extract / classify / score。",
+            "正文默认不上云；开启后发送前会脱敏手机号 / 邮箱 / 证件号，并按字符数截断。",
+            "模型输出列不能进 unique_by：temperature=0 也可能轻微波动，会让跨次去重失效。",
+            "增强失败自动回退原数据；去重模型失败只保留精确重复；规则建议失败只提示，不改配置。",
+            "成本看三处：LLM_DAILY_TOKEN_BUDGET 预算、SQLite 缓存命中、结束时打印的 token 摘要。",
+            "本地模型优先：LLM_PROFILE=local 指向回环地址；autostart 只拉起自己启动的进程，"
+            "手动开的服务不会被误停。",
+            "AI 只做增强，不参与请求、翻页与落盘；关掉它，工具仍是完整的爬虫。",
+        ),
+    ),
 )

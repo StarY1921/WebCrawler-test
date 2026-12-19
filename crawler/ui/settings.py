@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -30,6 +31,8 @@ MOTIONS = ("auto", "on", "off")
 # 新增动效的强度与页面底板样式（界面本地偏好，改完立即生效）
 EFFECT_LEVELS = ("off", "simple", "rich")
 BACKGROUND_STYLES = ("plain", "grid", "orbit")
+# 视频下载：内置下载器（默认）或显式使用可选的 yt-dlp 接口
+VIDEO_ENGINES = ("native", "ytdlp")
 
 # 只接受 "1280x900" 或 "1280x900+120+60"，防止把任意字符串塞进 Tk 的 geometry
 GEOMETRY_RE = re.compile(r"^\d{2,5}x\d{2,5}(?:[+-]\d{1,5}[+-]\d{1,5})?$")
@@ -75,6 +78,17 @@ class Settings:
     user_agents: List[str] = field(default_factory=list)
     cookie: str = ""
     update_url: str = ""
+    # 视频下载：抓取结束后按结果里的视频链接保存文件
+    # qn 是 B 站清晰度请求值（80 = 1080P，拿不到时自动降到 720P / 480P / 360P）
+    video_qn: int = 80
+    # 留空 = 输出前缀旁的 <输出>_videos 目录；相对路径相对程序根目录解析
+    video_dir: str = ""
+    # 是否扫描普通网页找 <video> / og:video / JSON-LD 里的视频地址
+    video_scan_pages: bool = True
+    # 单文件大小上限（MB）；0 = 不限制
+    video_max_size_mb: int = 0
+    video_engine: str = "native"
+    video_ytdlp_path: str = ""
     # MySQL 输出：格式选 mysql 时使用
     mysql_host: str = "127.0.0.1"
     mysql_port: int = 3306
@@ -82,12 +96,18 @@ class Settings:
     mysql_password: str = ""
     mysql_database: str = "webcrawler"
     mysql_table: str = "crawler_items"
-    # DeepSeek 兜底解析：默认关闭；Key 在落盘时用 DPAPI 加密
+    # AI 能力（可选）：默认关闭；Key 在落盘时用 DPAPI 加密。
+    # llm_profile 为空表示跟随 .env；显式填 cloud / local 时以界面设置为准。
     llm_enabled: bool = False
     llm_consent: bool = False
     llm_api_key: str = ""
     llm_base_url: str = DEFAULT_BASE_URL
     llm_model: str = DEFAULT_MODEL
+    llm_profile: str = ""
+    llm_local_base_url: str = ""
+    llm_local_model: str = ""
+    # 新的 LLM 增强会读取网页正文；默认关闭，需要用户显式勾选
+    llm_allow_content: bool = False
     # 定时任务（Windows 计划任务）；只存任务描述，注册状态由系统管理
     scheduled_tasks: List[Dict[str, Any]] = field(default_factory=list)
     # 默认 Webhook：新建定时任务时预填，减少每次粘贴
@@ -130,6 +150,12 @@ class Settings:
             "user_agents": list(self.user_agents),
             "cookie": self.cookie,
             "update_url": self.update_url,
+            "video_qn": self.video_qn,
+            "video_dir": self.video_dir,
+            "video_scan_pages": self.video_scan_pages,
+            "video_max_size_mb": self.video_max_size_mb,
+            "video_engine": self.video_engine,
+            "video_ytdlp_path": self.video_ytdlp_path,
             "mysql_host": self.mysql_host,
             "mysql_port": self.mysql_port,
             "mysql_user": self.mysql_user,
@@ -141,6 +167,10 @@ class Settings:
             "llm_api_key": protect(self.llm_api_key) if self.llm_api_key else "",
             "llm_base_url": self.llm_base_url,
             "llm_model": self.llm_model,
+            "llm_profile": self.llm_profile,
+            "llm_local_base_url": self.llm_local_base_url,
+            "llm_local_model": self.llm_local_model,
+            "llm_allow_content": self.llm_allow_content,
             "scheduled_tasks": [dict(item) for item in self.scheduled_tasks],
             "default_webhook": self.default_webhook,
             "history": list(self.history),
@@ -192,6 +222,14 @@ class Settings:
             user_agents=_clean_agents(raw.get("user_agents")),
             cookie=_clean_text(raw.get("cookie")),
             update_url=_clean_text(raw.get("update_url")),
+            video_qn=_clamp_int(raw.get("video_qn"), default=80, low=1, high=127),
+            video_dir=_clean_text(raw.get("video_dir"), 500),
+            video_scan_pages=bool(raw.get("video_scan_pages", True)),
+            video_max_size_mb=_clamp_int(
+                raw.get("video_max_size_mb"), default=0, low=0, high=10240
+            ),
+            video_engine=_clean_engine(raw.get("video_engine")),
+            video_ytdlp_path=_clean_text(raw.get("video_ytdlp_path"), 500),
             mysql_host=_clean_text(raw.get("mysql_host"), 200) or "127.0.0.1",
             mysql_port=_clamp_int(raw.get("mysql_port"), default=3306, low=1, high=65535),
             mysql_user=_clean_text(raw.get("mysql_user"), 100) or "root",
@@ -203,6 +241,10 @@ class Settings:
             llm_api_key=unprotect(str(raw.get("llm_api_key", "") or "")),
             llm_base_url=_clean_text(raw.get("llm_base_url"), 300) or DEFAULT_BASE_URL,
             llm_model=_clean_text(raw.get("llm_model"), 80) or DEFAULT_MODEL,
+            llm_profile=_clean_profile(raw.get("llm_profile")),
+            llm_local_base_url=_clean_text(raw.get("llm_local_base_url"), 300),
+            llm_local_model=_clean_text(raw.get("llm_local_model"), 80),
+            llm_allow_content=bool(raw.get("llm_allow_content", False)),
             scheduled_tasks=_clean_scheduled_tasks(raw.get("scheduled_tasks")),
             default_webhook=_clean_text(raw.get("default_webhook"), 1000),
             history=_clean_history(raw.get("history")),
@@ -218,7 +260,7 @@ def load_settings(path: Path) -> Optional[Settings]:
     if not path.is_file():
         return None
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         logger.warning("设置文件读取失败，使用默认值：%s", exc)
         return None
@@ -228,21 +270,35 @@ def load_settings(path: Path) -> Optional[Settings]:
 def save_settings(path: Path, settings: Settings) -> bool:
     """原子写入；返回是否成功。写失败只记日志，不影响正在退出的程序。"""
     path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(
-            json.dumps(settings.to_dict(), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        # 普通退出不重写无法识别的配置，也不移除其它版本维护的字段。
+        previous = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+        if not isinstance(previous, dict):
+            return False
+        current = settings.to_dict()
+        old_key = previous.get("llm_api_key")
+        # 不轮换未变更的密文；若当前系统暂时无法解密，也不以空值覆盖。
+        if isinstance(old_key, str) and old_key and settings.llm_api_key == unprotect(old_key):
+            current["llm_api_key"] = old_key
+        if previous == {**previous, **current}:
+            return True
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+        ) as out:
+            tmp = Path(out.name)
+            json.dump({**previous, **current}, out, ensure_ascii=False, indent=2)
+            out.write("\n")
         os.replace(tmp, path)
         return True
-    except OSError as exc:
-        logger.warning("设置保存失败：%s", exc)
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    except (OSError, ValueError) as exc:
+        logger.warning("设置保存失败，保留原文件：%s", exc)
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
         return False
 
 
@@ -273,6 +329,18 @@ def _clean_text(value: Any, limit: int = 4000) -> str:
     if not isinstance(value, str):
         return ""
     return value.strip()[:limit]
+
+
+def _clean_profile(value: Any) -> str:
+    """AI 连接方式：只接受空（跟随 .env）/ cloud / local。"""
+    text = str(value or "").strip().lower()
+    return text if text in ("cloud", "local") else ""
+
+
+def _clean_engine(value: Any) -> str:
+    """视频下载引擎：只接受 native / ytdlp，未知值回退内置下载器。"""
+    text = str(value or "").strip().lower()
+    return text if text in VIDEO_ENGINES else "native"
 
 
 def _clean_layout(value: Any) -> Dict[str, List[float]]:

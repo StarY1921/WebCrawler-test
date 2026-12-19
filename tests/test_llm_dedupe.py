@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 
+from crawler import cli
 from crawler.llm_client import (
     DedupeItem,
     LlmConfig,
@@ -126,6 +132,71 @@ class FindGroupsTest(unittest.TestCase):
         self.assertEqual(len(result.groups), 1)
         self.assertEqual(result.blocks, 0)
 
+
+class DedupeCommandTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+
+    def _write(self, rows):
+        path = self.dir / "items.jsonl"
+        path.write_text(
+            "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n",
+            encoding="utf-8",
+        )
+        return path
+
+    def _args(self, **overrides):
+        values = {
+            "path": "",
+            "id_field": None,
+            "fields": None,
+            "threshold": 0.45,
+            "max_items": None,
+            "no_llm": True,
+            "profile": None,
+            "output": None,
+            "keep": None,
+            "json": False,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def test_no_llm_keep_file_drops_repeats(self):
+        path = self._write(
+            [
+                {"url": "https://x/1", "title": "Python 招聘 北京"},
+                {"url": "https://x/2", "title": "python招聘北京"},
+                {"url": "https://x/3", "title": "Go 招聘 上海"},
+            ]
+        )
+        keep = self.dir / "keep.jsonl"
+        args = self._args(path=str(path), fields="title", keep=str(keep))
+        with mock.patch("builtins.print"):
+            code = cli._cmd_dedupe(args)
+        self.assertEqual(code, 0)
+        lines = [json.loads(line) for line in keep.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([row["url"] for row in lines], ["https://x/1", "https://x/3"])
+
+    def test_report_file_is_written(self):
+        path = self._write(
+            [{"url": "https://x/1", "title": "同一个标题"}, {"url": "https://x/2", "title": "同一个标题"}]
+        )
+        report = self.dir / "report.json"
+        args = self._args(path=str(path), fields="title", output=str(report))
+        with mock.patch("builtins.print"):
+            code = cli._cmd_dedupe(args)
+        self.assertEqual(code, 0)
+        payload = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(payload["items"], 2)
+        self.assertEqual(payload["duplicates"], 1)
+        self.assertEqual(len(payload["groups"]), 1)
+
+    def test_missing_file_returns_two(self):
+        args = self._args(path=str(self.dir / "nope.csv"))
+        with mock.patch("builtins.print"):
+            self.assertEqual(cli._cmd_dedupe(args), 2)
 
 
 if __name__ == "__main__":

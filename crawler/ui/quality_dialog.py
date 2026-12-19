@@ -14,6 +14,7 @@ from .theme import (
     FONT_SECTION, FONT_SMALL, GAP, INPUT_BG, MUTED, OK, TEXT, style_window,
 )
 from .widgets import card, link_button, primary_button, scrollbar, soft_button
+from .workers import start_worker
 
 
 def _label(parent, text="", font=FONT_SMALL, color=MUTED, **kwargs):
@@ -334,7 +335,7 @@ class QualityDialog(tk.Toplevel):
             else:
                 self._responses.put((candidate, result, ""))
 
-        threading.Thread(target=work, daemon=True).start()
+        start_worker(threading.Thread(target=work, daemon=True))
         self._job = self.after(80, self._poll)
 
     def _poll(self):

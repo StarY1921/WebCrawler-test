@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import getpass
 import json
 import logging
@@ -25,7 +26,7 @@ import time
 import unicodedata
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import __version__
 from .account_flow import prepare_account_states
@@ -41,7 +42,15 @@ from .accounts import (
     set_primary,
     state_path,
 )
-from .config import AppConfig, ConfigError, ExtractRule, SiteConfig, SitemapRule, load_config
+from .config import (
+    AppConfig,
+    ConfigError,
+    ExtractRule,
+    ListRule,
+    SiteConfig,
+    SitemapRule,
+    load_config,
+)
 from .config_check import (
     format_report_text as format_config_report,
     inspect_config,
@@ -49,22 +58,40 @@ from .config_check import (
 )
 from .alerts import ALERT_MODES, AlertError, send_alert, should_alert
 from .failures import FailureStore, failure_path
-from .fetcher import Fetcher
+from .fetcher import FetchError, Fetcher
 from .history import record_run
+from .llm_client import (
+    BatchScoreItem,
+    DedupeItem,
+    DedupeResult,
+    LlmClient,
+    LlmConfig,
+    LlmConfigError,
+    QueryRewriteRequest,
+    apply_field_override,
+    build_enricher,
+    exact_groups,
+    find_duplicate_groups,
+    get_local_server,
+    rewrite_query,
+    score_relevance_batch,
+    stop_local_server,
+    suggest_selectors,
+)
+from .rule_suggest import format_yaml, outline_html, validate_suggestion
 from .login import login_site, login_state_path, state_base_dir, state_cookies, state_summary
 from .paths import bundled_root, resolve_config
 from .pipeline import Pipeline, with_auto_dedupe
 from .quality import format_quality_line
+from .records import iter_records, read_records, record_identity, record_text, record_title
 from .retry import merge_outputs, retry_all_failures
-from .llm_client import (
-    LlmClient, LlmConfig, LlmConfigError, QueryRewriteRequest, apply_field_override,
-    build_enricher, get_local_server, rewrite_query, stop_local_server,
-)
+from .selector_check import format_report_text, run_selector_check
 from .crawl_diagnostics import CrawlDiagnosis
 from .runner import CrawlRequest, CrawlRunner, RunEvents
-from .selector_check import format_report_text, run_selector_check
+from .search import SearchIndex, build_match_query, default_index_path, parse_query
 from .snapshot import diff_lines
 from .storage_mysql import MysqlError
+from .video import VideoDownloader, extract_bvid, is_bilibili_target
 
 logger = logging.getLogger("crawler")
 
@@ -241,6 +268,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--extract", action="store_true",
         help="实验：给每条数据补 _text（正文）与 _markdown 两列，适合喂给大模型",
     )
+    _add_llm_args(run)
     run.add_argument("--webhook", help="运行结束发送告警的 Webhook 地址")
     run.add_argument(
         "--alert-on", choices=ALERT_MODES, default="fail",
@@ -264,7 +292,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_account_args(run)
     _add_run_source_args(run)
-    _add_llm_args(run)
     run.add_argument(
         "--ua-pool", action="append", metavar="UA",
         help="UA 池，可重复；按请求随机切换（与 --user-agent 同时给出时以单个 UA 为准）",
@@ -283,9 +310,73 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("-c", "--config", **_COMMON_AFTER)
     run.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
 
+    download = sub.add_parser(
+        "download",
+        help="下载视频：B 站 BV 号 / 媒体直链 / 网页视频（内置，不依赖外部工具）",
+    )
+    download.add_argument(
+        "targets", nargs="*",
+        help="BV 号、视频页链接或媒体直链；也可用 --from 从抓取结果里读",
+    )
+    download.add_argument(
+        "--from", dest="from_file", metavar="FILE",
+        help="从 JSONL / CSV / 文本读取地址（优先取 video_url、video、url、bvid 字段）",
+    )
+    download.add_argument(
+        "-o", "--out", default="data/videos", help="下载目录（默认 data/videos）",
+    )
+    download.add_argument("--limit", type=int, default=0, help="最多下载几条")
+    download.add_argument(
+        "--qn", type=int, default=80,
+        help="B 站首选清晰度（默认 80=1080P；渐进式单文件通常最高 720P）",
+    )
+    download.add_argument(
+        "--max-size-mb", type=int, default=0, help="单个文件大小上限（MB，0 不限）",
+    )
+    download.add_argument(
+        "--no-scan", action="store_true",
+        help="不抓网页找视频地址，只处理 BV 号与媒体直链",
+    )
+    download.add_argument(
+        "--overwrite", action="store_true", help="同名文件覆盖而不是跳过",
+    )
+    download.add_argument(
+        "--engine", choices=("native", "ytdlp"), default="native",
+        help="下载引擎：native=完全内置（默认）；ytdlp=显式使用可选接口",
+    )
+    download.add_argument(
+        "--ytdlp", metavar="EXE", default="",
+        help="yt-dlp 可执行文件路径；留空时用已安装的 yt_dlp Python 模块",
+    )
+    download.add_argument(
+        "--storage-state",
+        help="登录态 JSON（crawler login 生成）；默认自动找 data/bilibili_*.storage.json",
+    )
+    download.add_argument(
+        "--no-robots", action="store_true", help="忽略 robots.txt（仅抓公开页面时按需使用）",
+    )
+    download.add_argument(
+        "--delay", type=float, default=1.0, help="同域名请求间隔（默认 1 秒）",
+    )
+    download.add_argument(
+        "--dry-run", action="store_true", help="只列出将下载的条目，不联网",
+    )
+    download.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+
     listing = sub.add_parser("list", help="列出所有已配置站点")
     listing.add_argument("-c", "--config", **_COMMON_AFTER)
     listing.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+
+    llm_query = sub.add_parser("llm-query", help="用 LLM 改写 / 扩展搜索词")
+    llm_query.add_argument("query", help="原始搜索词或一句话")
+    llm_query.add_argument("--context", default="", help="目标站点 / 背景，可选")
+    llm_query.add_argument("--max", type=int, default=5, help="最多返回几条（默认 5）")
+    llm_query.add_argument(
+        "--profile", choices=("cloud", "local"), help="临时切换云端 / 本地模型预设"
+    )
+    llm_query.add_argument("--json", action="store_true", help="以 JSON 输出")
+    llm_query.add_argument("-c", "--config", **_COMMON_AFTER)
+    llm_query.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
 
     config_check = sub.add_parser(
         "check-config", help="静态体检：不联网检查站点配置与本地文件"
@@ -524,6 +615,85 @@ def build_parser() -> argparse.ArgumentParser:
     probe.add_argument("-c", "--config", **_COMMON_AFTER)
     probe.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
 
+    dedupe = sub.add_parser(
+        "dedupe", help="对已有输出做语义去重：规则预筛候选，模型复核重复组"
+    )
+    dedupe.add_argument("path", help="CSV / JSONL 输出文件")
+    dedupe.add_argument(
+        "--id-field", help="唯一标识字段；默认依次尝试 url / link / id / 行号"
+    )
+    dedupe.add_argument(
+        "--fields", help="参与比较的字段，逗号分隔；默认使用全部文本列"
+    )
+    dedupe.add_argument(
+        "--threshold", type=float, default=0.45,
+        help="规则预筛相似度阈值 0–1（默认 0.45；调低会送更多候选给模型）",
+    )
+    dedupe.add_argument("--max-items", type=int, help="最多比较多少条")
+    dedupe.add_argument(
+        "--no-llm", action="store_true", help="不调用模型，只做文本归一化后的精确去重"
+    )
+    dedupe.add_argument(
+        "--profile", choices=("cloud", "local"), help="临时切换云端 / 本地模型预设"
+    )
+    dedupe.add_argument("--output", metavar="FILE", help="把重复组报告写成 JSON")
+    dedupe.add_argument("--keep", metavar="FILE", help="写出删除后续重复后的 JSONL")
+    dedupe.add_argument("--json", action="store_true", help="以 JSON 输出报告")
+    dedupe.add_argument("-c", "--config", **_COMMON_AFTER)
+    dedupe.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+
+    search = sub.add_parser(
+        "search", help="在已抓取的数据里做全文检索（本地索引，BM25 排序）"
+    )
+    search.add_argument("path", help="CSV / TSV / JSONL / JSON 数组")
+    search.add_argument(
+        "query",
+        help="查询词；支持 \"短语\"、-排除、field:value（如 company:ACME）",
+    )
+    search.add_argument("--index", help="索引文件；默认 <文件名含扩展名>.search.sqlite")
+    search.add_argument(
+        "--rebuild", action="store_true", help="强制重建索引（源文件没变时默认复用）"
+    )
+    search.add_argument("--limit", type=int, default=10, help="返回条数（默认 10）")
+    search.add_argument(
+        "--fields", help="参与索引的字段，逗号分隔；默认全部文本 / 数字列"
+    )
+    search.add_argument(
+        "--llm-rerank", type=int, metavar="N",
+        help="用模型重排前 N 条（需要 LLM 配置；失败自动保留原排序）",
+    )
+    search.add_argument(
+        "--profile", choices=("cloud", "local"), help="临时切换云端 / 本地模型预设"
+    )
+    search.add_argument("--json", action="store_true", help="以 JSON 输出")
+    search.add_argument("-c", "--config", **_COMMON_AFTER)
+    search.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+
+    suggest = sub.add_parser(
+        "suggest",
+        help="抓一个页面，让模型建议列表解析规则（只打印 / 写文件，不自动应用）",
+    )
+    suggest.add_argument("url", nargs="?", help="样例页面地址；给了 --site 时可省略")
+    suggest.add_argument(
+        "--site", help="借用已有站点的请求设置 / 登录态抓取，并提供现有规则作参考"
+    )
+    suggest.add_argument("--key", default="new_site", help="输出片段里的站点 key")
+    suggest.add_argument("--name", help="站点显示名称，默认同 key")
+    suggest.add_argument(
+        "--max-chars", type=int, default=12000, help="发给模型的页面骨架长度上限"
+    )
+    suggest.add_argument(
+        "--profile", choices=("cloud", "local"), help="临时切换云端 / 本地模型预设"
+    )
+    suggest.add_argument("--json", action="store_true", help="以 JSON 输出建议")
+    suggest.add_argument("--output", metavar="FILE", help="把 YAML 片段写入文件")
+    suggest.add_argument(
+        "--no-robots", action="store_true", help="忽略 robots.txt（仅在你确认有权抓取时使用）"
+    )
+    suggest.add_argument("--user-agent", help="覆盖 User-Agent")
+    suggest.add_argument("-c", "--config", **_COMMON_AFTER)
+    suggest.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
+
     templates = sub.add_parser(
         "templates",
         help="站点模板市场：列出 / 预览 / 添加 / 导入 / 导出模板，以及离线站点包",
@@ -583,6 +753,659 @@ def _force_utf8_streams() -> None:
             continue
 
 
+# ---------------------------------------------------------------------------
+# download
+# ---------------------------------------------------------------------------
+
+_DOWNLOAD_FIELDS = (
+    "video_url", "video", "play_url", "media_url", "url", "link", "bvid",
+)
+
+
+def _read_download_targets(path: Path) -> List[str]:
+    """从 JSONL / CSV / 文本读取待下载地址；解析不了的行按文本兜底。"""
+    suffix = path.suffix.lower()
+    if suffix == ".jsonl":
+        values: List[str] = []
+        for line in path.read_text(
+            encoding="utf-8-sig", errors="replace"
+        ).splitlines():
+            text = line.strip()
+            if not text or text.startswith("#"):
+                continue
+            try:
+                record = json.loads(text)
+            except ValueError:
+                values.append(text)
+                continue
+            if isinstance(record, dict):
+                for name in _DOWNLOAD_FIELDS:
+                    value = record.get(name)
+                    if isinstance(value, str) and value.strip():
+                        values.append(value.strip())
+                        break
+            elif isinstance(record, str):
+                values.append(record)
+        return values
+    if suffix in (".csv", ".tsv"):
+        values = []
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(
+                handle, delimiter="\t" if suffix == ".tsv" else ","
+            )
+            for row in reader:
+                for name in _DOWNLOAD_FIELDS:
+                    value = str(row.get(name) or "").strip()
+                    if value:
+                        values.append(value)
+                        break
+        return values
+    return [
+        line.strip()
+        for line in path.read_text(
+            encoding="utf-8-sig", errors="replace"
+        ).splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
+def _unique_targets(values: List[str]) -> List[str]:
+    seen: set[str] = set()
+    result: List[str] = []
+    for value in values:
+        text = str(value or "").strip()
+        if text and text not in seen:
+            seen.add(text)
+            result.append(text)
+    return result
+
+
+def _default_download_state() -> str:
+    """优先复用 B 站搜索的登录态，让需要登录的视频也能下载。"""
+    base = (
+        Path(sys.executable).resolve().parent
+        if getattr(sys, "frozen", False)
+        else Path.cwd()
+    )
+    for key in ("bilibili_video", "bilibili_search", "bilibili_search_links"):
+        path = login_state_path(base, key)
+        if path.is_file():
+            return str(path)
+    return ""
+
+
+def _cmd_download(args: argparse.Namespace) -> int:
+    """下载视频：B 站走内置接口，其它站点找页面里的媒体地址。"""
+    values = list(args.targets or [])
+    if args.from_file:
+        source = Path(args.from_file).expanduser()
+        if not source.is_file():
+            print(f"读取失败：文件不存在 {source}", file=sys.stderr)
+            return 2
+        try:
+            values += _read_download_targets(source)
+        except OSError as exc:
+            print(f"读取失败：{exc}", file=sys.stderr)
+            return 2
+
+    targets = _unique_targets(values)
+    if not targets:
+        print(
+            "没有要下载的地址：给 BV 号 / 链接，或用 --from 指定抓取结果",
+            file=sys.stderr,
+        )
+        return 2
+    limit = max(0, int(args.limit or 0))
+    if limit:
+        targets = targets[:limit]
+    out_dir = Path(args.out).expanduser()
+
+    if args.dry_run:
+        print(f"视频下载：去重后 {len(targets)} 条 → {out_dir}")
+        for index, target in enumerate(targets, start=1):
+            print(f"  {index}. {target}")
+        print("（--dry-run：只列出，不联网）")
+        return 0
+
+    bili_only = all(extract_bvid(target) for target in targets)
+    has_bili = any(is_bilibili_target(target) for target in targets)
+    if has_bili and not args.no_robots:
+        print(
+            "提示：包含 B 站视频，按现有预设关闭本轮 robots 检查"
+            "（api.bilibili.com 的 robots 禁止全部路径）",
+            file=sys.stderr,
+        )
+    site = SiteConfig(
+        key="video_download",
+        name="视频下载",
+        start_urls=["https://www.bilibili.com/"],
+        list_rule=ListRule(container="body", fields={}),
+        output=str(out_dir),
+        respect_robots=False if (args.no_robots or has_bili) else True,
+        headers={"Referer": "https://www.bilibili.com/"} if bili_only else {},
+        delay=max(0.0, float(args.delay or 0)),
+        timeout=30.0,
+    )
+    storage_state = args.storage_state or _default_download_state()
+    max_size = max(0, int(args.max_size_mb or 0)) * 1024 * 1024
+    print(f"视频下载：{len(targets)} 条 → {out_dir}")
+
+    downloader: Optional[VideoDownloader] = None
+    try:
+        with Fetcher(site, logger=logger, storage_state=storage_state) as fetcher:
+            downloader = VideoDownloader(
+                fetcher,
+                out_dir,
+                logger=logger,
+                qn=args.qn,
+                max_size=max_size,
+                scan_pages=not args.no_scan,
+                overwrite=args.overwrite,
+                engine=args.engine,
+                ytdlp_command=args.ytdlp,
+            )
+            for index, target in enumerate(targets, start=1):
+                if index > 1:
+                    print()
+                print(f"[{index}/{len(targets)}] {target}")
+                path = downloader.handle(target)
+                if path is not None:
+                    print(f"  已保存：{path}")
+    except KeyboardInterrupt:
+        print(
+            "\n已中断：已下载的文件保留，未完成的 .part 下次可续传",
+            file=sys.stderr,
+        )
+        return 130
+    except (FetchError, OSError, ValueError) as exc:
+        print(f"下载失败：{exc}", file=sys.stderr)
+        return 1
+
+    if downloader is None:
+        return 1
+    print(downloader.summary())
+    if downloader.errors:
+        print("失败原因：", file=sys.stderr)
+        for message in downloader.errors[:10]:
+            print(f"  - {message}", file=sys.stderr)
+    return 0 if downloader.failed == 0 else 1
+
+
+def _cmd_llm_query(args: argparse.Namespace) -> int:
+    """独立的小工具：不读站点配置，只调用一次搜索词改写。"""
+    overrides = {"LLM_ENABLED": "1"}
+    if getattr(args, "profile", None):
+        overrides["LLM_PROFILE"] = str(args.profile)
+    base_dir = (
+        Path(sys.executable).resolve().parent
+        if getattr(sys, "frozen", False)
+        else Path.cwd()
+    )
+    config = LlmConfig.from_env(overrides=overrides, base_dir=base_dir)
+    if config.profile == "cloud" and not config.api_key:
+        print(
+            "未配置 LLM_API_KEY：请填写 .env，或加 --profile local 使用本地模型",
+            file=sys.stderr,
+        )
+        return 2
+    if config.autostart:
+        try:
+            get_local_server(config).ensure_started()
+        except Exception as exc:  # noqa: BLE001 - 起不来就给出可读提示
+            stop_local_server()
+            print(f"本地模型启动失败：{exc}", file=sys.stderr)
+            return 1
+    try:
+        client = LlmClient(config)
+    except Exception as exc:  # noqa: BLE001 - 初始化失败给出可读提示
+        stop_local_server()
+        print(f"LLM 初始化失败：{exc}", file=sys.stderr)
+        return 1
+    try:
+        result = rewrite_query(
+            client,
+            QueryRewriteRequest(
+                query=str(args.query),
+                context=str(getattr(args, "context", "") or ""),
+                max_queries=max(1, int(getattr(args, "max", 5) or 5)),
+            ),
+        )
+    finally:
+        client.close()
+        stop_local_server()
+    if result is None:
+        print("LLM 没有返回可用结果；请检查 .env 和模型服务", file=sys.stderr)
+        return 1
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {"queries": result.queries, "reason": result.reason},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    else:
+        for query in result.queries:
+            print(query)
+    return 0
+
+
+def _open_llm_client(
+    args: argparse.Namespace, *, base_dir: Path, hint: str
+) -> Tuple[Optional[LlmClient], int]:
+    """按命令行参数创建 LLM 客户端；失败时返回 (None, 退出码)。"""
+    overrides = {"LLM_ENABLED": "1"}
+    if getattr(args, "profile", None):
+        overrides["LLM_PROFILE"] = str(args.profile)
+    try:
+        config = LlmConfig.from_env(overrides=overrides, base_dir=base_dir)
+    except Exception as exc:  # noqa: BLE001 - 配置错误给出可读提示
+        print(f"LLM 配置失败：{exc}", file=sys.stderr)
+        return None, 2
+    if config.profile == "cloud" and not config.api_key:
+        print(hint, file=sys.stderr)
+        return None, 2
+    if config.autostart:
+        try:
+            get_local_server(config).ensure_started()
+        except Exception as exc:  # noqa: BLE001 - 起不来就给出可读提示
+            stop_local_server()
+            print(f"本地模型启动失败：{exc}", file=sys.stderr)
+            return None, 1
+    try:
+        return LlmClient(config), 0
+    except Exception as exc:  # noqa: BLE001
+        stop_local_server()
+        print(f"LLM 初始化失败：{exc}", file=sys.stderr)
+        return None, 1
+
+
+def _cmd_dedupe(args: argparse.Namespace) -> int:
+    """对已有 CSV / JSONL 做语义去重；默认只出报告，不覆盖原文件。"""
+    path = Path(str(args.path)).expanduser()
+    if not path.exists():
+        print(f"文件不存在：{path}", file=sys.stderr)
+        return 2
+    try:
+        records = read_records(path)
+    except (OSError, ValueError) as exc:
+        print(f"读取失败：{exc}", file=sys.stderr)
+        return 2
+    if not records:
+        print("文件里没有可比较的记录", file=sys.stderr)
+        return 1
+
+    fields = [
+        item.strip()
+        for item in str(getattr(args, "fields", "") or "").split(",")
+        if item.strip()
+    ]
+    id_field = getattr(args, "id_field", None)
+    items: List[DedupeItem] = []
+    by_key: Dict[str, Dict[str, Any]] = {}
+    for index, record in enumerate(records):
+        key = record_identity(record, index, id_field)
+        if key in by_key:
+            suffix = 2
+            while f"{key}-{suffix}" in by_key:
+                suffix += 1
+            key = f"{key}-{suffix}"
+        by_key[key] = record
+        items.append(
+            DedupeItem(
+                key=key,
+                text=record_text(record, fields, limit=1200),
+                title=record_title(record)[:200],
+            )
+        )
+    max_items = getattr(args, "max_items", None)
+    if max_items and max_items > 0:
+        items = items[:max_items]
+    threshold = float(getattr(args, "threshold", 0.45) or 0.45)
+
+    base_dir = (
+        Path(sys.executable).resolve().parent
+        if getattr(sys, "frozen", False)
+        else Path.cwd()
+    )
+    client: Optional[LlmClient] = None
+    if not getattr(args, "no_llm", False):
+        client, code = _open_llm_client(
+            args,
+            base_dir=base_dir,
+            hint="未配置 LLM_API_KEY：请填写 .env，或加 --profile local / --no-llm",
+        )
+        if client is None:
+            return code
+
+    try:
+        if client is None:
+            groups, _ = exact_groups(items)
+            result = DedupeResult(groups=groups, exact=len(groups), checked=len(items))
+        else:
+            result = find_duplicate_groups(client, items, threshold=threshold)
+    finally:
+        if client is not None:
+            client.close()
+        stop_local_server()
+
+    payload = {
+        "file": str(path),
+        "items": len(items),
+        "duplicates": result.duplicates,
+        "groups": [
+            {"keys": group.keys, "method": group.method, "reason": group.reason}
+            for group in result.groups
+        ],
+        "candidate_blocks": result.blocks,
+        "llm_failed": result.failed,
+    }
+    if getattr(args, "keep", ""):
+        dropped = set()
+        for group in result.groups:
+            dropped.update(group.keys[1:])
+        keep_path = Path(str(args.keep)).expanduser()
+        written = 0
+        with keep_path.open("w", encoding="utf-8") as handle:
+            for item in items:
+                if item.key in dropped:
+                    continue
+                handle.write(
+                    json.dumps(by_key.get(item.key, {}), ensure_ascii=False) + "\n"
+                )
+                written += 1
+        print(f"去重后数据   : {written} 条 → {keep_path}")
+    if getattr(args, "output", ""):
+        out = Path(str(args.output)).expanduser()
+        out.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print(f"重复组报告   : {out}")
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"比较条目     : {len(items)}")
+    print(f"重复组       : {len(result.groups)}（可删 {result.duplicates} 条）")
+    if client is not None:
+        print(f"模型复核     : {result.blocks} 个候选块，失败 {result.failed}")
+    for group in result.groups[:20]:
+        line = f"- [{group.method}] {' | '.join(group.keys)}"
+        if group.reason:
+            line += f"  {group.reason}"
+        print(line)
+    if len(result.groups) > 20:
+        print(f"… 其余 {len(result.groups) - 20} 组，用 --output 或 --json 查看")
+    if not result.groups:
+        print("没有发现重复；可用 --threshold 0.3 放宽候选，或确认 --fields 选对了列。")
+    return 0
+
+
+def _rerank_hits(
+    client: LlmClient, query: str, hits: List[Any], top_n: int
+) -> List[Any]:
+    """用模型给前 N 条打相关性分并重排；失败时保留原顺序。"""
+    selected = hits[: max(1, int(top_n or 0))]
+    if not selected:
+        return hits
+    items = [
+        BatchScoreItem(
+            key=str(index),
+            text=(hit.snippet or hit.title or "")[:1200],
+            title=hit.title,
+        )
+        for index, hit in enumerate(selected)
+    ]
+    scores = score_relevance_batch(client, query, items)
+    for index, hit in enumerate(selected):
+        result = scores.get(str(index))
+        if result is not None:
+            hit.llm_score = result.score
+    ranked = sorted(selected, key=lambda hit: hit.llm_score, reverse=True)
+    return ranked + hits[len(selected):]
+
+
+def _cmd_search(args: argparse.Namespace) -> int:
+    """对已抓取的数据建本地索引并检索；默认复用索引，源文件变了才重建。"""
+    path = Path(str(args.path)).expanduser()
+    if not path.is_file():
+        print(f"文件不存在或不是普通文件：{path}", file=sys.stderr)
+        return 2
+    fields = [
+        item.strip()
+        for item in str(getattr(args, "fields", "") or "").split(",")
+        if item.strip()
+    ]
+    index_path = (
+        Path(str(args.index)).expanduser()
+        if getattr(args, "index", "")
+        else default_index_path(path)
+    )
+    parsed = parse_query(str(getattr(args, "query", "") or ""))
+    if not build_match_query(parsed):
+        print(
+            "查询里至少需要一个正向关键词；-排除 与 field:value 不能单独使用",
+            file=sys.stderr,
+        )
+        return 2
+    index = SearchIndex(index_path)
+    rebuilt = False
+    if getattr(args, "rebuild", False) or not index.is_fresh(path, fields):
+        try:
+            count = index.build(path, iter_records(path), fields or None)
+        except (OSError, ValueError, csv.Error, sqlite3.Error) as exc:
+            print(f"索引构建失败：{exc}", file=sys.stderr)
+            return 1
+        rebuilt = True
+        print(f"索引已重建：{index_path}（{count} 条）", file=sys.stderr)
+
+    try:
+        outcome = index.search(
+            parsed, limit=max(1, int(getattr(args, "limit", 10) or 10))
+        )
+    except (ValueError, sqlite3.Error) as exc:
+        print(f"检索失败：{exc}", file=sys.stderr)
+        return 1
+
+    reranked = bool(getattr(args, "llm_rerank", 0))
+    if reranked:
+        base_dir = (
+            Path(sys.executable).resolve().parent
+            if getattr(sys, "frozen", False)
+            else Path.cwd()
+        )
+        client, code = _open_llm_client(
+            args,
+            base_dir=base_dir,
+            hint="未配置 LLM_API_KEY：请填写 .env，或加 --profile local",
+        )
+        if client is None:
+            return code
+        try:
+            outcome.hits = _rerank_hits(
+                client, parsed.raw, outcome.hits, int(args.llm_rerank)
+            )
+        finally:
+            client.close()
+            stop_local_server()
+
+    if getattr(args, "json", False):
+        payload = {
+            "query": parsed.raw,
+            "index": str(index_path),
+            "rebuilt": rebuilt,
+            "total": outcome.total,
+            "relaxed": outcome.relaxed,
+            "hits": [
+                {
+                    "score": hit.score,
+                    "llm_score": hit.llm_score if reranked else None,
+                    "title": hit.title,
+                    "snippet": hit.snippet,
+                    "key": hit.key,
+                    "record": hit.record,
+                }
+                for hit in outcome.hits
+            ],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"索引         : {index_path}" + ("（本次重建）" if rebuilt else "（复用）"))
+    print(f"查询         : {parsed.raw}")
+    if outcome.relaxed:
+        print("匹配         : 正向词已从 AND 放宽为 OR")
+    print(f"命中         : {outcome.total} 条（显示 {len(outcome.hits)} 条）")
+    for number, hit in enumerate(outcome.hits, start=1):
+        score = hit.llm_score if reranked else hit.score
+        print(f"{number:>2}. {score:.3f}  {hit.title or '（无标题）'}")
+        if hit.snippet:
+            print(f"    {hit.snippet}")
+        print(f"    {hit.key}")
+    if not outcome.hits:
+        print("没有命中；可以少写几个词、去掉 -排除，或换一个更短的关键词。")
+        if any(len(term) == 1 and "\u4e00" <= term <= "\u9fff" for term in parsed.terms):
+            print("提示：中文单字暂不建立索引，请改用两个以上字符。")
+    return 0
+
+
+def _cmd_suggest(config: AppConfig, args: argparse.Namespace) -> int:
+    """抓样例页 → 骨架 → 模型建议 → 真实页面校验 → 打印 YAML 片段。"""
+    site: Optional[SiteConfig] = None
+    url = str(getattr(args, "url", "") or "").strip()
+    site_key = str(getattr(args, "site", "") or "").strip()
+    if site_key:
+        try:
+            site = config.get(site_key)
+        except ConfigError as exc:
+            print(f"配置错误：{exc}", file=sys.stderr)
+            return 2
+        url = url or site.entry_url
+    if not url.startswith(("http://", "https://")):
+        print(
+            "suggest 需要一个 http(s) 地址，或用 --site 指定已配置站点",
+            file=sys.stderr,
+        )
+        return 2
+    if "{" in url:
+        print(
+            "样例地址里还有 {keyword} / {page} 之类的占位符，请给一个具体页面地址",
+            file=sys.stderr,
+        )
+        return 2
+
+    fetch_site = site
+    if fetch_site is None:
+        fetch_site = SiteConfig(
+            key="suggest",
+            name="suggest",
+            start_urls=[url],
+            list_rule=ListRule.parse(
+                {"container": "body", "fields": {"title": "title"}}, "suggest"
+            ),
+            output="data/suggest",
+        )
+    try:
+        with Fetcher(
+            fetch_site,
+            respect_robots=False if getattr(args, "no_robots", False) else None,
+            user_agent=getattr(args, "user_agent", None),
+        ) as fetcher:
+            resp = fetcher.get(url)
+    except FetchError as exc:
+        print(f"抓取失败：{exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 - 网络层错误给出可读提示
+        print(f"抓取失败：{exc}", file=sys.stderr)
+        return 1
+
+    html = resp.text
+    max_chars = max(2000, int(getattr(args, "max_chars", 12000) or 12000))
+    outline = outline_html(html, max_chars=max_chars)
+    context = ""
+    if site is not None:
+        context = f"站点 {site.name}（{site.key}）"
+        if site.list_rule.fields:
+            context += (
+                f"；现有容器 {site.list_rule.container}"
+                f"；现有字段 {', '.join(site.list_rule.fields)}"
+            )
+
+    base_dir = (
+        Path(sys.executable).resolve().parent
+        if getattr(sys, "frozen", False)
+        else Path.cwd()
+    )
+    client, code = _open_llm_client(
+        args,
+        base_dir=base_dir,
+        hint="未配置 LLM_API_KEY：请填写 .env，或加 --profile local 使用本地模型",
+    )
+    if client is None:
+        return code
+    try:
+        suggestion = suggest_selectors(client, outline, context=context)
+    finally:
+        client.close()
+        stop_local_server()
+    if suggestion is None:
+        print("模型没有返回可用的建议；请检查 .env 和模型服务", file=sys.stderr)
+        return 1
+
+    final_url = resp.url or url
+    report = validate_suggestion(html, suggestion, final_url, url=url, show=3)
+    key = str(getattr(args, "key", "new_site") or "new_site")
+    snippet = format_yaml(
+        key, final_url, report, name=str(getattr(args, "name", "") or "")
+    )
+    if getattr(args, "output", ""):
+        if report.error:
+            print(f"校验未通过，未写入 {args.output}", file=sys.stderr)
+        else:
+            out = Path(str(args.output)).expanduser()
+            out.write_text(snippet, encoding="utf-8")
+            print(f"规则片段     : {out}")
+    payload = {
+        "url": url,
+        "final_url": final_url,
+        "container": report.container,
+        "fields": report.fields,
+        "next": report.next_rule,
+        "hits": report.hits,
+        "fill": report.fill,
+        "samples": report.samples,
+        "next_url": report.next_url,
+        "notes": report.notes,
+        "rejected": report.rejected,
+        "error": report.error,
+        "yaml": snippet,
+    }
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if not report.error else 1
+
+    print(f"页面         : {final_url}")
+    print(f"页面骨架     : {len(outline)} 字符")
+    if report.error:
+        print(f"校验失败     : {report.error}")
+        return 1
+    print(f"容器         : {report.container} → 命中 {report.hits} 条")
+    for name, filled in report.fill.items():
+        print(f"  - {name}: {filled}/{report.hits} 条有值")
+    if report.next_rule:
+        print(
+            f"下一页       : {report.next_rule['selector']} → "
+            f"{report.next_url or '未解析到链接'}"
+        )
+    for item in report.rejected:
+        print(f"已忽略       : {item}")
+    if report.notes:
+        print(f"说明         : {report.notes}")
+    print()
+    print(snippet)
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     _force_utf8_streams()
     args = build_parser().parse_args(argv)
@@ -592,6 +1415,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         format="%(asctime)s  %(levelname)-5s  %(message)s",
         datefmt="%H:%M:%S",
     )
+
+    # 搜索词改写 / 语义去重不需要站点配置，先于配置文件解析处理
+    if args.command == "llm-query":
+        return _cmd_llm_query(args)
+    if args.command == "dedupe":
+        return _cmd_dedupe(args)
+    if args.command == "search":
+        return _cmd_search(args)
+    if args.command == "download":
+        return _cmd_download(args)
 
     try:
         if args.config:
@@ -630,6 +1463,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _cmd_probe(args)
     if args.command == "templates":
         return _cmd_templates(config, args)
+    if args.command == "suggest":
+        return _cmd_suggest(config, args)
 
     try:
         site = config.get(args.site)
@@ -664,6 +1499,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"SQLite 写入失败：{exc}", file=sys.stderr)
         print("已抓到的数据仍保存在 CSV / JSONL 中（如果同时启用了这些格式）", file=sys.stderr)
         return 1
+    finally:
+        # 只停本进程拉起的本地模型；手动开的服务不受影响
+        stop_local_server()
 
 
 # ---------------------------------------------------------------------------
@@ -2231,9 +3069,7 @@ def _print_summary(
     print("=" * 68)
     print(f"站点         : {site.describe()}")
     if query_count > 1:
-        print(f"搜索查询     : {query_count} 个")
-    if llm_line:
-        print(llm_line)
+        print(f"查询数       : {query_count}（多查询合并统计）")
     print(f"列表页       : {stats.pages}")
     print(f"写入条目     : {stats.items}" + ("（dry-run，未写文件）" if args.dry_run else ""))
     print(f"重复跳过     : {stats.duplicates}")
@@ -2278,6 +3114,8 @@ def _print_summary(
         print(line)
     if getattr(stats, "aborted", False):
         print(f"熔断         : {stats.abort_reason}")
+    if llm_line:
+        print(llm_line)
     if change is not None:
         if change.baseline:
             print("变更         : 已建立快照基线（下次运行开始比较）")

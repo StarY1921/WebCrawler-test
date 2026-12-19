@@ -5,6 +5,7 @@
 * robots.txt 里的 Crawl-delay 会被记录并用于限速。
 """
 
+import gc
 import http.server
 import tempfile
 import threading
@@ -23,6 +24,16 @@ ROBOTS = """User-agent: *
 Disallow: /blocked
 Crawl-delay: 1
 """
+
+
+def setUpModule():
+    """前面的 GUI 测试可能留下未回收的 Tk 变量。
+
+    本模块会开线程；如果让 GC 在工作线程里回收 Tk 对象，会触发
+    ``Tcl_AsyncDelete: async handler deleted by the wrong thread``。
+    在开线程之前先在主线程回收一次，测试才是稳定的。
+    """
+    gc.collect()
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):

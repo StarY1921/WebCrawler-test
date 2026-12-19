@@ -325,19 +325,24 @@ def _json_item(row: Dict[str, Any], fields: Dict[str, FieldRule]) -> Dict[str, A
                 text = match.group(1) if match.groups() else match.group(0)
         text = html.unescape(text)  # 接口里的 &#x27; / &amp; 还原成正常字符
         item[name] = text.strip() if rule.strip else text
-    return _apply_templates(item, fields)
+    # 模板可以引用"没有输出"的原始字段：例如只要标题与链接时，网址仍可用 bvid 拼
+    return _apply_templates(item, fields, row)
 
 
 def _apply_templates(
-    item: Dict[str, Any], fields: Dict[str, FieldRule]
+    item: Dict[str, Any],
+    fields: Dict[str, FieldRule],
+    raw: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """用一条数据里已有的字段拼出新字段，例如标准视频网址。"""
+    source = raw if isinstance(raw, dict) else {}
     for name, rule in fields.items():
         if not rule.template:
             continue
 
         def replace(match: "re.Match[str]") -> str:
-            return str(item.get(match.group(1), "") or "")
+            key = match.group(1)
+            return str(item.get(key, source.get(key, "")) or "")
 
         item[name] = re.sub(r"\{([^{}]+)\}", replace, rule.template).strip()
     return item

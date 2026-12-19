@@ -33,6 +33,7 @@ class LiveFlow(tk.Canvas):
         self.frosted = False
         self.summary = tk.StringVar(self)
         self.font = tkfont.Font(root=self, font=FONT_SMALL)
+        self.leading = self.font.metrics("linespace")
         self.job = None
         self.pulses = []
         self._lift = [0] * 4
@@ -191,15 +192,16 @@ class LiveFlow(tk.Canvas):
         # 宽屏把明细横排在下方，节点和文字共享剩余高度。
         self.below = w >= 940 and h >= 390
         self.floor = h - 136 if self.below else h
-        sidebar = w >= 680 and h >= 88 and not self.below
-        self.split = w - min(400, max(208, int(w * .24))) if sidebar else w
+        sidebar = w >= 680 and h >= max(88, self.leading * 4) and not self.below
+        self.split = w - min(400, max(208, int(w * .24), self.font.measure("写入字段填充率") + 64)) if sidebar else w
         self.pitch = (self.split - 16) / 4
         self.centers = [round(8 + (i + .5) * self.pitch) for i in range(4)]
         self.compact = h < 118
-        self.axis = round((self.floor - (30 if self.compact else 48)) * .51)
-        self.scale = max(5, min(self.pitch * .215, (self.floor - 50) * .39, 98))
+        self.axis = round((self.floor - max(30 if self.compact else 48, self.leading * 2)) * .51)
+        self.scale = max(5, min(self.pitch * .215, (self.floor - max(50, self.leading * 2)) * .39, 98))
         gap = 39 if self.below else 28
-        self.label_y = min(self.floor - (48 if self.below else 34), round(self.axis + self.scale * .8 + gap))
+        self.label_y = min(self.floor - max(48 if self.below else 34, self.leading * 1.6 + 3),
+                           round(self.axis + self.scale * .8 + gap))
         if self.frosted:
             paint_matte(self, self.split, self.floor)
         if self.below:
@@ -226,6 +228,9 @@ class LiveFlow(tk.Canvas):
             for y in (12, self.floor - 12):
                 self.create_line(x - 4, y, x + 4, y, fill=LIGHT_MUTED)
                 self.create_line(x, y - 4, x, y + 4, fill=LIGHT_MUTED)
+        if h < 82:
+            self._refresh()
+            return
         for a, b in zip(self.centers, self.centers[1:]):
             y = self.axis
             mid = (a + b) / 2
@@ -303,7 +308,7 @@ class LiveFlow(tk.Canvas):
 
     def field_rows(self):
         fields = sorted(self.quality.fields.values(), key=lambda field: field.filled)
-        count = max(1, min(8, (self.height - 27) // 31))
+        count = max(1, min(8, (self.height - max(27, self.leading + 8)) // max(31, self.leading + 8)))
         self.offset = max(0, min(self.offset, len(fields) - count))
         return fields[self.offset:self.offset + count]
 
@@ -336,13 +341,16 @@ class LiveFlow(tk.Canvas):
         values = (f"{self.pages + self.details} 页", rate, f"{self.dups} 重复", f"{self.written} 条")
         h = self.height
         small = self.compact
-        half_width, half_height = (68, 15) if self.below else (53, 10)
+        half_height = max(15 if self.below else 10, self.leading // 2 + 1)
         for i, x in enumerate(self.centers):
             selected = self.index == i
-            y = h - 27 if small else self.label_y
-            if h < 82:
-                y = h / 2 - 9
-            label = _NAMES[i] if self.pitch < 126 else f"{i+1:02}   {_NAMES[i]}"
+            gap = max(28 if self.below else 17 if small else 20, self.leading + 2)
+            two_lines = h >= 2 * self.leading + 6
+            y = min(h - gap - self.leading // 2 - 2, self.label_y) if h >= 82 else (h - gap * two_lines) / 2
+            label = f"{i+1:02}   {_NAMES[i]}"
+            if self.font.measure(label) + 32 > self.pitch:
+                label = _NAMES[i]
+            half_width = min(self.pitch * .49, max(68 if self.below else 53, self.font.measure(label) // 2 + 13))
             if selected:
                 self.create_rectangle(x - half_width, y - half_height, x + half_width, y + half_height,
                                       fill=PAPER_SELECT, outline="", tags="readout")
@@ -350,8 +358,8 @@ class LiveFlow(tk.Canvas):
                                       fill=ACCENT, outline="", tags="readout")
             self.create_text(x, y, text=label, fill=TEXT if selected or self.frosted else LIGHT_INK,
                              font=FONT_BOLD if self.below else FONT_SMALL, tags="readout")
-            if h >= 44:
-                self.create_text(x, y + (28 if self.below else 17 if small else 20), text=values[i],
+            if two_lines:
+                self.create_text(x, y + gap, text=values[i],
                                  fill=TEXT if self.frosted else LIGHT_MUTED, font=FONT_SMALL, tags="readout")
         width = self.winfo_width()
         if not self.below and self.split >= width:
@@ -359,7 +367,7 @@ class LiveFlow(tk.Canvas):
         top = self.floor if self.below else 0
         left = 22 if self.below else self.split + 18
         right = width - (22 if self.below else 8)
-        title_y = top + (24 if self.below else 14)
+        title_y = top + (24 if self.below else max(14, self.leading // 2 + 3))
         titles = ("请求统计", "写入字段填充率", "去重统计", "输出统计")
         self.create_text(left, title_y, text=titles[self.index], font=FONT_BOLD, fill=TEXT,
                          anchor="w", tags="readout")
@@ -367,7 +375,8 @@ class LiveFlow(tk.Canvas):
         code = f"[ 0{self.index+1} ]"
         if rows and len(rows) < fields:
             code = f"↕ {self.offset+1}–{self.offset+len(rows)}/{fields}"
-        self.create_text(right, title_y, text=code, font=FONT_CODE, fill=ACCENT, anchor="e", tags="readout")
+        if self.font.measure(titles[self.index] + code) + 28 <= right - left:
+            self.create_text(right, title_y, text=code, font=FONT_CODE, fill=ACCENT, anchor="e", tags="readout")
         if self.index == 1:
             columns = (len(rows) + 1) // 2 if len(rows) > 4 else len(rows)
             for i, field in enumerate(rows):
@@ -377,7 +386,7 @@ class LiveFlow(tk.Canvas):
                     end = x + pitch - 36
                     y = top + (56 if len(rows) > 4 else 76) + i // columns * 44
                 else:
-                    x, end, y = left, right, 43 + i * 31
+                    x, end, y = left, right, title_y + max(29, self.leading + 2) + i * max(31, self.leading + 8)
                 value = f"{field.rate:.0%}" if field.total else "—"
                 self.create_text(x, y, text=self._short(field.name, end-x-50), anchor="w",
                                  font=FONT_SMALL, fill=TEXT, tags="readout")
@@ -400,7 +409,7 @@ class LiveFlow(tk.Canvas):
                 self.create_text(x, top+92, text=self._short(str(value), size), anchor="w",
                                  font=FONT_BOLD, fill=ERROR if label == "失败" and value else TEXT, tags="readout")
                 continue
-            y = 41 + i * min(33, (h - 54) // 2)
+            y = title_y + (i + 1) * min(35, (h - title_y - self.leading // 2) // 3)
             self.create_text(left, y, text=label, anchor="w", font=FONT_SMALL, fill=MUTED, tags="readout")
             self.create_text(right, y, text=self._short(str(value), right-left-75), anchor="e",
                              font=FONT_SMALL, fill=ERROR if label == "失败" and value else TEXT, tags="readout")

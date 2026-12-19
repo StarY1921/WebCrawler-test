@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 
@@ -73,7 +74,7 @@ def _cli_main(base_dir: Path, argv: list[str]) -> int:
     _close_splash()
     # 没写 -c 时：优先当前目录的 config（计划任务的 WorkingDirectory），
     # 其次 exe 旁边的配置；首次运行且配置缺失时从内置资源复制
-    if not _has_config_arg(argv):
+    if not _has_config_arg(argv) and argv not in (["--version"], ["--help"], ["-h"]):
         from crawler.paths import bundled_root, resolve_config
 
         cwd_config = Path.cwd() / "config" / "sites.yaml"
@@ -96,7 +97,7 @@ def _apply_saved_preferences(base_dir: Path) -> None:
     theme 与 motion 的取值在模块导入时就定稿，晚于这里再改不会影响已导入的常量。
     """
     try:
-        raw = json.loads((base_dir / "settings.json").read_text(encoding="utf-8"))
+        raw = json.loads((base_dir / "settings.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return
     if not isinstance(raw, dict):
@@ -124,12 +125,15 @@ def _single_instance() -> bool:
     try:
         import ctypes
 
+        from crawler import window_titles
+
         kernel32 = ctypes.windll.kernel32
         # 句柄不显式关闭，随进程退出释放；ERROR_ALREADY_EXISTS = 183
-        _handle = kernel32.CreateMutexW(None, False, "Local\\WebCrawler_Configurable")
+        _handle = kernel32.CreateMutexW(None, False, "Local\\Xunju_Glass")
         if kernel32.GetLastError() != 183:
             return True
-        hwnd = ctypes.windll.user32.FindWindowW(None, "网页爬虫 · 配置化采集")
+        hwnd = (ctypes.windll.user32.FindWindowW(None, window_titles.BROWSER) or
+                ctypes.windll.user32.FindWindowW(None, window_titles.COLLECTOR))
         if hwnd:
             ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
             ctypes.windll.user32.SetForegroundWindow(hwnd)
@@ -139,6 +143,7 @@ def _single_instance() -> bool:
 
 
 def main() -> int:
+    started = time.perf_counter()
     raw_args = sys.argv[1:]
     base_dir = _resolve_base_dir()
     sys.path.insert(0, str(base_dir))
@@ -155,11 +160,12 @@ def main() -> int:
     if not args.smoke and not _single_instance():
         return 0
 
-    _apply_saved_preferences(base_dir)
+    if not args.smoke:
+        _apply_saved_preferences(base_dir)
 
     from crawler.gui import main as gui_main
 
-    return gui_main(base_dir=base_dir, smoke=args.smoke)
+    return gui_main(base_dir=base_dir, smoke=args.smoke, started=started)
 
 
 if __name__ == "__main__":

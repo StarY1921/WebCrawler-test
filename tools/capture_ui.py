@@ -1,16 +1,16 @@
-"""重新截取界面图，更新 ``docs/gui.png``。
+"""重新截取界面图，更新 ``docs/images/gui.png``。
 
 用法（项目根目录）::
 
     python tools/capture_ui.py
-    python tools/capture_ui.py --size 1440x900 --out docs/gui.png
-    python tools/capture_ui.py --view flow --drawer log --with-settings --out x.png
+    python tools/capture_ui.py --size 1440x900 --out docs/images/gui.png
+    python tools/capture_ui.py --view flow --with-settings --out x.png
 
 做法：启动真实的 ``CrawlerApp``，等启动动画结束，用 ``PrintWindow`` 抓窗口位图。
 不抢焦点、不改用户的 ``settings.json``，所以可以在任何会话里随手跑一次。
 
-README 里用 ``![](docs/gui.png)`` 引用这张图，打包脚本会把它复制到
-``WebCrawler\\docs\\``；改完界面后跑一次这个脚本即可，不必手工截图。
+README 里用 ``![](docs/images/gui.png)`` 引用这张图，打包脚本会把它复制到
+``WebCrawler\\docs\\images\\``；改完界面后跑一次这个脚本即可，不必手工截图。
 """
 
 from __future__ import annotations
@@ -92,8 +92,8 @@ def _capture(hwnd: int) -> Image.Image | None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="截取当前界面并写入 docs/gui.png")
-    parser.add_argument("--out", default=str(ROOT / "docs" / "gui.png"))
+    parser = argparse.ArgumentParser(description="截取当前界面并写入 docs/images/gui.png")
+    parser.add_argument("--out", default=str(ROOT / "docs" / "images" / "gui.png"))
     parser.add_argument("--size", default="1440x900", help="窗口尺寸，如 1440x900")
     parser.add_argument("--wait", type=float, default=4.0, help="等启动动画结束的秒数")
     parser.add_argument("--max-width", type=int, default=1440, help="输出图最大宽度")
@@ -101,10 +101,6 @@ def main() -> int:
         "--view", default="collect",
         choices=("collect", "flow", "site", "log", "result"),
         help="截哪个视图（默认采集概览）",
-    )
-    parser.add_argument(
-        "--drawer", default="log", choices=("log", "run", "activity", "closed"),
-        help="流水线视图右侧抽屉的分页；closed 表示收起",
     )
     parser.add_argument(
         "--demo-run", type=float, default=0.0, metavar="SECONDS",
@@ -215,12 +211,6 @@ def main() -> int:
 
         if args.view != "collect":
             app._switch_view(args.view)
-        if args.view == "flow":
-            if args.drawer == "closed":
-                app._set_right_visible(False)
-            else:
-                app._set_right_visible(True)
-                app._set_drawer_tab(args.drawer)
         hwnd = ctypes.windll.user32.GetAncestor(root.winfo_id(), GA_ROOT)
         ctypes.windll.user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
         root.geometry(f"{width}x{height}")

@@ -9,10 +9,10 @@ from typing import Optional
 from .motion import Tween, clamp, color, ease_in_out
 
 WIDTH, HEIGHT = 760, 412
-# 固定品牌色，与解压阶段的静态首帧保持一致，不受界面字号缩放影响。
+# 沿用资料终端信号色，不受界面字号缩放影响。
 _INK = "#191a1b"
 _WHITE = "#f2f2ef"
-_SIGNAL = "#fffa00"
+_SIGNAL = "#ff8745"
 _MONO = ("Consolas", -12)
 _DISPLAY = ("Arial Black", -55)
 _STEPS = ("启动采集工作台", "准备界面", "即将就绪", "工作台已就绪")
@@ -71,7 +71,7 @@ class StartupScreen(tk.Toplevel):
         c.create_polygon(686, 0, 692, 0, 517, 348, 511, 348, fill=_SIGNAL)
         self._glints = [
             c.create_polygon(0, 0, 1, 1, 1, 0, fill=fill)
-            for fill in ("#fffca0", _WHITE)
+            for fill in ("#ffd0ad", _WHITE)
         ]
         for x in range(366, 724, 16):
             for y in range(24, 331, 16):

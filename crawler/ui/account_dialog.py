@@ -51,6 +51,7 @@ from .widgets import (
     secondary_button,
     section_label,
 )
+from .workers import start_worker
 
 
 class AccountDialog(tk.Toplevel):
@@ -328,7 +329,7 @@ class AccountDialog(tk.Toplevel):
                 result["done"] = True
 
         thread = threading.Thread(target=worker, daemon=True)
-        thread.start()
+        start_worker(thread)
         self.after(300, lambda: self._poll_login(thread, result))
 
     def _poll_login(self, thread: threading.Thread, result: Dict[str, Any]) -> None:

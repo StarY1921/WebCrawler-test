@@ -42,6 +42,7 @@ from .widgets import (
     secondary_button,
     section_label,
 )
+from .workers import start_worker
 
 
 def normalize_url(raw: str) -> str:
@@ -224,7 +225,7 @@ class QuickCrawlDialog(tk.Toplevel):
             except Exception as exc:  # noqa: BLE001 - FetchError 已带可读信息
                 self._detect_queue.put(("error", str(exc)))
 
-        threading.Thread(target=work, name="quick-detect", daemon=True).start()
+        start_worker(threading.Thread(target=work, name="quick-detect", daemon=True))
         self.after(100, self._poll_detection)
 
     def _poll_detection(self) -> None:

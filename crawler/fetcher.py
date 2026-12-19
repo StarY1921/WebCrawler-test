@@ -19,7 +19,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple, Union
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
@@ -256,12 +256,17 @@ class Fetcher:
         max_size: int = 20 * 1024 * 1024,
         resume: bool = True,
         timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        progress: Optional[Callable[[int, int], None]] = None,
     ) -> Dict[str, Any]:
         """把 URL 下载到 target，支持断点续传（``.part`` + Range）。
 
         返回 {"size", "content_type", "disposition", "resumed"}；
         超过 ``max_size`` 抛 FetchError。写入用 ``target.part`` 中转，
         中途失败留下的 part 下次可以按 Range 续传。
+
+        ``headers`` 用来补 Referer 这类单次请求头；``progress`` 每 0.2 秒
+        收到一次 ``(已下载字节, 总字节)``，总字节未知时为 0。
         """
         fixture = self._read_fixture(url)
         if fixture is not None:
@@ -287,16 +292,18 @@ class Fetcher:
                 offset = part.stat().st_size
             except OSError:
                 offset = 0
-        headers = dict(self._request_headers() or {})
+        request_headers = dict(self._request_headers() or {})
+        if headers:
+            request_headers.update(headers)
         if offset > 0:
-            headers["Range"] = f"bytes={offset}-"
+            request_headers["Range"] = f"bytes={offset}-"
         timeout_value = max(5.0, float(timeout if timeout is not None else self.site.timeout))
         try:
             with session.get(
                 url,
                 timeout=timeout_value,
                 stream=True,
-                headers=headers or None,
+                headers=request_headers or None,
                 allow_redirects=True,
             ) as resp:
                 if resp.status_code >= 400:
@@ -305,7 +312,10 @@ class Fetcher:
                 mode = "ab" if resumed else "wb"
                 if offset > 0 and not resumed:
                     offset = 0  # 服务器不支持 Range，从头写
+                declared = int(resp.headers.get("Content-Length", 0) or 0)
+                total_size = (declared + offset) if declared else 0
                 total = 0
+                last_report = 0.0
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with part.open(mode) as handle:
                     for chunk in resp.iter_content(chunk_size=64 * 1024):
@@ -317,7 +327,20 @@ class Fetcher:
                                 f"文件超过 {max_size // 1024} KB 上限：{url}"
                             )
                         handle.write(chunk)
+                        if progress is not None:
+                            now = time.monotonic()
+                            if now - last_report >= 0.2:
+                                last_report = now
+                                try:
+                                    progress(offset + total, total_size)
+                                except Exception:  # noqa: BLE001 - 回调异常不影响下载
+                                    pass
                 part.replace(target)
+                if progress is not None:
+                    try:
+                        progress(offset + total, total_size)
+                    except Exception:  # noqa: BLE001 - 回调异常不影响下载
+                        pass
                 return {
                     "size": offset + total,
                     "content_type": str(resp.headers.get("Content-Type", "") or ""),

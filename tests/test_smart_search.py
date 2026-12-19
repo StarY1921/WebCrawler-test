@@ -56,6 +56,17 @@ class SmartSearchTest(unittest.TestCase):
         self.assertEqual(query.site_key, "bili_comments")
         self.assertEqual(query.keyword, "")
 
+    def test_scope_phrase_is_extracted_from_wish(self):
+        query = parse_smart_query("B站 GPT 只要标题和链接", self.sites)
+        self.assertEqual(query.site_key, "bili")
+        self.assertEqual(query.keyword, "GPT")
+        self.assertEqual(query.scope, "links")
+
+    def test_full_scope_phrase(self):
+        query = parse_smart_query("b站 猫 视频信息", self.sites)
+        self.assertEqual(query.keyword, "猫")
+        self.assertEqual(query.scope, "full")
+
     def test_unknown_site_keeps_keyword(self):
         query = parse_smart_query("猫", self.sites)
         self.assertIsNone(query.site_key)

@@ -12,28 +12,68 @@ import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import quote_plus
 
 from ... import scheduler as sched
 from ...config import SiteConfig
+from ...download import format_size
 from ...failures import FailureStore, failure_path
 from ...fetcher import Fetcher
 from ...llm import parse_smart_query_llm
-from ...retry import merge_outputs, retry_all_failures
 from ...llm_client import build_enricher
+from ...retry import merge_outputs, retry_all_failures
 from ...runner import CrawlRequest, CrawlRunner, RunEvents
-from ...smart_search import available_names, parse_smart_query
+from ...smart_search import available_names, extract_scope, parse_smart_query
 from ...task_intent import parse_task_intent
 from ...urlfill import fill_url
+from ...video import VideoDownloader
+from ..ai_tools import config_from_settings, create_client, expand_queries
 from ..common import LLM_MAX_CALLS_PER_SESSION, clip_url as _clip_url
 from ..settings import MAX_SCHEDULED_TASKS, Settings
 from ..task_confirm import TaskConfirmDialog
 from ..theme import ACCENT, ERROR, MUTED, OK, WARN
-
-from ..ai_tools import config_from_settings, create_client, expand_queries
+from ..workers import start_worker
 
 logger = logging.getLogger("crawler")
+
+# 抓取结果里可以用来下载视频的字段；前四个视为媒体直链
+_VIDEO_ITEM_FIELDS = (
+    "video_url", "video", "play_url", "media_url", "url", "link", "bvid",
+)
+_DIRECT_VIDEO_FIELDS = frozenset({"video_url", "video", "play_url", "media_url"})
+
+
+class _GuiRunEvents:
+    """把运行进度翻译成界面队列消息。"""
+
+    def __init__(self, app: Any, *, collect_videos: bool) -> None:
+        self.app = app
+        self.items: Optional[list[dict]] = [] if collect_videos else None
+
+    def on_query(self, index: int, total: int, query: str) -> None:
+        if total > 1:
+            self.app.ui_queue.put(("log", f"查询 {index}/{total}：{query}"))
+
+    def on_item(self, item: dict, accepted: bool, count: int) -> None:
+        if accepted:
+            if self.items is not None:
+                self.items.append(item)
+            self.app.ui_queue.put(("progress", count))
+            self.app.ui_queue.put(("item", item))
+        else:
+            self.app.ui_queue.put(("dup", 1))
+
+    def on_progress(self, stats, phase: str, url: str) -> None:
+        self.app.ui_queue.put(("live", {
+            "pages": stats.pages, "items": stats.items, "dups": stats.duplicates,
+            "errors": stats.errors, "details": stats.detail_pages, "phase": phase, "url": url,
+        }))
+
+    def on_page_error(self, stage: str, url: str, reason: str, _item: Optional[dict] = None) -> None:
+        self.app.ui_queue.put(
+            ("page_error", {"stage": stage, "url": url, "reason": reason})
+        )
 
 
 class CrawlFlowMixin:
@@ -115,10 +155,39 @@ class CrawlFlowMixin:
             current is not None and current.needs_keyword and query.keyword
         )
 
+    def _scope_target_key(self, site_key: str, scope: str) -> str:
+        """把「视频信息 / 只要标题与链接」映射到对应的 B 站预设。"""
+        if not scope:
+            return site_key
+        return {
+            ("bilibili_search", "links"): "bilibili_search_links",
+            ("bilibili_search_links", "full"): "bilibili_search",
+        }.get((site_key, scope), site_key)
+
+    def _on_bili_scope_change(self) -> None:
+        """切换 B 站输出范围时换到对应预设，不自动开始抓取。"""
+        site = self._current_site()
+        if site is None:
+            return
+        scope = "links" if self.bili_scope_var.get().startswith("只要") else "full"
+        target = self._scope_target_key(site.key, scope)
+        if target == site.key or target not in self.site_keys:
+            return
+        self.site_combo.current(self.site_keys.index(target))
+        self._on_site_selected()
+        self._append(
+            "B站输出：只要标题与链接" if scope == "links" else "B站输出：视频信息"
+        )
+
     def _apply_smart_query(self, query, text: str, source: str) -> bool:
         """把解析结果落到界面上；返回是否真的能开始抓取。"""
         site = self.config.sites.get(query.site_key) if query.site_key else None
         if site is not None and site.key in self.site_keys:
+            # 本地规则会带 scope；大模型返回的结果再用原文补一次
+            scope = getattr(query, "scope", "") or extract_scope(text)[0]
+            target = self._scope_target_key(site.key, scope)
+            if target != site.key and target in self.site_keys:
+                site = self.config.sites[target]
             self.site_combo.current(self.site_keys.index(site.key))
             self._on_site_selected()
             # 一句话里没带关键词就清空，避免沿用上一轮残留的关键词
@@ -146,7 +215,8 @@ class CrawlFlowMixin:
         messagebox.showinfo(
             "没识别到站点",
             f"没认出「{text}」要抓哪个站点。\n"
-            f"可以带上站点名，例如：{names}。",
+            f"可以带上站点名，例如：{names}。\n"
+            "B 站还可以说「B站 GPT 只要标题和链接」。",
         )
         self.smart_entry.focus_set()
 
@@ -193,7 +263,7 @@ class CrawlFlowMixin:
         self._smart_busy = True
         self.smart_entry.configure(state="disabled")
         self._append("本地规则没把握，正在用 DeepSeek 理解…")
-        threading.Thread(
+        start_worker(threading.Thread(
             target=self._llm_worker,
             args=(
                 token,
@@ -203,7 +273,7 @@ class CrawlFlowMixin:
                 settings.llm_model,
             ),
             daemon=True,
-        ).start()
+        ))
         return True
 
     def _llm_worker(
@@ -336,14 +406,12 @@ class CrawlFlowMixin:
         pages = site.page_limit
         if site.sitemap is None:
             pages = max(1, int(spec.get("max_pages") or spec.get("pages") or pages))
-            # 只覆盖这一轮。简单模式不读输入框，所以记在一次性字段上。
             self._once_max_pages = pages
             self.max_pages_var.set(str(pages))
         self._append(f"一句话任务：现在抓一次（{key}，{pages} 页）")
         self._start()
 
     def _start(self, from_queue: bool = False, *, demo: bool = False) -> None:
-        # 一句话任务的页数只生效一次；没跑成也不能留到下一轮简单模式。
         once_pages = getattr(self, "_once_max_pages", None)
         self._once_max_pages = None
         if self.worker is not None and self.worker.is_alive():
@@ -364,7 +432,7 @@ class CrawlFlowMixin:
         if self._simple_mode:
             # 简单模式不读隐藏的参数框：直接用站点配置里的页数 / 间隔，
             # 条数不限、详情顺序抓取，输出 CSV+JSONL，开启自动去重时再加 SQLite。
-            max_pages = site.page_limit if once_pages is None else int(once_pages)
+            max_pages = site.page_limit if once_pages is None else once_pages
             limit = 3 if demo else 0
             delay = site.delay
             concurrency = 1
@@ -381,9 +449,13 @@ class CrawlFlowMixin:
                 self._append(f"跳过需要关键词的站点：{site.key}")
                 self.root.after(20, self._start_next_queue)
                 return
+            # 流水线 / 站点等视图没有关键词输入框：先切回采集页再提示，
+            # 否则弹框关掉后用户找不到该在哪里填。
+            if getattr(self, "_view", "collect") != "collect":
+                self._switch_view("collect")
             messagebox.showwarning(
                 "需要关键词",
-                f"站点「{site.name}」的网址里有 {{keyword}}，请先输入关键词。",
+                f"站点「{site.name}」的网址里有 {{keyword}}，请先在「关键词」框输入要搜的内容。",
             )
             self.keyword_entry.focus_set()
             return
@@ -399,7 +471,6 @@ class CrawlFlowMixin:
             )
             if site.cursor is not None:
                 preview_url = preview_url.replace("{cursor}", quote_plus(site.cursor.start))
-
         formats = self._effective_formats(
             site, ["both"] if self._simple_mode else [self.format_var.get()]
         )
@@ -420,12 +491,10 @@ class CrawlFlowMixin:
             var.set("0")
         self._reset_dashboard()
         self.output_var.set("抓取中…")
-        self.open_dir_link.configure(state="disabled")
         self.preview.set_columns(site.field_names)
         self.preview.clear("抓取中 · 结果会一条条出现")
         self.activity_var.set(f"准备请求 {_clip_url(preview_url)}")
         self._crawl_started_at = time.monotonic()
-        self._last_page_at = self._crawl_started_at
         self._max_pages_run = max_pages
         self._limit_run = limit
         self._current_stage = 0
@@ -479,19 +548,22 @@ class CrawlFlowMixin:
 
         if site.needs_keyword:
             self._append(f"关键词：{keyword}（网址里的 {{keyword}} 已替换）")
+        expand = bool(site.needs_keyword and not site.fixtures and self.expand_var.get())
+        if expand:
+            self._append("关键词扩展：已开启（原词优先，最多 3 个查询）")
         storage_state = None if local_demo else self._forced_state or self._login_state_for(site)
         self._forced_state = None
-        expand_var = getattr(self, "expand_var", None)
-        expand = bool(expand_var and expand_var.get() and site.needs_keyword and not site.fixtures)
+        self._video_progress_at = 0.0
         self.worker = threading.Thread(
             target=self._crawl_worker,
             args=(
                 site, out_base, formats, limit, overrides, keyword,
-                variables, concurrency, storage_state, max_pages, delay, expand,
+                variables, concurrency, storage_state, expand,
+                not local_demo and bool(self.video_download_var.get()), max_pages, delay,
             ),
             daemon=True,
         )
-        self.worker.start()
+        start_worker(self.worker)
 
     def _crawl_worker(
         self,
@@ -504,81 +576,50 @@ class CrawlFlowMixin:
         variables: Optional[dict] = None,
         concurrency: int = 1,
         storage_state: Optional[str] = None,
-        max_pages: int = 1,
-        delay: float = 1.0,
         expand: bool = False,
+        video_download: bool = False,
+        max_pages: Optional[int] = None,
+        delay: Optional[float] = None,
     ) -> None:
         overrides = overrides or {}
-        settings = getattr(self, "settings", None)
-        queries = [keyword]
-        if expand and keyword and site.needs_keyword and not site.fixtures:
-            client = None
-            try:
-                client = create_client(settings, base_dir=self.base_dir)
-                queries = expand_queries(client, site, keyword, 3)
-            except Exception as exc:  # 扩展不可用时继续用原词抓取
-                logger.warning("关键词扩展失败，只跑原词：%s", exc)
-            finally:
-                if client is not None:
-                    client.close()
-
-        enricher = None
         try:
             enricher = build_enricher(
-                site, config_from_settings(settings, base_dir=self.base_dir),
-                keyword=keyword, logger_=logger,
+                site,
+                config_from_settings(self.settings, base_dir=self.base_dir),
+                keyword=keyword,
+                logger_=logger,
             )
-        except Exception as exc:  # 模型初始化失败时继续用选择器抓取
+        except Exception as exc:  # noqa: BLE001 - LLM 初始化失败不能阻止抓取
             logger.warning("LLM 初始化失败，本次只用规则：%s", exc)
+            enricher = None
 
-        def on_query(index: int, total: int, query: str) -> None:
-            if total > 1:
-                self.ui_queue.put(("log", f"查询 {index}/{total}：{query}"))
+        queries = [keyword]
+        if expand and keyword and site.needs_keyword and not site.fixtures:
+            expand_client = None
+            try:
+                expand_client = create_client(self.settings, base_dir=self.base_dir)
+                queries = expand_queries(expand_client, site, keyword, 3)
+                logger.info("关键词扩展：%s", " / ".join(queries))
+                self.ui_queue.put(("log", f"关键词扩展：{' / '.join(queries)}"))
+            except Exception as exc:  # noqa: BLE001 - 扩展失败只跑原词
+                logger.warning("关键词扩展失败，只跑原词：%s", exc)
+                queries = [keyword]
+            finally:
+                if expand_client is not None:
+                    expand_client.close()
 
-        def on_item(item, accepted: bool, count: int) -> None:
-            if accepted:
-                self.ui_queue.put(("progress", count))
-                self.ui_queue.put(("item", item))
-            else:
-                self.ui_queue.put(("dup", 1))
-
-        def on_progress(stats, phase: str, url: str) -> None:
-            self.ui_queue.put(
-                (
-                    "live",
-                    {
-                        "pages": stats.pages,
-                        "items": stats.items,
-                        "dups": stats.duplicates,
-                        "errors": stats.errors,
-                        "details": stats.detail_pages,
-                        "phase": phase,
-                        "url": url,
-                    },
-                )
-            )
-
-        def on_page_error(
-            stage: str, url: str, reason: str, _item: Optional[dict] = None
-        ) -> None:
-            self.ui_queue.put(
-                (
-                    "page_error",
-                    {"stage": stage, "url": url, "reason": reason},
-                )
-            )
-
+        video_download = video_download and not site.fixtures
+        events = _GuiRunEvents(self, collect_videos=video_download)
         try:
-            # 页数和间隔只放进这一轮的请求，不改站点对象本身。
             request = CrawlRequest(
                 review_quality=True,
                 site=site,
                 output=out_base,
                 formats=formats,
-                limit=limit or None,
+                limit=limit,
                 keyword=keyword,
+                variables=variables or {},
                 queries=queries,
-                variables=dict(variables or {}),
                 concurrency=concurrency,
                 storage_state=storage_state,
                 use_cache=True,
@@ -593,63 +634,169 @@ class CrawlFlowMixin:
             )
             result = CrawlRunner(
                 request,
-                logger=logger,
-                enricher=enricher,
                 events=RunEvents(
-                    on_item=on_item,
+                    on_item=events.on_item,
                     on_precheck_duplicate=lambda: self.ui_queue.put(("dup", 1)),
-                    on_query=on_query,
-                    on_progress=on_progress,
-                    on_page_error=on_page_error,
+                    on_query=events.on_query,
+                    on_progress=events.on_progress,
+                    on_page_error=events.on_page_error,
                     should_stop=self.stop_event.is_set,
                     should_pause=self.pause_event.is_set,
                 ),
+                enricher=enricher,
+                logger=logger,
                 fetcher_logger=logger,
             ).run()
-            change = result.change
-            if change is not None:
-                if change.baseline:
+            stats = result.stats
+            if result.change is not None:
+                if result.change.baseline:
                     logger.info("变更检测：已建立快照基线")
-                elif change.has_change:
+                elif result.change.has_change:
                     logger.info(
                         "变更检测：新增 %d 条 / 变化 %d 条",
-                        change.added,
-                        change.changed,
+                        result.change.added,
+                        result.change.changed,
                     )
             if result.cache_hits:
                 logger.info(
                     "缓存命中 %d 页（304，未重新下载正文）", result.cache_hits
                 )
-            risk = result.risk
-            if risk:
+            if result.risk:
                 logger.info(
                     "本轮风控 %d 次（刷新 Cookie %d 次）：%s",
-                    risk["hits"], risk["refreshes"], risk.get("last", ""),
+                    result.risk["hits"], result.risk["refreshes"],
+                    result.risk.get("last", ""),
                 )
-                self.ui_queue.put(("risk", risk))
+                self.ui_queue.put(("risk", result.risk))
             self.ui_queue.put(("failures", result.pending_failures))
-            stored_total = result.pipeline.total() if result.pipeline is not None else None
-            mysql_target = (
-                result.pipeline.mysql_target() if result.pipeline is not None else None
-            )
+
+            pipeline = result.pipeline
             self.ui_queue.put(
                 (
                     "done",
-                    result.stats,
-                    [str(path) for path in result.output_paths],
+                    stats,
+                    [str(path) for path in pipeline.paths],
                     out_base,
-                    stored_total,
-                    mysql_target,
+                    pipeline.total(),
+                    pipeline.mysql_target(),
                     result.diagnosis,
                     result.review,
                 )
             )
+            if video_download and not self.stop_event.is_set():
+                self._download_run_videos(
+                    events.items or [], site, out_base, request.storage_state
+                )
         except Exception as exc:  # noqa: BLE001 - 任何异常都要反馈到界面
             logger.exception("抓取过程出错")
             self.ui_queue.put(("error", str(exc)))
         finally:
             if enricher is not None:
                 enricher.close()
+
+    # ------------------------------------------------------------------
+    # 视频下载（抓取结束后）
+    # ------------------------------------------------------------------
+
+    def _video_target(self, item: dict) -> tuple[str, bool]:
+        """从条目里挑一个可下载地址；返回 (地址, 是否按媒体直链处理)。"""
+        for name in _VIDEO_ITEM_FIELDS:
+            value = str(item.get(name) or "").strip()
+            if value:
+                return value, name in _DIRECT_VIDEO_FIELDS
+        return "", False
+
+    def _video_progress_hook(self, name: str, done: int, total: int) -> None:
+        """下载进度：每 1 秒最多推一条，避免刷爆界面队列。"""
+        now = time.monotonic()
+        if total and done < total and now - getattr(
+            self, "_video_progress_at", 0.0
+        ) < 1.0:
+            return
+        self._video_progress_at = now
+        detail = f"{done * 100 // total}%" if total else format_size(done)
+        self.ui_queue.put(("video_progress", f"下载视频 {detail} · {name}"))
+
+    def _video_output_dir(self, out_base: Path) -> Path:
+        """视频目录：设置里填了就用它，留空 = 输出前缀旁的 <输出>_videos。"""
+        raw = str(self.settings.video_dir or "").strip()
+        if not raw:
+            return out_base.parent / f"{out_base.name}_videos"
+        target = Path(raw)
+        if not target.is_absolute():
+            target = self.base_dir / target
+        return target
+
+    def _download_run_videos(
+        self,
+        items: list[dict],
+        site: SiteConfig,
+        out_base: Path,
+        storage_state: Optional[str],
+    ) -> None:
+        """按抓取结果的顺序下载视频；失败只写日志，不影响已写入的数据。"""
+        targets: list[tuple[str, str, bool]] = []
+        seen: set[str] = set()
+        for item in items:
+            target, direct = self._video_target(item)
+            if not target or target in seen:
+                continue
+            seen.add(target)
+            title = str(item.get("title") or item.get("name") or "").strip()
+            targets.append((target, title, direct))
+        if not targets:
+            self.ui_queue.put(("log", "视频下载：本轮没有可下载的视频链接"))
+            return
+
+        video_dir = self._video_output_dir(out_base)
+        self.ui_queue.put(
+            ("log", f"视频下载：{len(targets)} 条 → {video_dir}")
+        )
+        downloader: Optional[VideoDownloader] = None
+        try:
+            with Fetcher(
+                site,
+                logger=logger,
+                storage_state=storage_state,
+                **self._network_overrides(),
+            ) as fetcher:
+                downloader = VideoDownloader(
+                    fetcher,
+                    video_dir,
+                    logger=logger,
+                    qn=self.settings.video_qn,
+                    max_size=self.settings.video_max_size_mb * 1024 * 1024,
+                    scan_pages=self.settings.video_scan_pages,
+                    engine=self.settings.video_engine,
+                    ytdlp_command=self.settings.video_ytdlp_path,
+                    progress=self._video_progress_hook,
+                    should_stop=self.stop_event.is_set,
+                )
+                for index, (target, title, direct) in enumerate(targets, start=1):
+                    if self.stop_event.is_set():
+                        self.ui_queue.put(("log", "视频下载：已停止"))
+                        break
+                    self.ui_queue.put(
+                        ("video_progress", f"下载视频 {index}/{len(targets)}")
+                    )
+                    path = downloader.handle(target, title=title, direct=direct)
+                    if path is not None:
+                        self.ui_queue.put(
+                            (
+                                "log",
+                                f"视频 {index}/{len(targets)}：已保存 {path.name}",
+                            )
+                        )
+        except Exception as exc:  # noqa: BLE001 - 下载失败不能影响抓取结果
+            logger.exception("视频下载出错")
+            self.ui_queue.put(("video_done", 0, 1, f"视频下载出错：{exc}"))
+            return
+
+        if downloader is None:
+            return
+        self.ui_queue.put(
+            ("video_done", downloader.saved, downloader.failed, downloader.summary())
+        )
 
     # ------------------------------------------------------------------
     # 失败重跑
@@ -686,7 +833,7 @@ class CrawlFlowMixin:
             args=(site, state),
             daemon=True,
         )
-        self._login_refresh_thread.start()
+        start_worker(self._login_refresh_thread)
         self._append(f"刷新登录态：{site.key}")
         self._set_status("刷新登录态…", ACCENT)
 
@@ -749,7 +896,7 @@ class CrawlFlowMixin:
             args=(site, out_base),
             daemon=True,
         )
-        self._retry_thread.start()
+        start_worker(self._retry_thread)
 
     def _retry_failures_worker(self, site: SiteConfig, out_base: Path) -> None:
         try:

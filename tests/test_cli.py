@@ -153,5 +153,21 @@ class ParseVarsTest(unittest.TestCase):
             cli._parse_vars(["=123"])
 
 
+class LlmArgsTest(unittest.TestCase):
+    def test_run_llm_switches(self):
+        args = cli.build_parser().parse_args(
+            ["run", "demo", "--llm", "--llm-profile", "local", "--llm-fields", "a:A"]
+        )
+        self.assertTrue(args.llm)
+        self.assertEqual(args.llm_profile, "local")
+        self.assertEqual(args.llm_fields, "a:A")
+
+    def test_llm_query_args(self):
+        args = cli.build_parser().parse_args(["llm-query", "java", "--max", "3"])
+        self.assertEqual(args.command, "llm-query")
+        self.assertEqual(args.query, "java")
+        self.assertEqual(args.max, 3)
+
+
 if __name__ == "__main__":
     unittest.main()

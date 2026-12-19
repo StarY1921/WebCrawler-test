@@ -9,8 +9,6 @@ import time
 import tkinter as tk
 
 from ..common import to_float as _to_float
-from ..fx import lerp_color
-from ..theme import ACCENT, ERROR, TEXT
 
 
 class DashboardMixin:
@@ -24,18 +22,6 @@ class DashboardMixin:
         self.error_rate_var.set("—")
         self.output_size_var.set("—")
         self.db_total_var.set("—")
-        spark = getattr(self, "page_spark", None)
-        if spark is not None:
-            spark.reset()
-        note = getattr(self, "page_spark_note_var", None)
-        if note is not None:
-            note.set("—")
-        composition = getattr(self, "composition", None)
-        if composition is not None:
-            composition.reset()
-        errors_label = self.metric_labels.get("errors")
-        if errors_label is not None:
-            errors_label.configure(fg=TEXT)
 
     def _update_derived(self, final: bool = False) -> None:
         if not hasattr(self, "throughput_var"):
@@ -43,24 +29,7 @@ class DashboardMixin:
         items = self._metric_value("items")
         pages = self._metric_value("pages")
         details = self._metric_value("details")
-        dups = self._metric_value("dups")
         errors = self._metric_value("errors")
-        composition = getattr(self, "composition", None)
-        if composition is not None:
-            composition.set_values((pages, details, items, dups))
-        spark = getattr(self, "page_spark", None)
-        note = getattr(self, "page_spark_note_var", None)
-        if spark is not None and note is not None:
-            stats = spark.stats()
-            if stats["count"]:
-                note.set(
-                    f"末 {stats['last']:.1f}s · 均 {stats['avg']:.1f}s"
-                )
-            else:
-                note.set("—")
-        errors_label = self.metric_labels.get("errors")
-        if errors_label is not None:
-            errors_label.configure(fg=ERROR if errors else TEXT)
         elapsed = _to_float(self.metric_vars["elapsed"].get(), 0.0)
         if self._crawl_started_at > 0:
             # 指标里的耗时保留 1 位小数，短任务会显示 0.0；用原始时间算吞吐更稳
@@ -134,37 +103,5 @@ class DashboardMixin:
             step(0)
         else:
             var.set(str(target))
-
-        if key == "items":
-            if not self._hero_unit.winfo_ismapped():
-                self._hero_unit.pack(side="left", padx=(4, 0), pady=(8, 0))
-            self._flash_hero()
-
-    def _flash_hero(self) -> None:
-        """主数字每写入一批就提亮一下，像仪表读数在刷新。"""
-        label = self.metric_labels.get("items")
-        if label is None:
-            return
-        if self._hero_job is not None:
-            try:
-                self.root.after_cancel(self._hero_job)
-            except tk.TclError:
-                pass
-            self._hero_job = None
-        frames = 3
-
-        def step(index: int) -> None:
-            if not label.winfo_exists():
-                return
-            if index >= frames:
-                label.configure(fg=TEXT)
-                self._hero_job = None
-                return
-            label.configure(
-                fg=lerp_color(ACCENT, TEXT, index / frames)
-            )
-            self._hero_job = self.root.after(45, lambda: step(index + 1))
-
-        step(0)
 
     # ------------------------------------------------------------------

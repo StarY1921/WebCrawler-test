@@ -56,6 +56,7 @@ from .widgets import (
 from .motion import animate_window
 from .check_dialog import SelectorCheckDialog
 from .picker import PickerDialog
+from .workers import start_worker
 
 _KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,31}$")
 
@@ -2263,7 +2264,7 @@ class SiteEditor(tk.Toplevel):
                 unique.append(candidate)
             self._api_result["candidates"] = unique
 
-        threading.Thread(target=worker, daemon=True).start()
+        start_worker(threading.Thread(target=worker, daemon=True))
         self.after(250, self._poll_api)
 
     def _poll_api(self) -> None:

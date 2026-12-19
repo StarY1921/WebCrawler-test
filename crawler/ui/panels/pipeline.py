@@ -1,9 +1,12 @@
-"""流水线画布：处理流程和规则布局。规则视图包含四张浮动卡（站点 → 列表 → 详情 → 落盘）+ 右侧抽屉。
+"""流水线画布：处理流程和规则布局。规则视图包含四张浮动卡（站点 → 列表 → 详情 → 落盘）。
 
 参考 Railway 的项目画布：卡片之间用带箭头的直角折线相连，点卡片打开该环节的
 编辑器，运行中卡片实时显示阶段状态和计数，连向当前阶段的那条线会流动。
 卡片可以轻拖，位置按站点记在界面本地设置里（不进 sites.yaml）；不做无限缩放，
-也不是节点编辑器。画布下方有一条本次运行读数带，抽屉收纳日志、本次明细与活动。
+也不是节点编辑器。画布下方有一条本次运行读数带。
+
+这里只做**结构视图**：抓取 / 停止统一回采集页，右侧日志抽屉已移除；
+有页面失败时工具栏露出「失败 N · 查看」，点一下回采集页看诊断与重跑。
 从 `app.py` 拆出的 mixin，只组合进 `CrawlerApp`，不属于公开接口。
 """
 
@@ -49,12 +52,9 @@ from ..theme import (
 from ..process_map import ProcessMap
 from ..widgets import (
     Choice,
-    ghost_button,
     hairline,
     link_button,
-    primary_button,
     rounded_rect,
-    secondary_button,
 )
 
 # (标题, 拉丁标识, 编辑器里对应的分区标题)
@@ -75,14 +75,12 @@ _PIPE_BAND = (
     ("失败", "errors", ""),
     ("耗时", "elapsed", "s"),
 )
-_DRAWER_TABS = (("log", "日志"), ("run", "本次"), ("activity", "活动"))
-DRAWER_MIN, DRAWER_MAX = 380, 440
 _DOT_STEP = 22
 _FLOW_PERIOD = 12
 
 
 class PipelineMixin:
-    """流水线视图与右侧抽屉。"""
+    """处理流程和可拖动规则布局共用站点与实时指标。"""
 
     # ------------------------------------------------------------------
     # 构建
@@ -136,14 +134,6 @@ class PipelineMixin:
         canvas.bind("<Leave>", lambda _e: self._set_pipe_hover(None))
         canvas.bind("<Double-Button-1>", self._pipe_double)
 
-        drawer = tk.Frame(frame, bg=CARD, width=DRAWER_MIN + 20)
-        drawer.grid(row=0, column=1, sticky="nsew", padx=(14, 0))
-        drawer.grid_propagate(False)
-        drawer.pack_propagate(False)
-        self._drawer = drawer
-        self._drawer_w = DRAWER_MIN + 20
-        self._build_drawer(drawer)
-
         for key in set(_PIPE_COUNTERS) | {"errors", "dups"}:
             self.metric_vars[key].trace_add(
                 "write", lambda *_: self._schedule_pipeline()
@@ -189,15 +179,11 @@ class PipelineMixin:
 
         actions = tk.Frame(inner, bg=BG)
         actions.pack(side="right")
-        self._pipe_drawer_link = ghost_button(
-            actions, "收起抽屉", self._toggle_right_panel
+        self._pipe_failure_box = tk.Frame(actions, bg=BG)
+        self._pipe_failure_link = link_button(
+            self._pipe_failure_box, "", self._open_pipeline_failure
         )
-        self._pipe_drawer_link.pack(side="right")
-        self._pipe_stop_btn = secondary_button(actions, "停止", self._stop)
-        self._pipe_stop_btn.configure(state="disabled")
-        self._pipe_stop_btn.pack(side="right", padx=(0, 14))
-        self._pipe_start_btn = primary_button(actions, "开始抓取", self._start)
-        self._pipe_start_btn.pack(side="right", padx=(0, 8))
+        self._pipe_failure_link.pack()
         links = tk.Frame(actions, bg=BG)
         links.pack(side="right", padx=(0, 20))
         link_button(links, "站点库", self._open_site_library).pack(side="left")
@@ -205,100 +191,38 @@ class PipelineMixin:
         link_button(links, "打开输出", self._open_last_output).pack(
             side="left", padx=(14, 0)
         )
-
-    def _build_drawer(self, drawer: tk.Frame) -> None:
-        tk.Frame(drawer, bg=BORDER, width=1).pack(side="left", fill="y")
-        body = tk.Frame(drawer, bg=CARD)
-        body.pack(side="left", fill="both", expand=True)
-        head = tk.Frame(body, bg=CARD)
-        head.pack(fill="x", padx=16, pady=(14, 10))
-        tk.Label(
-            head, text=tracked("ACTIVITY"), font=FONT_KICKER, fg=FAINT, bg=CARD,
-        ).pack(side="left")
-        segment = tk.Frame(
-            head, bg=BG, highlightbackground=BORDER, highlightthickness=1,
-        )
-        segment.pack(side="right")
-        self._drawer_tab = "log"
-        self._drawer_tabs: dict[str, tk.Label] = {}
-        for key, label in _DRAWER_TABS:
-            tab = tk.Label(
-                segment, text=label, font=FONT_SMALL, padx=12, pady=3,
-                cursor="hand2",
-            )
-            tab.pack(side="left")
-            tab.bind("<Button-1>", lambda _e, k=key: self._set_drawer_tab(k))
-            self._drawer_tabs[key] = tab
-        tk.Frame(body, bg=DIVIDER, height=1).pack(fill="x")
-
-        holder = tk.Frame(body, bg=CARD)
-        holder.pack(fill="both", expand=True)
-        self._drawer_holder = holder
-        self._drawer_panes: dict[str, tk.Frame] = {}
-        log_pane = tk.Frame(holder, bg=CARD)
-        log_pane.columnconfigure(0, weight=1)
-        log_pane.rowconfigure(0, weight=1)
-        self._drawer_panes["log"] = log_pane
-        run_pane = tk.Frame(holder, bg=CARD)
-        self._drawer_panes["run"] = run_pane
-        activity = tk.Frame(holder, bg=CARD)
-        self._drawer_panes["activity"] = activity
-        # 本次明细 / 最近运行 / 登录态：原右侧指标栏的三张卡原样搬进抽屉
-        run_inner = tk.Frame(run_pane, bg=CARD)
-        run_inner.pack(fill="both", expand=True, padx=12, pady=12)
-        self._build_stats_card(run_inner)
-        act_inner = tk.Frame(activity, bg=CARD)
-        act_inner.pack(fill="both", expand=True, padx=12, pady=(0, 12))
-        self._build_recent_card(act_inner)
-        self._build_login_card(act_inner)
-        self._set_drawer_tab("log")
-
-    # ------------------------------------------------------------------
-    # 抽屉
-    # ------------------------------------------------------------------
-
-    def _set_drawer_tab(self, key: str) -> None:
-        self._drawer_tab = key
-        for name, pane in self._drawer_panes.items():
-            if name == key:
-                if not pane.winfo_manager():
-                    pane.pack(fill="both", expand=True)
-            else:
-                pane.pack_forget()
-        for name, tab in self._drawer_tabs.items():
-            active = name == key
-            tab.configure(bg=CARD_2 if active else BG, fg=TEXT if active else FAINT)
-
-    def _drawer_log_visible(self) -> bool:
-        return (
-            getattr(self, "_view", "") == "flow"
-            and getattr(self, "_right_visible", False)
-            and getattr(self, "_drawer_tab", "") == "log"
+        # 结构视图只负责看链路和改配置；抓取动作统一回采集页
+        link_button(links, "去采集页开始", lambda: self._switch_view("collect")).pack(
+            side="left", padx=(14, 0)
         )
 
-    def _fit_drawer(self, window_width: int) -> None:
-        """抽屉宽度随窗口走：宽屏多给一点，让日志搜索框有地方放。"""
-        width = int(max(DRAWER_MIN, min(DRAWER_MAX, window_width * 0.29)))
-        if width == getattr(self, "_drawer_w", width):
+    def _sync_pipeline_failure(self) -> None:
+        """有页面失败时在工具栏露出「失败 N · 查看」，点一下回采集页看诊断。"""
+        count = len(getattr(self, "_page_errors", []) or [])
+        box = getattr(self, "_pipe_failure_box", None)
+        if box is None:
             return
-        self._drawer_w = width
-        try:
-            self._drawer.configure(width=width)
-        except tk.TclError:
-            pass
+        if count:
+            self._pipe_failure_link.configure(text=f"失败 {count} · 查看")
+            if not box.winfo_manager():
+                box.pack(side="right", padx=(0, 18))
+        elif box.winfo_manager():
+            box.pack_forget()
+
+    def _open_pipeline_failure(self) -> None:
+        if not getattr(self, "_page_errors", None):
+            return
+        self._switch_view("collect")
+        self._show_diagnostics()
+
+    # ------------------------------------------------------------------
+    # 日志卡位置
+    # ------------------------------------------------------------------
 
     def _place_log_card(self, view: str) -> None:
-        """日志卡只有一份：日志 / 结果视图里铺在工作区，流水线视图里收进抽屉。"""
+        """日志卡只有一份：日志 / 结果视图里铺在工作区；流水线与其它视图不显示。"""
         log_card = self._log_card
-        if view == "flow":
-            log_card.grid(
-                in_=self._drawer_panes["log"], row=0, column=0,
-                sticky="nsew", padx=0, pady=0,
-            )
-            # 日志卡建得比抽屉早，叠放顺序要抬上来，否则被抽屉底板盖住
-            log_card.lift()
-            self._set_log_compact(True)
-        elif view in ("log", "result"):
+        if view in ("log", "result"):
             log_card.grid(
                 in_=self.left, row=1, column=0, sticky="nsew", padx=0,
                 pady=(0, 16),
@@ -308,28 +232,20 @@ class PipelineMixin:
             log_card.grid_remove()
 
     def _set_log_compact(self, compact: bool) -> None:
-        """日志表头：抽屉里把「级别 + 搜索」换到第二行并撑满宽度。"""
-        if compact == getattr(self, "_log_head_compact", None):
+        """日志表头恢复正常布局（流水线的紧凑抽屉已移除，只保留兼容入口）。"""
+        if compact:
             return
-        self._log_head_compact = compact
+        if getattr(self, "_log_head_compact", False) is False:
+            return
+        self._log_head_compact = False
         filters, search = self._log_filters, self._log_search_entry
         head, row1, wrap = self._log_head, self._log_head_row1, self._log_wrap
         filters.pack_forget()
         search.pack_forget()
-        if compact:
-            self._log_title.pack_forget()
-            self._log_activity.pack_forget()
-            head.grid_configure(padx=14, pady=(12, 8))
-            wrap.grid_configure(padx=14, pady=(0, 14))
-            filters.pack(in_=head, side="top", fill="x", pady=(10, 0))
-            search.pack(side="left", fill="x", expand=True)
-        else:
-            self._log_title.pack(side="left")
-            self._log_activity.pack(side="left", padx=(10, 8))
-            head.grid_configure(padx=20, pady=(18, 12))
-            wrap.grid_configure(padx=20, pady=(0, 18))
-            filters.pack(in_=row1, side="left", padx=(8, 0))
-            search.pack(side="left")
+        head.grid_configure(padx=20, pady=(18, 12))
+        wrap.grid_configure(padx=20, pady=(0, 18))
+        filters.pack(in_=row1, side="left", padx=(8, 0))
+        search.pack(side="left")
 
     # ------------------------------------------------------------------
     # 画布布局
@@ -386,6 +302,7 @@ class PipelineMixin:
         canvas = getattr(self, "_pipe_canvas", None)
         if canvas is None:
             return
+        self._sync_pipeline_failure()
         if self._map_tab.active:
             if getattr(self, "_view", "") == "flow":
                 state = {"idle": "待命", "running": "采集中", "paused": "暂停", "error": "出错",

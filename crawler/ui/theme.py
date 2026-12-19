@@ -7,7 +7,7 @@
 
 气质参照 Penumbra：把界面当成安静的夜空——深石黑表面、发丝分割线、
 柔和的正文光。展示与章节标题走衬线，表单和密排界面走无衬线。
-信号黄只承担唯一信号：主操作、当前页签/索引、运行中、焦点与选中，
+信号红只承担唯一信号：主操作、当前页签/索引、运行中、焦点与选中，
 不再铺成身份色。章节竖条、编号和普通说明回到柔白或冷灰。
 字体取《流浪地球》式的工业科幻界面感：拉丁字母和数字走加宽的方正体
 （Michroma，Eurostile / Microgramma 一路），读数用 Chakra Petch；中文标题
@@ -30,12 +30,12 @@ from tkinter import ttk
 from typing import Optional
 
 # 主题变体在进程启动时定稿（launcher 从 settings.json 读出来写进环境变量）。
-# 两套主题都使用中性石墨底；信号黄只承担信号色，不铺大面积。
+# 两套主题都使用中性石墨底；信号红只承担信号色，不铺大面积。
 THEME_VARIANT = os.environ.get("CRAWLER_THEME", "orbital").strip().lower()
 UI_SCALE = 1.0
 
 # ---------------------------------------------------------------------------
-# 配色（石墨 · 信号黄）
+# 配色（石墨 · 信号红）
 # ---------------------------------------------------------------------------
 
 BG = "#0D0E0F"          # 夜空石黑：略冷，去掉旧的橄榄调
@@ -54,22 +54,22 @@ TEXT = "#F4F4F2"        # 柔白主文字
 MUTED = "#A9ABAC"       # 次要文字：中性灰
 FAINT = "#909293"       # 最弱的辅助文字（小字号仍保持可读）
 
-ACCENT = "#FFFA00"      # 信号黄：只给主操作、当前、运行中、焦点、选中
-ACCENT_HOVER = "#FFFC61"
-ACCENT_SOFT = "#222216"  # 黄色暗底，压得更低
-ACCENT_SOFT_2 = "#343216"
-ACCENT_DIM = "#635F15"    # 弱化黄色：启动进度等小面积装饰
+ACCENT = "#FF514D"      # 信号红：只给主操作、当前、运行中、焦点、选中
+ACCENT_HOVER = "#FF8980"
+ACCENT_SOFT = "#271A1E"  # 红色暗底，压得更低
+ACCENT_SOFT_2 = "#371B1E"
+ACCENT_DIM = "#883C42"    # 弱化红色：启动进度等小面积装饰
 
-ACTION = "#FFFA00"      # 主操作：一枚黄色胶囊
-ACTION_HOVER = "#FFFC61"
+ACTION = "#FF514D"      # 主操作：一枚信号红按钮
+ACTION_HOVER = "#FF8980"
 ACTION_DISABLED = "#2D2E2F"
 ACTION_DISABLED_TEXT = "#858687"
-ACTION_TEXT = "#151515"
+ACTION_TEXT = "#0A0A0C"
 
 HEADER = "#0B0C0D"      # 顶栏
 HEADER_SUB = "#A9ABAC"
 HEADER_HATCH = "#101014"  # 保留名字，顶栏不再画斜纹
-GOLD = "#FFFA00"        # 仅在真正的信号位使用
+GOLD = "#FF514D"        # 仅在真正的信号位使用
 
 OK = "#A8D96F"
 OK_BG = "#161A12"
@@ -94,31 +94,31 @@ PAPER_HOVER = "#D2D2CF"
 PAPER_PRESS = "#C6C6C2"
 PAPER_SELECT = "#191A1B"    # 纸上选中：墨色反白
 PAPER_SELECT_FG = "#F2F2EF"
-PAPER_BAR = "#716B17"       # 纸上数据条：把亮黄压成橄榄墨
+PAPER_BAR = "#773635"       # 纸上数据条：把亮信号压成深红墨
 
 # 日志区：更深的控制台；信息行回到纸白，只有警告/错误保留颜色
 LOG_BG = "#090A0B"
 LOG_FG = "#D0D0D4"
 LOG_INFO = "#DEDEE2"
 LOG_TIME = "#838486"
-LOG_SELECT = "#343216"
+LOG_SELECT = "#371B1E"
 
 # 结果预览的斑马纹与选中色
 PREVIEW_ODD = "#141516"
 PREVIEW_HEAD = "#202122"
-PREVIEW_SELECT = "#343216"
-PREVIEW_SELECT_FG = "#FFFC61"
-PREVIEW_FLASH = "#2D2C17"   # 新写入的一行短暂点亮
+PREVIEW_SELECT = "#371B1E"
+PREVIEW_SELECT_FG = "#FF8980"
+PREVIEW_FLASH = "#402226"   # 新写入的一行短暂点亮
 
 # 概览趋势图与流水线画布：实底、无模糊，只比卡片底高半档
-TREND_FILL = "#292817"      # 趋势折线下的面积
+TREND_FILL = "#2D1D22"      # 趋势折线下的面积
 FLOW_DOT = "#343536"        # 流水线画布的点阵
 
 # 页面底板装饰（backdrop.py）：全部落在 BG 之上半档，避免压到正文对比度
 BACKDROP_DOT = "#1C1D1E"    # 页边距与卡片缝隙里的点阵
 BACKDROP_LINE = "#1D1E1F"   # 刻度、轨道环
 BACKDROP_STAR = "#464748"   # 稀疏亮星
-BACKDROP_GLOW = "#202013"   # 光晕最亮处（黄色暗底，仍比正文暗得多）
+BACKDROP_GLOW = "#261A1C"   # 光晕最亮处（红色暗底，仍比正文暗得多）
 
 # 「冷钢灰」变体：降低黄色饱和度，纸面板更偏冷灰。
 _STEEL = {
@@ -357,10 +357,10 @@ FONT_SMALL = list(_face(FAMILY, 10, BODY_WEIGHT))
 FONT_CAPTION = list(_face(FAMILY_LIGHT, 10, BODY_WEIGHT if FAMILY_LIGHT == FAMILY else None))
 FONT_BOLD = list(_face(FAMILY_MEDIUM, 11, "bold"))
 FONT_HEADING = list(_face(FAMILY_MEDIUM, 10, "bold"))
-FONT_SECTION = list(_face(HEITI, 14, "bold"))
+FONT_SECTION = list(_face(HEITI, 12, "bold"))
 FONT_TITLE = list(_face(HEITI, 30, "bold"))
 FONT_SUBTITLE = list(_face(FAMILY, 12, BODY_WEIGHT))
-FONT_BRAND = list(_face(HEITI, 18, "bold"))
+FONT_BRAND = list(_face(HEITI, 14, "bold"))
 FONT_NUMBER = _wide(20)
 FONT_HERO_NUMBER = _wide(14)
 FONT_DATA = [TECH, 12]
@@ -369,7 +369,7 @@ FONT_KICKER = _wide(8)
 FONT_MONO = [MONO, 11]
 FONT_GIANT = _wide(44)
 FONT_DISPLAY_LATIN = [SERIF_LATIN, 28, "italic"]
-FONT_PAGE_TITLE = list(_face(HEITI, 24, "bold"))   # 页面标题带：粗黑体
+FONT_PAGE_TITLE = list(_face(HEITI, 18, "bold"))   # 页面标题带：粗黑体
 FONT_METRIC = _wide(28)                    # 概览页三张状态卡的大号读数
 
 
@@ -421,10 +421,10 @@ def refine_fonts(root: tk.Misc) -> None:
     )
     FONT_BOLD[:] = list(_face(FAMILY_MEDIUM, 11, "bold"))
     FONT_HEADING[:] = list(_face(FAMILY_MEDIUM, 10, "bold"))
-    FONT_SECTION[:] = list(_face(HEITI, 14, "bold"))
+    FONT_SECTION[:] = list(_face(HEITI, 12, "bold"))
     FONT_TITLE[:] = list(_face(HEITI, 30, "bold"))
     FONT_SUBTITLE[:] = list(_face(FAMILY, 12, BODY_WEIGHT))
-    FONT_BRAND[:] = list(_face(HEITI, 18, "bold"))
+    FONT_BRAND[:] = list(_face(HEITI, 14, "bold"))
     FONT_NUMBER[:] = _wide(20)
     FONT_HERO_NUMBER[:] = _wide(14)
     FONT_DATA[:] = [TECH, 12]
@@ -433,8 +433,20 @@ def refine_fonts(root: tk.Misc) -> None:
     FONT_MONO[:] = [MONO, 11]
     FONT_GIANT[:] = _wide(44)
     FONT_DISPLAY_LATIN[:] = [SERIF_LATIN, 28, "italic"]
-    FONT_PAGE_TITLE[:] = list(_face(HEITI, 24, "bold"))
+    FONT_PAGE_TITLE[:] = list(_face(HEITI, 18, "bold"))
     FONT_METRIC[:] = _wide(28)
+
+    # 和资料浏览器对齐：固定高度的面板不让 Windows DPI、Tk 和应用缩放三次叠乘。
+    # 明确保存的应用字号比例仍独立生效，系统缩放只为固定面板预留适度余量。
+    dpi = float(root.tk.call("tk", "scaling")) / UI_SCALE
+    points = min(1.0, (1.12 * 96 / 72) / max(0.5, dpi))
+    for spec in (
+        FONT, FONT_SMALL, FONT_CAPTION, FONT_BOLD, FONT_HEADING, FONT_SECTION,
+        FONT_TITLE, FONT_SUBTITLE, FONT_BRAND, FONT_NUMBER, FONT_HERO_NUMBER,
+        FONT_DATA, FONT_CODE, FONT_KICKER, FONT_MONO, FONT_GIANT,
+        FONT_DISPLAY_LATIN, FONT_PAGE_TITLE, FONT_METRIC,
+    ):
+        spec[1] = max(5, round(spec[1] * points))
 
 # ---------------------------------------------------------------------------
 # 间距：统一走 4 的倍数
@@ -457,9 +469,9 @@ def apply_ui_scale(root: tk.Tk, scale: float) -> None:
         factor = max(0.8, min(1.6, float(scale)))
     except (TypeError, ValueError):
         return
+    UI_SCALE = factor
     if abs(factor - 1.0) < 0.01:
         return
-    UI_SCALE = factor
     try:
         base = float(root.tk.call("tk", "scaling"))
         root.tk.call("tk", "scaling", base * factor)
@@ -478,7 +490,7 @@ def apply_theme(root: tk.Tk) -> None:
 
     style.configure(".", font=FONT, background=BG, foreground=TEXT)
 
-    # 输入类控件：深底、发丝描边、聚焦时用信号黄描边。
+    # 输入类控件：深底、发丝描边、聚焦时用信号红描边。
     # padding 从 7 收到 5：输入框高度少 4px，任务卡在 820 高的窗口里更紧凑。
     for name in ("TEntry", "TCombobox", "TSpinbox"):
         style.configure(
@@ -535,7 +547,7 @@ def apply_theme(root: tk.Tk) -> None:
         darkcolor=[("focus", ACCENT)],
     )
 
-    # 勾选框：暗底方块，选中时整块点亮信号黄，像仪表面板上的指示灯
+    # 勾选框：暗底方块，选中时整块点亮信号红，像仪表面板上的指示灯
     style.configure(
         "TCheckbutton",
         background=CARD,
@@ -681,7 +693,7 @@ def apply_theme(root: tk.Tk) -> None:
     # 下拉列表是原生 Tk Listbox，只能通过 option 数据库上色
     root.option_add(
         "*TCombobox*Listbox.font",
-        f"{{{FAMILY}}} {max(9, int(round(FONT[1] * UI_SCALE)))}",
+        f"{{{FAMILY}}} {FONT[1]}",
     )
     root.option_add("*TCombobox*Listbox.background", CARD_2)
     root.option_add("*TCombobox*Listbox.foreground", TEXT)
@@ -740,10 +752,11 @@ def apply_dark_titlebar(window: tk.Misc) -> None:
                 hwnd, attribute, ctypes.byref(dark), ctypes.sizeof(dark)
             ) == 0:
                 break
+        caption, edge, ink = getattr(window, "caption_palette", (BG, BORDER, TEXT))
         for attribute, color in (
-            (35, BG),        # DWMWA_CAPTION_COLOR
-            (34, BORDER),    # DWMWA_BORDER_COLOR
-            (36, TEXT),      # DWMWA_TEXT_COLOR
+            (35, caption),        # DWMWA_CAPTION_COLOR
+            (34, edge),    # DWMWA_BORDER_COLOR
+            (36, ink),      # DWMWA_TEXT_COLOR
         ):
             value = ctypes.c_int(_colorref(color))
             dwmapi.DwmSetWindowAttribute(
@@ -765,8 +778,9 @@ def style_window(window: tk.Misc) -> None:
         pass
     apply_dark_titlebar(window)
 
-    def _on_map(_event: object = None) -> None:
-        apply_dark_titlebar(window)
+    def _on_map(event: tk.Event) -> None:
+        if event.widget is window:
+            apply_dark_titlebar(window)
 
     try:
         window.bind("<Map>", _on_map, add="+")

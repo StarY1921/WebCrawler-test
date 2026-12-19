@@ -188,7 +188,7 @@ sites:
   # {page} 按 max_pages 自动翻页；换关键词不用改这份配置。
   #
   # 用 /x/web-interface/search/type（旧版公开接口）而不是 /wbi/search/type：
-  # 后者不带 WBI 签名时只返回 v_voucher 占位、0 条数据；本项目不生成签名，
+  # 后者不带 WBI 签名时只返回 v_voucher 占位、0 条数据；搜索不生成签名，
   # 所以直接走匿名可用的旧接口。字段里的 <em> 是搜索高亮标签，用 replace 去掉。
   bilibili_search:
     name: B站搜索（关键词 → BV号）
@@ -216,6 +216,31 @@ sites:
           template: "https://www.bilibili.com/video/{bvid}"
     unique_by: [bvid]
     output: data/bilibili_search
+    max_pages: 1
+
+  # 同一接口的精简输出：只留标题与链接，适合"许愿"里说「只要标题和链接」。
+  # url 的模板引用了没有输出的 bvid，由 parser 的原始行回退值拼出来。
+  bilibili_search_links:
+    name: B站搜索（仅标题与链接）
+    aliases: [b站标题链接, b站只要标题, 只要标题和链接]
+    source: json
+    start_urls:
+      - "https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={keyword}&page={page}"
+    headers:
+      Referer: "https://www.bilibili.com/"
+    respect_robots: false
+    list:
+      container: "data.result"
+      fields:
+        title:
+          path: "title"
+          replace:
+            - ['<em class="keyword">', ""]
+            - ["</em>", ""]
+        url:
+          template: "https://www.bilibili.com/video/{bvid}"
+    unique_by: [url]
+    output: data/bilibili_search_links
     max_pages: 1
 
   # ---------------------------------------------------------------------------

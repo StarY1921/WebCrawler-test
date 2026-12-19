@@ -126,6 +126,24 @@ class ParserTest(unittest.TestCase):
         self.assertEqual(items[1]["play"], "0")
         self.assertEqual(items[1]["author"], "")
 
+    def test_json_template_can_use_hidden_raw_field(self):
+        """只要标题与链接时，网址仍能用没有输出的 bvid 拼出来。"""
+        site = SimpleNamespace(
+            list_rule=ListRule(
+                container="data.list",
+                fields={
+                    "title": FieldRule("title"),
+                    "url": FieldRule(
+                        "", template="https://www.bilibili.com/video/{bvid}"
+                    ),
+                },
+            )
+        )
+        payload = {"data": {"list": [{"title": "A", "bvid": "BV1xx"}]}}
+        items = extract_items_json(payload, site)
+        self.assertEqual(items[0]["url"], "https://www.bilibili.com/video/BV1xx")
+        self.assertNotIn("bvid", items[0])
+
     def test_html_replace_runs_before_regex(self):
         scope = make_soup("<div><p class='price'>￥ 99 元</p></div>")
         fields = {

@@ -37,12 +37,46 @@ _TRIM_CHARS = " 　\t,，.。:：;；!！?？、/\\|()（）[]【】<>《》\"'�
 
 @dataclass(frozen=True)
 class SmartQuery:
-    """一句话的解析结果；site_key 为空表示没认出站点。"""
+    """一句话的解析结果；site_key 为空表示没认出站点。
+
+    ``scope`` 只是一句提示（如「只要标题和链接」），由界面决定怎么用；
+    本地规则不会因为 scope 改变站点，避免误伤其他站点。
+    """
 
     site_key: Optional[str]
     keyword: str = ""
     alias: str = ""
     raw: str = ""
+    scope: str = ""
+
+
+# 一句话里的"输出范围"：长词在前，避免「标题和链接」被「标题」先吃掉
+_SCOPE_PHRASES: Tuple[Tuple[str, str], ...] = (
+    ("只要标题和链接", "links"),
+    ("只要标题与链接", "links"),
+    ("仅标题和链接", "links"),
+    ("仅标题与链接", "links"),
+    ("标题和链接", "links"),
+    ("标题与链接", "links"),
+    ("标题链接", "links"),
+    ("只要标题", "links"),
+    ("只要链接", "links"),
+    ("视频信息", "full"),
+    ("完整信息", "full"),
+    ("完整字段", "full"),
+    ("全部信息", "full"),
+)
+
+
+def extract_scope(text: str) -> Tuple[str, str]:
+    """从一句话里剥出输出范围，返回 (scope, 剩余文本)。"""
+    value = _normalize(text)
+    scope = ""
+    for phrase, name in _SCOPE_PHRASES:
+        if phrase in value:
+            scope = name
+            value = value.replace(phrase, " ")
+    return scope, " ".join(value.split())
 
 
 def _normalize(text: str) -> str:
@@ -95,18 +129,23 @@ def parse_smart_query(
     if not raw:
         return SmartQuery(None, raw=raw)
 
-    lowered = raw.casefold()
+    scope, cleaned = extract_scope(raw)
+    lowered = cleaned.casefold()
     for alias, key in _candidates(sites):
         index = lowered.find(alias.casefold())
         if index < 0:
             continue
-        before = _strip_affixes(raw[:index])
-        after = _strip_affixes(raw[index + len(alias):])
+        before = _strip_affixes(cleaned[:index])
+        after = _strip_affixes(cleaned[index + len(alias):])
         keyword = " ".join(part for part in (before, after) if part)
-        return SmartQuery(site_key=key, keyword=keyword, alias=alias, raw=raw)
+        return SmartQuery(
+            site_key=key, keyword=keyword, alias=alias, raw=raw, scope=scope
+        )
 
     # 没认出站点：只把口语剥掉，让「猫」这类输入至少能填进关键词
-    return SmartQuery(site_key=None, keyword=_strip_affixes(raw), raw=raw)
+    return SmartQuery(
+        site_key=None, keyword=_strip_affixes(cleaned), raw=raw, scope=scope
+    )
 
 
 def available_names(sites: Dict[str, object], limit: int = 8) -> List[str]:

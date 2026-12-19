@@ -44,7 +44,6 @@ from .theme import (
     tracked,
     PRESS_BG,
     HEADER,
-    HEADER_SUB,
     LIGHT_BG,
     LIGHT_INK,
     LIGHT_LINE,
@@ -436,6 +435,13 @@ class FxButton(tk.Canvas):
         self.bind("<Return>", lambda _e: self._activate())
         self._paint()
 
+    def destroy(self) -> None:
+        # 试用/返回后立即关闭窗口时，动画的 after 不能留到下一次 Tk 事件循环。
+        for tween in (self._btn_hover_tween, self._press_tween, self._ripple_tween):
+            if tween is not None:
+                tween.cancel()
+        super().destroy()
+
     # ----- 兼容 tk.Button 的常用接口 -----
 
     def configure(self, cnf: Optional[dict] = None, **kwargs: object) -> None:
@@ -602,7 +608,7 @@ class FxButton(tk.Canvas):
                 # 顶部一条极淡的高光，保持胶囊的体积感
                 shine = lerp_color(fill_color, "#FFFFFF", 0.16 + 0.10 * hover)
                 self.create_line(
-                    inset + 10, inset + 1 + press_dy, w - inset - 10,
+                    inset + radius, inset + 1 + press_dy, w - inset - radius,
                     inset + 1 + press_dy, fill=shine,
                 )
                 if 0 < self._ripple < 1:
@@ -779,7 +785,7 @@ def shorten_path(text: str, limit: int = 74) -> str:
 
 
 class AppHeader(tk.Frame):
-    """顶部栏：品牌块 + 当前所在分区 + 时间 / 系统状态。
+    """顶部栏：应用名、当前分区、运行读数与本地检索入口。
 
     导航只保留左侧竖直索引栏一套入口；这里不再重复四个页签，
     只显示当前分区名，切换时由 ``set_active`` 更新，减少两套入口的歧义。
@@ -803,9 +809,9 @@ class AppHeader(tk.Frame):
         bundled_dir: Optional[Path],
         version: str,
     ) -> None:
-        super().__init__(master, bg=HEADER, height=self.HEIGHT)
+        height = max(self.HEIGHT, tkfont.Font(root=master, font=FONT_BRAND).metrics("linespace") + 12)
+        super().__init__(master, bg=HEADER, height=height)
         self.pack_propagate(False)
-        self._clock_job: Optional[str] = None
 
         self.hatch = tk.Canvas(self, bg=HEADER, highlightthickness=0, bd=0)
         self.hatch.place(x=0, y=0, relwidth=1.0, relheight=1.0)
@@ -819,35 +825,22 @@ class AppHeader(tk.Frame):
         )
         mark.pack(side="left", padx=(0, 12))
         self._draw_mark(mark)
-        texts = tk.Frame(brand, bg=HEADER)
-        texts.pack(side="left")
-        tk.Label(
-            texts, text="LOCAL NODE 01", font=FONT_KICKER, fg=FAINT, bg=HEADER
-        ).pack(anchor="w")
-        tk.Label(
-            texts, text="网页爬虫", font=FONT_BRAND, fg=TEXT, bg=HEADER
-        ).pack(anchor="w", pady=(1, 0))
+        tk.Label(brand, text="寻据", font=FONT_BRAND, fg=TEXT, bg=HEADER).pack(side="left")
 
+        # 先为可操作入口留位置；窄窗或放大字体时让纯状态读数先让位。
+        self.action_area = tk.Frame(self, bg=HEADER)
+        self.action_area.pack(side="right")
         right = tk.Frame(self, bg=HEADER)
         right.pack(side="right", padx=(0, 16))
 
-        self.clock_var = tk.StringVar(value="")
-        tk.Label(
-            right, textvariable=self.clock_var, font=FONT_KICKER, fg=MUTED, bg=HEADER
-        ).pack(side="right", padx=(10, 0))
-
-        tk.Label(
-            right, text=f"v{version}", font=FONT_KICKER, fg=HEADER_SUB,
-            bg=HEADER, padx=8, pady=3,
-        ).pack(side="right", padx=(10, 0))
         self._build_telemetry(right)
 
         # 当前分区：只做定位提示，不再提供第二套可点击的页签
         section = tk.Frame(self, bg=HEADER)
-        section.pack(side="left", padx=(36, 0), pady=(16, 0))
+        section.pack(side="left", padx=(20, 0))
         tk.Frame(section, bg=DIVIDER, width=1, height=20).pack(side="left")
         self._section_name = tk.Label(
-            section, text="采集", font=FONT_SECTION, fg=TEXT, bg=HEADER,
+            section, text="采集", font=FONT_CAPTION, fg=MUTED, bg=HEADER,
         )
         self._section_name.pack(side="left", padx=(12, 0))
         self._section_code = tk.Label(
@@ -855,8 +848,6 @@ class AppHeader(tk.Frame):
         )
         self._section_var = tk.StringVar(value="采集")
         self._section_label = self._section_name
-
-        self._tick()
 
     def set_active(self, key: str) -> None:
         label, code = self.SECTIONS.get(key, ("采集", ""))
@@ -867,32 +858,22 @@ class AppHeader(tk.Frame):
         except tk.TclError:
             pass
 
-    def _tick(self) -> None:
-        from datetime import datetime
-
-        self.clock_var.set(datetime.now().strftime("%Y-%m-%d · %H:%M"))
-        self._clock_job = self.after(30000, self._tick)
-
     def _draw_mark(self, canvas: tk.Canvas) -> None:
-        """沿用启动图的三条斜切标记。"""
-        for i in range(3):
-            x = 2 + i * 7
-            canvas.create_polygon(x, 22, x + 6, 8, x + 11, 8, x + 5, 22,
-                                  fill=ACCENT if i == 0 else TEXT, outline="")
+        from .visual import draw_index
+
+        draw_index(canvas, 1, 1, 28)
 
     def _build_telemetry(self, parent: tk.Misc) -> None:
         """顶栏右侧的实时状态：连接状态 + 已抓页数 / 写入条数。"""
-        self.telemetry_var = tk.StringVar(value="IDLE · 0 页 · 0 条")
+        self.telemetry_var = tk.StringVar()
         self._telemetry_label = tk.Label(
             parent, textvariable=self.telemetry_var, font=FONT_CAPTION,
             fg=MUTED, bg=HEADER,
         )
-        self._telemetry_label.pack(side="right", padx=(10, 0))
 
         self._net_canvas = tk.Canvas(
             parent, width=16, height=14, bg=HEADER, highlightthickness=0, bd=0
         )
-        self._net_canvas.pack(side="right", padx=(10, 0))
         self._net_color = MUTED
         self._draw_net()
         self.set_telemetry(False, False, 0, 0)
@@ -919,8 +900,15 @@ class AppHeader(tk.Frame):
         color = ERROR if error else (ACCENT if running else MUTED)
         self._net_color = color
         self._draw_net()
-        state = "ERR" if error else ("RUN" if running else "IDLE")
-        self.telemetry_var.set(f"{state} · {pages} 页 · {items} 条")
+        if not running and not error and str(pages) in ("0", "—") and str(items) in ("0", "—"):
+            self.telemetry_var.set("")
+            self._telemetry_label.pack_forget()
+            self._net_canvas.pack_forget()
+            return
+        self._telemetry_label.pack(side="right", padx=(10, 0))
+        self._net_canvas.pack(side="right", padx=(10, 0))
+        state = "有错误" if error else ("采集中" if running else "最近一次")
+        self.telemetry_var.set(f"{state}  ·  {pages} 页  ·  {items} 条")
         self._telemetry_label.configure(fg=ACCENT if running and not error else color)
 
     def _draw_hatch(self) -> None:
@@ -941,6 +929,7 @@ _RAIL_ITEMS = (
     ("site", "站点", "layers"),
     ("log", "日志", "terminal"),
     ("result", "结果", "table"),
+    ("ai", "AI", "spark"),
     ("guide", "原理", "book"),
     ("settings", "设置", "sliders"),
 )
@@ -982,6 +971,13 @@ def _paint_icon(canvas: tk.Canvas, kind: str, color: str) -> None:
         canvas.create_line(2.5, 7.5, 17.5, 7.5, fill=color, width=pen)
         canvas.create_line(7.5, 7.5, 7.5, 16.5, fill=color, width=pen)
         canvas.create_line(12.5, 7.5, 12.5, 16.5, fill=color, width=pen)
+    elif kind == "spark":
+        # 四角星：AI / 增强能力的统一标记
+        canvas.create_polygon(
+            10, 2.5, 11.8, 8.2, 17.5, 10, 11.8, 11.8,
+            10, 17.5, 8.2, 11.8, 2.5, 10, 8.2, 8.2,
+            outline=color, fill="", width=pen,
+        )
     elif kind == "book":
         canvas.create_rectangle(
             2.5, 3.5, 17.5, 16.5, outline=color, width=pen
@@ -1001,7 +997,7 @@ def _paint_icon(canvas: tk.Canvas, kind: str, color: str) -> None:
 class NavRail(tk.Frame):
     """左侧竖直导航：线性图标 + 中文名 + 当前项指示，保持克制。
 
-    默认主题用整块亮黄标出当前位置，冷钢灰保留窄色条；
+    默认主题用整块信号红标出当前位置，冷钢灰保留窄色条；
     编号不再上屏（快捷键帮助里仍有 Ctrl+1–5），设置项沉到栏底。
     """
 
@@ -1010,7 +1006,9 @@ class NavRail(tk.Frame):
     def __init__(
         self, master: tk.Misc, on_select: Optional[Callable[[str], None]] = None
     ) -> None:
-        super().__init__(master, bg=HEADER, width=self.WIDTH)
+        font = tkfont.Font(root=master, font=FONT_SMALL)
+        width = max(self.WIDTH, max(font.measure(label) for _, label, _ in _RAIL_ITEMS) + 20)
+        super().__init__(master, bg=HEADER, width=width)
         self.pack_propagate(False)
         self._on_select = on_select
         self._items: dict[str, tuple[tk.Canvas, str, tk.Label, tk.Label, tk.Frame]] = {}
@@ -1039,13 +1037,14 @@ class NavRail(tk.Frame):
             icon = tk.Canvas(
                 holder, width=20, height=20, bg=HEADER, highlightthickness=0, bd=0
             )
-            icon.place(relx=0.5, y=13, anchor="n")
+            top = max(2, (64 - 26 - font.metrics("linespace")) // 2)
+            icon.place(relx=0.5, y=top, anchor="n")
             # 编号标签保留给绘制逻辑统一着色，但不再摆上屏，导航更安静
             code = tk.Label(
                 holder, text=f"{index + 1:02d}", font=FONT_KICKER, fg=FAINT, bg=HEADER
             )
             text = tk.Label(holder, text=label, font=FONT_SMALL, fg=MUTED, bg=HEADER)
-            text.place(relx=0.5, y=40, anchor="n")
+            text.place(relx=0.5, y=top + 23, anchor="n")
             for widget in (holder, icon, text, code, accent):
                 widget.bind("<Button-1>", lambda _e, k=key: self._click(k))
             holder.configure(cursor="hand2")
@@ -1070,6 +1069,25 @@ class NavRail(tk.Frame):
             self._items[key] = (icon, kind, text, code, accent)
 
         self.set_active("collect")
+        self.bind("<Configure>", self._fit_rail, add="+")
+
+    def _fit_rail(self, event) -> None:
+        if event.height < 100:
+            return
+        height = max(34, min(64, (event.height - 10) // len(self._items) - 4))
+        if getattr(self, "_cell_height", 0) == height:
+            return
+        self._cell_height = height
+        for key, (icon, _kind, label, _code, _accent) in self._items.items():
+            self._holders[key].configure(height=height)
+            text_h = label.winfo_reqheight()
+            if height < text_h + 23:
+                icon.place_forget()
+                label.place(relx=.5, y=(height - text_h) // 2, anchor="n")
+            else:
+                top = max(0, (height - text_h - 23) // 2)
+                icon.place(relx=.5, y=top, anchor="n")
+                label.place(relx=.5, y=top + 23, anchor="n")
 
     def _click(self, key: str) -> None:
         if self._on_select is not None:

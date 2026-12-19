@@ -1,19 +1,111 @@
-# 配置化网页爬虫
+# 寻据 · 数据、新闻与配置化采集
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-homework)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-827-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1150-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-用 YAML 描述站点，代码负责抓取、解析、翻页、去重和落盘。换一个网站通常只需要改配置，不用改代码。
+本机整合版支持表格与新闻检索、原始记录回溯、两条资料对读、单条 AI 问答和原有 YAML 采集。工作台只检索手头的资料，**不是全网搜索引擎**。
 
-- 两种用法：双击 `WebCrawler.exe` 用图形界面；同一个 exe 加 `--cli` 走命令行，源码运行时用 `python -m crawler`
-- 两种界面模式：默认「简单模式」只留站点 + 关键词 + 开始，适合直接抓取；也可以在「智能搜索」里写一句话（如「B站 猫」「帮我在 B 站搜一下猫的视频」），回车自动选站点、填关键词并开始。点任务卡右上角切到「详细模式」，可调页数、条数、间隔、详情并发、输出格式并查看阶段轨，选择会记住
-- 界面采用石墨底色和亮黄强调，采集首页展示任务、快捷入口、写入量、失败数、去重数、采集现场和运行趋势。点「采集助手」可从一句话生成方案并预览样本。流水线默认展示六个处理环节，切到「规则布局」可编辑原有的四张规则卡，拖动位置按站点保留。站点库支持搜索和分类，设置窗口按功能分组。
-- 交互反馈：默认主题的主按钮使用亮黄底，点击后由一道斜光从文字下层扫过，普通按钮改用纸白描边；只有真正可操作的卡片 / 行 / 按钮才做悬停与按下反馈，静态面板不再给出“点了会打开”的假示能性。运行中任务卡折叠参数区，换成站点、阶段、条数与耗时的紧凑状态带，日志和结果获得更多空间；页面级失败不弹模态，而是展开一条诊断条，列出失败阶段、URL、原因，并提供“打开失败页 / 重跑本轮 / 收起”。复制日志、导出、保存设置、队列完成等轻量结果用右下角 Toast 滑入提示
-- 间距与字阶：页面 24 / 卡片内 12–16 / 区块 8–12 / 行内 8；字号收敛为 5 级（30 / 18 / 12 / 11 / 10），正文与辅助信息提升到 11pt，只有窄体代码标签保留 10pt，标题和主读数用大字号
-- 界面可切换两套石墨主题（石墨亮黄 / 冷钢灰）、90%–125% 字号缩放与常规 / 加粗字重（后两项重启生效），以及动效强度（关闭 / 简洁 / 丰富，默认简洁）与背景（纯色 / 点阵 / 星轨，默认点阵），后两项保存后立即生效；系统开了「减少动画」时所有动效强制关闭；Ctrl+K 打开命令面板（开始 / 停止 / 暂停 / 检查选择器 / 切换视图 / 设置等），Ctrl+1–4 切换采集 / 站点 / 日志 / 结果视图，Ctrl+5 打开流水线画布，Ctrl+F 聚焦日志搜索、Ctrl+O 打开输出、Ctrl+, 打开设置，按 ? 查看快捷键帮助；输入框里的 Esc 只清空输入，不会误停抓取。日志支持级别筛选、关键字搜索、暂停跟随与导出；预览列宽按可用宽度自适应、手动拖动后会记住。站点摘要改成任务卡里的三枚 chip；原右侧栏的「本次运行」明细、「最近运行」（最近 3 轮，可直达输出目录）与「登录态」收进流水线右侧抽屉的「本次 / 活动」分页，首次运行前「本次」显示上一轮摘要与三步引导；窗口窄于 1240px 时抽屉自动收起，可用页脚「显示抽屉」或画布右上角「展开抽屉」重新打开；窗口较矮时收起任务卡阶段轨，把高度让给趋势图
+## 在 Windows 上打开寻据
+
+双击 **`WebCrawler\00 启动寻据（最新版）.lnk`**。打开右上角的 **?**，确认显示「资料工作台 / 2026.12.15」。快捷方式仍指向 `Glass\WebCrawler-Glass.exe`，产品版本沿用 1.38.5，没有另装第二套软件。
+
+![首次打开：左侧导入个人资料，右侧是本地检索、采集和对读；下方为独立演示区](docs/images/navigator-home.png)
+
+### 一分钟试用
+
+1. **找资料**：按 **Ctrl+L** 输入“工业设计”。等一下会看到本机匹配；直接回车看结果，用 ↑ ↓ 先选建议再回车则直达记录。点某行右侧的「预览」不离开列表；点标题打开原记录，**Alt+←** 回到刚才的选择。
+2. **找差异**：在空白会话中检索“人口”，点击「演示」。选中 **2025** 按 **Ctrl+E**，再选 **2024** 按一次。对读页点「交换两栏」，会看到 2024 → 2025 变化为 **−2,390,000 人（−0.17%）**。这是世界银行历史快照，并非实时人口。
+3. **查出处**：点「查看原记录」。悬停折线先看数值，单击才改变选择；「最低 / 最高」定位当前筛选范围内的实际记录。**Ctrl+Shift+E** 能回到两栏，点「导出两条…」另存带说明和来源的 Markdown 或 CSV。
+4. **换成自己的资料**：**Ctrl+O** 打开单份 CSV、JSON 或新闻订阅；**Ctrl+Shift+O** 可一次选择 1–5 份。结果中用 **Ctrl+Shift+K** 切换全部来源、已载资料和演示，← → 切换数据与新闻。**Ctrl+F** 只筛本页，**Ctrl+Shift+F** 则查已采集的本机文件。
+5. **继续采集**：点「通用采集」或按 **Ctrl+Shift+G**，可用本地离线示例试跑。**Ctrl+0** 返回，当前标签状态保留。采集页的 Ctrl+1 至 Ctrl+5 操作原有分区，不切换浏览器标签。
+
+![检索“模具”：按来源和类型筛选，右侧先预览记录及其所在指标](docs/images/navigator-results.png)
+
+![对读两期世界银行演示快照：选择顺序、差额、来源和原记录均可见](docs/images/navigator-pair.png)
+
+![单击选中 2015，悬停 2021 预览；数值、折线和原始记录联动](docs/images/navigator-data.png)
+
+**打开、移出和保存是三件事**：批量导入若有一份读不了，本批不会载入，原标签和历史不变；Esc 停止等待。首页「移出」只排除之后的检索，原文件、旧结果、已开的标签及对读不变。对读只在当前会话保留，研究夹则要手动收录。两个来源、单位、指标或时间粒度不同的读数只能并排看，演示不与已载资料混算。详见[操作示例、边界与验证](docs/资料工作台.md)。
+
+### 标签、隐私与旧资料
+
+- **浏览**：Ctrl+单击或中键将结果留在后台。Ctrl+Tab 切换，Ctrl+1 至 Ctrl+5 直达对应标签，Ctrl+W 关闭，Ctrl+Shift+T 恢复，Alt+Home 回本签首页。非输入处按 **?** 看快捷键。最多 5 个标签，每签最多 24 次访问，最近 3 个已关闭标签可恢复。访问历史与继续阅读仅保留在本次会话。
+- **联网边界**：地址栏关键词只查本次资料，不送到搜索引擎。F5 重读已载入资料，不会重新抓取。主动提交的完整公网 HTTP(S) 网址交给系统浏览器；这不是内嵌网页引擎，也不会把网址自动变成抓取任务。采集官方公开源与单条 AI 分析另有明确入口。
+- **目录与迁移**：请保留 Glass 下的 EXE、`_internal` 和 LICENSE。设置、站点和研究夹以 Glass 为当前目录；上层 `WebCrawler\data`、`config`、账号与设置不搬移、不自动合并。按 **Ctrl+Shift+F → 选择文件** 可读以前的 CSV 或 JSONL。若要给别人试用，请用新构建的干净目录，不要复制私人设置、账号、研究库或采集结果。
+
+### 研究夹 · 从两类资料到一份带引用的简报
+
+- **收录**：在数据图或新闻列表选一条，点「收录所选」或按 **Ctrl+D**。用 **Ctrl+J** 打开研究夹，填写最多 320 字的单行备注，按 **Ctrl+S** 保存。相同版本的重复记录不会覆盖备注；改版数据可另存一条。
+- **带来源导出**：在「我的摘录」点「导出简报」，选 Markdown 或 CSV。编号对应每条的资料类型、日期、来源、链接、许可和备注。演示与虚构标签随文件保留，网址以文字呈现。只写新文件，不覆盖旧文件。
+- **版本对比**：数据页点「版本对比」→「保存当前为基线」。回数据页导入同指标新版，再开对比，按日期列出新增、缺期、变更、未变。点统计卡选出一类，再点恢复；导出的 Markdown 始终包含完整对照表。基线保留全部观测期，不受关键词和近 5 / 10 期筛选影响。
+- **试用**：没有文件也能从「研究夹 → 版本对比 → 试用示例」查看两版虚构模具产量，不写库。自备 CSV 可用这六列：时间、地区、指标、数值、单位、来源。来源要明确，不能省略后用文件名替代。口径、来源、材料类型、单位、时间粒度不一致不比较；缺期不按零处理，基线非正时只计算差额。相同标签并不能验证来源真实性，请自行核对口径。
+- **保存范围**：只有手动收录或保存基线才在程序目录下创建 ResearchData/journal.sqlite3。本机 SQLite 文件未加密，切勿粘贴口令、密钥或隐私信息。仅研究夹会保存这些摘录、备注及基线，不上传到 AI；不会把整份原文件或搜索历史保存为摘录。明显含签名或凭据的链接会被省略。每条摘录最多 32 KiB、每个基线最多 2,000 期且不超过 768 KiB，上限 300 条摘录和 12 个基线。分享程序时勿附 ResearchData。
+
+![版本对比 · 虚构实训数据](docs/images/navigator-compare.png)
+
+### AI 助手 · 读一条
+
+资料页选定一条后点「AI 助手」或 **Ctrl+Shift+A**。在首页只能测试连接；默认关闭，普通检索不依赖模型。这里是浏览器页独立的会话配置，不读取旧 AI 密钥，不写配置、历史或响应缓存。通用采集页原有 AI 配置独立，未改动。
+
+- **本机**：先自行启动 OpenAI 兼容聊天服务，地址仅允许 localhost、127.0.0.1 或 [::1]，例如 `http://127.0.0.1:11434/v1`。填写该服务实际提供的模型名；若无需认证，密钥可空。不会自动启动、下载模型或转接外部服务。
+- **外部 API**：输入本人信任的 HTTPS 接口根地址（通常以 `/v1` 结尾）、模型名、密钥。程序使用 Chat Completions 接口；不支持仅提供其他协议的服务。每次「测试连接」或「分析所选」都先确认完整目标地址、模型和待发文本；取消不发送。外部调用可能计费。
+- **数据范围**：测试仅请求回复 OK。分析只带固定任务说明、当前问题、当前记录的日期、标题（最多 120 字）和数值/单位或摘要（最多 360 字），不附整文件、其他记录、历史、来源链接或本地路径。来源在本机附到答案下方。请先核对片段，不要向外部发送敏感信息，结果仅供参考。
+- 密钥只用于本次窗口的请求认证，更改服务地址、切换模式或关窗时清空。请求禁用自动重试、环境代理和重定向，超时配置 12 秒。关闭窗口不会撤回已发出的请求。
+- 离线验证：`$env:WEBCRAWLER_TK_TESTS='1'; .\.venv\Scripts\python.exe -B -m unittest tests.test_discovery tests.test_desk_ai`。本机回显服务与外部模拟只覆盖协议流程，不代表真实模型效果、服务可用性或付费 API 实测。
+
+## 数据趋势与新闻简报
+
+- **数据趋势**：点新标签下方的「世界银行 · 中国总人口」即可看 2010–2025 年[世界银行中国总人口](https://data.worldbank.org/indicator/SP.POP.TOTL?locations=CN)演示快照，不是实时值。点曲线或右侧记录查看当期数值，切换全部 / 近 5 期 / 近 10 期。差值按同指标、地区、单位、来源中筛选前的上一条计算，不一定是同比。选中点对应原值。密集曲线显示分段均值与区间；原值和单位见记录与复制内容。
+- **新闻简报**：内置校园新闻是虚构演示，不要当作事实引用。可导入本地 RSS 2.0 或 Atom XML。按时间倒序，重复链接保留最新一条，缺链接时按来源、时间、标题合并。含时区的时间换算为北京时间，未标时区按北京时间展示。只看订阅内的标题、摘要和来源，不抓取原文；链接以文本显示，不自动打开。
+- **采集官方来源**：仅点击「采集世行数据」或「采集香港公报」后发起单次 HTTPS 请求。无跳转、代理、登录、重试或正文抓取。失败时保留原画面，绝不会把示例标成在线数据。「停止等待」丢弃迟到结果，已发出的请求可能仍在返回。也可以手动下载文件后导入。
+- **筛选和导出**：输入时间、关键词或来源，空格分隔为同时匹配。导出 CSV 只写当前筛选结果，附带来源、链接与许可字段，使用 UTF-8 BOM、独占新文件并保护公式型文本。按页面提供的「复制记录」或「复制来源」保留读数或出处。当前页的数据仅保存在内存中，退出前请另存。
+- **快捷键**：`Ctrl+F` 筛选、`Ctrl+O` 导入、`Ctrl+Shift+F` 本地检索、`Ctrl+Shift+G` 通用采集、`Ctrl+0` 返回工作台。首页的 F5 不会启动旧站点采集。
+
+### 本地数据格式
+
+仅选择本人有权使用的本机文件。每份最多 2 MiB、5,000 条。CSV 采用 UTF-8（可带 BOM），JSON 使用扁平对象数组。时间示例：`2025`、`2025-03`、`2025-03-12`。指标、单位、来源和链接可缺省。最简长表：
+
+```csv
+时间,指标,数值,单位,来源
+2024,试件产量,120,件,实训演示
+2025,试件产量,152,件,实训演示
+```
+
+也可导入 `时间,产量,销量,来源` 这样的宽表，每个数字列各成一个指标，非数字内容不会画成曲线。一个组内不接受重复时间。新闻格式：`.rss`、`.atom`、`.xml`，不读取 DTD 和外部实体。
+
+### 来源与使用范围
+
+- [世界银行 WDI · SP.POP.TOTL](https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL?format=json&per_page=100)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。演示截取 2010–2025 年数据（源版本 2026-11-11），按年份排序并格式化，差值为程序计算。原样下载该指标的 JSON 可直接导入，本地来源未校验真伪。
+- [香港特别行政区政府新闻处新闻公报](https://data.gov.hk/sc-data/dataset/hk-isd-gnmis-gnmis)，[繁体中文 RSS](https://www.info.gov.hk/gia/rss/general_zh.xml)，来源及知识产权属于香港特别行政区政府、有关机构及 DATA.GOV.HK。使用或分发时保留署名，遵守[开放数据平台条款](https://data.gov.hk/sc/terms-and-conditions)。
+- 本次验证使用离线快照、本地文件、受控响应与异常分支，未在用户电脑连接公网来源，不保证网络可用、接口更新频率或时效。验证命令：`$env:WEBCRAWLER_TK_TESTS='1'; .\.venv\Scripts\python.exe -B -m unittest tests.test_discovery tests.test_search_workspace`。
+
+## 本地检索 · 课堂试用
+
+在新标签页点「查找已采集」，或从通用采集页的顶部打开「本地检索」。
+
+进入「通用采集」后，主窗将「按站点采集」与「智能搜索」分开。没有运行记录时直接显示采集流程；有记录后显示统计，矮窗会把统计收成一行。运行期间原位提供暂停和停止。
+
+1. 打开主窗口，按 `Ctrl+Shift+F`。
+2. 点 **试用示例**。内置 6 条虚构的模具设计笔记，全部在内存中演示，不访问网络，也不调用付费模型。
+3. 依次点三个检索示例：`模具` 命中 5 条，`模具 city:广州` 命中 2 条，`"注塑模具" -入门` 命中 1 条。
+4. 按 ↓ 进入结果列表，用方向键切换记录；按 `Ctrl+F` 回到关键词。按相关性排序，宽窗显示城市、作者或来源，窄窗优先保留完整标题的空间。右侧查看来源、命中词和字段。**复制当前**取完整记录；**导出 N 条 CSV** 只导出当前显示的 N 条，不是全部命中。必须用新文件名。
+5. 试自己的数据：从示例点 **返回文件**，再点 **选择文件**，打开已采集的 CSV、TSV、JSONL 或 JSON 数组。若没有数据，可先在「通用采集」点击 **离线试跑**，再进本地检索搜索 `专注`。
+
+![本地检索：760×480 窗口、应用缩放 160% 的模具设计示例](docs/images/local-search-studio.png)
+
+实际文件仅在本机检索。索引会在数据旁保存一份原始字段，请保留在自己的电脑上。源文件位置要可写；目录版与旧程序各自保存配置及数据，如需看旧数据请手动选文件。全量采集、第三方网站兼容性及在线 AI 不属于这次验证范围。
+
+## 现有功能
+
+- 两种用法：双击「00 启动寻据（最新版）」打开图形界面；命令行可用同一程序的 `--cli` 模式。下文旧命令示例沿用历史构建名称，不是本机的双击入口。
+- 两种界面模式：默认「简单模式」只留站点 + 关键词 + 开始，适合直接抓取；也可以在「智能搜索」里写一句话（如「B站 猫」「帮我在 B 站搜一下猫的视频」「B站 GPT 只要标题和链接」），回车自动选站点、填关键词并开始；B 站搜索旁边还能选「视频信息 / 只要标题与链接」。点任务卡右上角切到「详细模式」，可调页数、条数、间隔、详情并发、输出格式并查看阶段轨，选择会记住
+- 通用采集默认采用石墨底色和信号红强调，采集首页展示任务、快捷入口、写入量、失败数、去重数、采集现场和运行趋势。点「采集助手」可从一句话生成方案并预览样本。流水线默认展示六个处理环节，切到「规则布局」可编辑原有的四张规则卡，拖动位置按站点保留。站点库支持搜索和分类，设置窗口按功能分组。
+- 交互反馈：默认主题的主按钮使用信号红底，点击后由一道斜光从文字下层扫过，普通按钮改用纸白描边；只有真正可操作的卡片 / 行 / 按钮才做悬停与按下反馈，静态面板不再给出“点了会打开”的假示能性。运行中任务卡折叠参数区，换成站点、阶段、条数与耗时的紧凑状态带，日志和结果获得更多空间；页面级失败不弹模态，而是展开一条诊断条，列出失败阶段、URL、原因，并提供“打开失败页 / 重跑本轮 / 收起”。复制日志、导出、保存设置、队列完成等轻量结果用右下角 Toast 滑入提示
+- 字号按系统 DPI 与应用偏好调整。历史记录在矮窗口中改用滚动查看，保留站点选择器与设置入口。
+- 界面可切换两套石墨主题（石墨信号红 / 冷钢灰）、90%–125% 字号缩放与常规 / 加粗字重（后两项重启生效），以及动效强度（关闭 / 简洁 / 丰富，默认简洁）与背景（纯色 / 点阵 / 星轨，默认点阵），后两项保存后立即生效；系统开了「减少动画」时所有动效强制关闭；Ctrl+K 打开命令面板（开始 / 停止 / 暂停 / 检查选择器 / 切换视图 / 设置等），Ctrl+1–4 切换采集 / 站点 / 日志 / 结果视图，Ctrl+5 打开流水线画布，Ctrl+F 聚焦日志搜索、Ctrl+O 打开输出、Ctrl+, 打开设置，按 ? 查看快捷键帮助；输入框里的 Esc 只清空输入，不会误停抓取。日志支持级别筛选、关键字搜索、暂停跟随与导出；预览列宽按可用宽度自适应、手动拖动后会记住。站点摘要改成任务卡里的三枚 chip；「本次运行」明细在采集页状态卡与趋势图里，「最近运行」在独立窗口里，登录态用任务卡「登录」入口或账号窗口查看；窗口较矮时收起任务卡阶段轨，把高度让给趋势图
 - 静态页：`requests` + `BeautifulSoup`
 - JS 渲染页：可选系统 Edge / Chrome（DevTools 协议，不打包浏览器、不下载 Chromium；只有配置了 `render: true` 才启动）
 - 输出：CSV（Excel 友好，带 BOM）+ JSONL（保留列表结构）+ Excel `.xlsx`（表头加粗、冻结首行、自动筛选）+ SQLite / MySQL（可跨次去重）
@@ -29,12 +121,12 @@
 - 接口识别：浏览器导出的 HAR 文件或 `probe` 捕获的页面 XHR，都能自动分析出「条目数组 + 字段 + 分页参数 + 请求头 / POST 体」，一键生成 JSON 站点配置；界面站点编辑器也加了「识别接口（XHR）」按钮
 - XPath 选择器：字段与容器都支持 `xpath:` 前缀（如 `xpath://div[@class='item']`），CSS 选不到的结构可以换 XPath；渲染时还能可选合并同源 iframe 与 Shadow DOM 内容
 - 附件下载：站点配置 `download` 后，条目里的 PDF / 图片 / 附件按命名模板存到本地目录，支持大小上下限、同名去重、覆盖开关、并发下载与断点续传
+- 视频下载（完全内置）：任务卡勾选「同时下载视频」或运行 `download` 子命令；B 站按 BV 号 / 视频页链接下载渐进式单文件 MP4（常见 360P–720P，不需要 ffmpeg），其它站点自动从媒体直链或页面 `<video>` / `og:video` / JSON-LD 找地址，未加密 HLS 可按分片拼接。只处理公开免费内容，付费 / 会员 / DRM 不做；yt-dlp 只保留显式接口，默认不启用、不探测
 - 抗封禁加固：`header_preset`（chrome / api / mobile 请求头）、`strict_delay`（同域名全局排队，并发不叠加速率）、`max_consecutive_errors`（连续失败熔断，避免空转）
 - 任务巡检：定时任务类型新增「任务巡检」，每天检查运行历史与系统计划任务，异常时发 Webhook；`tasks --create-task --webhook ...` 一条命令注册
 - 实验功能（1.38.0）：字段选择器支持 `jsonld:` / `meta:` / `microdata:` 结构化数据；站点可配 `sitemap` 把它列出的每个网址当一页抓；`extract` 给每条数据补 `_text`（正文）与 `_markdown` 两列，适合喂大模型。命令行临时试：`--sitemap URL`、`--extract`
-- CI：GitHub Actions 在 Windows 上跑 ruff + import-linter + 827 个测试 + 模板校验；打 `v*` tag 自动打包 exe 并发 Release；Actions 页可手动「Run workflow」，同一分支的新推送会自动取消上一轮
+- CI：GitHub Actions 在 Windows 上跑 ruff + import-linter + 离线测试 + 模板校验；打 `v*` tag 自动打包 exe 并发 Release；Actions 页可手动「Run workflow」，同一分支的新推送会自动取消上一轮
 - 站点模板市场：内置 8 个可直接运行的模板（练习站 / 搜索 / 视频 / 新闻），界面「站点库 → 模板市场」一键添加，也能把现有站点导出成模板或从文件 / URL 导入
-- 离线站点包：把站点配置、HTML / JSON 样本和一段说明打成一个 zip。同学导入后直接抓取，读的是包里的样本，不访问原网站。仓库自带 `examples/packs/quotes-offline.zip`
 - 登录接管：自动登录遇到验证码 / 短信 / 扫码时，账号窗口点「人工接管」（或 `accounts login <站点> <账号> --takeover`）打开可见浏览器，由本人完成后把这份账号的 Cookie 加密存下来；不识别、不绕过验证码
 - 运行历史与任务健康：每轮写一条 `data/run-history.jsonl`；`tasks` 命令或界面「定时任务 → 任务健康」看上次运行、条数、失败与超期，可核对 Windows 计划任务是否还在；`tasks --webhook` 可在有异常时发告警，适合每日巡检
 - 运行历史窗口：「最近运行 → 全部」看命令行 / 界面 / 计划任务 / API 的每一轮，卡片上另有一行近 7 天轮数、条数与失败汇总
@@ -54,15 +146,15 @@
 - 详情页并发：详细模式可选 1–4 路并发（默认 1 = 顺序），列表页仍顺序翻页；每个并发线程各自按间隔请求，robots 的 `Crawl-delay` 全局生效，不会被并发突破。命令行用 `--concurrency N`
 - 定时任务：界面里保存站点 + 关键词 + 页数 + 详情并发 + 每天 / 每周 / 每月 / 每 N 小时，注册到 Windows 计划任务；任务会一并保存当前站点的变量与登录态，计划运行时带上 `--var` / `--storage-state`，B站楼中楼和登录站点也能无人值守。关闭程序后仍会运行。失败或没有新数据时可发 Webhook（飞书 / 企业微信 / 自定义），可设默认 Webhook 免去每次粘贴；任务列表支持 Ctrl 多选批量删除
 - 可选：代理池按请求轮换、UA 池按请求随机切换（默认关闭，仍受 robots 与限速约束）
-- 成品约 23 MB：点选与 JS 渲染直接使用系统 Edge / Chrome 的 DevTools 协议，不再附带 Playwright 与它自带的 Node（旧版这一项约 106 MB）
+- 早期单文件构建约 23 MB（非本机目录版）：点选与 JS 渲染直接使用系统 Edge / Chrome 的 DevTools 协议，不再附带 Playwright 与它自带的 Node（旧版这一项约 106 MB）
 - 失败重跑：列表页 / 详情页失败都会记进 `<输出前缀>.failures.sqlite3`，之后 `retry` 或界面「重跑失败项」只补这些页；详情页补全后按 `unique_by` 更新原行，列表页只追加新条目、不覆盖已有详情字段；`retry --mysql` 可同时回写 MySQL
 - 定时任务类型：除「抓取」外还能建「保活登录态」「补跑失败项」和「任务巡检」任务，计划任务列表会标注类型，避免每天白跑一轮抓取；巡检任务每天检查运行历史与系统计划任务，正常时不打扰、异常时才发 Webhook
-- 登录态复用：`login` 命令打开真实浏览器，由人完成登录 / 验证码后保存 `storage_state`；之后 HTTP 抓取与 JS 渲染都自动复用。登录态用 Windows DPAPI 加密落盘，流水线抽屉「活动」页的「登录态」看板可看状态 / 有效期，还能打开 Cookie 明细（默认打码）、一键刷新或清除
+- 登录态复用：`login` 命令打开真实浏览器，由人完成登录 / 验证码后保存 `storage_state`；之后 HTTP 抓取与 JS 渲染都自动复用。登录态用 Windows DPAPI 加密落盘，任务卡「登录」入口可重新登录，命令行 `cookies` 查看明细（默认打码）、`refresh` 续期
 - 多账号与保底：一个站点可导入多个 Cookie / 登录态 / 账号密码，运行时按主账号 → 备用账号 → 匿名选择；请求遇到 401 / 403 或跳登录页会切下一个账号重试
 - 账号密码自动登录：配置 `login` 选择器后，无验证码的普通表单会自动填表并保存登录态；验证码 / 2FA 一律停下交给人，不破解；需要时可用「人工接管」在可见浏览器里完成后保存
 - 账号文件与登录态都用 Windows DPAPI 加密，密码不回显、不进日志；支持 Cookie 头、storage_state、CSV / JSON 批量导入
-- 界面：保留石墨亮黄 / 冷钢灰配色，卡片改为圆角面板、按钮改为胶囊形，中文用微软雅黑、数字用 Segoe UI，整体更接近网页仪表盘
-- 附带 827 个离线测试，不联网也能验证整条链路
+- 界面：保留石墨信号红 / 冷钢灰配色，卡片改为圆角面板、按钮改为胶囊形，中文用微软雅黑、数字用 Segoe UI，整体更接近网页仪表盘
+- 本机隔离测试 1,150 项（启用 Tk 界面测试），含本地 HTTP 端到端流程
 
 ## 文档地图
 
@@ -70,7 +162,8 @@
 |---|---|---|
 | 使用者 | 本 README | 安装、界面、配置、CLI、排错 |
 | 维护者 | [docs/维护者手册.md](docs/维护者手册.md) | 架构、扩展、测试、打包发版、交接 |
-| 评审 / 对外 | [docs/配置化网页爬虫-技术说明.docx](docs/配置化网页爬虫-技术说明.docx)、[docs/待解决问题清单.docx](docs/待解决问题清单.docx) | 一页纸技术说明、现状与待决项 |
+| 架构 / 搜索 | [docs/架构与搜索功能说明.md](docs/架构与搜索功能说明.md) | 分层与依赖、抓取链路、本地检索 `search` 的索引与查询语法 |
+| 评审 / 对外 | [docs/review/配置化网页爬虫-技术说明.docx](docs/review/配置化网页爬虫-技术说明.docx)、[docs/review/待解决问题清单.docx](docs/review/待解决问题清单.docx) | 一页纸技术说明、现状与待决项 |
 | AI / 自动化 | [AGENTS.md](AGENTS.md)、[DEVLOG.md](DEVLOG.md) | 事实、命令、边界与每轮取舍 |
 | 变更记录 | [CHANGELOG.md](CHANGELOG.md) | 面向使用者的逐版结果 |
 
@@ -81,8 +174,7 @@
 ```
 web-crawler/
 ├── config/sites.yaml          # 站点配置（主要改这里）
-├── examples/sites.demo.yaml   # 离线演示配置（需本机静态服务）
-├── examples/packs/            # 离线站点包：quotes-offline.zip 可直接导入
+├── examples/sites.demo.yaml   # 离线演示配置
 ├── assets/                    # 随包发布的素材（fonts/ 是两款 OFL 字体与许可证）
 │   ├── app.ico / app.png      # 石墨 / 酸柠檬放大镜图标（主题图标的回退副本）
 │   ├── mascot.png             # 原创「鲸鱼女仆」吉祥物（可随 MIT 分发）
@@ -100,8 +192,6 @@ web-crawler/
 │   ├── smart_search.py        # 一句话识别站点 / 关键词（本地规则）
 │   ├── task_intent.py         # 一句话定时任务解析（频率 / 时间 / 告警）
 │   ├── spider.py              # 翻页调度、详情页补字段、错误统计
-│   ├── runner.py              # 一次抓取的编排（命令行与界面共用）
-│   ├── site_pack.py           # 离线站点包：站点配置 + 样本页面 + 说明打成 zip
 │   ├── pipeline.py            # 去重 + CSV/JSONL/SQLite/Excel/MySQL 增量写入
 │   ├── storage.py             # SQLite 存储（跨次去重）
 │   ├── storage_mysql.py       # MySQL 存储（跨次去重）
@@ -112,6 +202,7 @@ web-crawler/
 │   ├── config_check.py        # 静态配置体检（check-config，不联网）
 │   ├── scheduler.py           # Windows 计划任务创建 / 删除 / 查询
 │   ├── llm.py                 # DeepSeek 兜底解析（可选，默认关闭）
+│   ├── llm_client/            # 统一 LLM 客户端层：OpenAI 兼容、缓存、限流、降级、爬虫钩子
 │   ├── secret_store.py        # API Key 的 DPAPI 加密存储
 │   ├── update.py              # 版本清单检查（设置面板 + 启动静默检查）
 │   ├── paths.py               # exe / 源码两种运行方式的路径解析
@@ -125,7 +216,7 @@ web-crawler/
 │       ├── palette.py         # Ctrl+K 命令面板（筛选 / 键盘导航 / 执行）
 │       ├── settings.py        # 窗口与参数持久化（settings.json）
 │       ├── common.py          # 数字解析与「打开路径」等共用小工具
-│       ├── settings_dialog.py # 应用内设置面板（主题 / 缩放 / 动效 / 网络 / 更新）
+│       ├── settings_dialog.py # 应用内设置面板（主题 / 缩放 / 动效 / 网络 / 视频 / 更新）
 │       ├── schedule_dialog.py # 定时任务：每天 / 每周 / 每月 / 每小时 + Webhook
 │       ├── task_confirm.py    # 一句话建任务的预填确认卡
 │       ├── quick_crawl.py     # 网址一键抓：粘贴地址 → 自动识别 → 直接抓
@@ -146,28 +237,30 @@ web-crawler/
 │       │   ├── settings_panel.py # 设置收集、设置 / 定时任务入口
 │       │   ├── dashboard.py   # 吞吐 / 错误率 / 输出体积与读数动画
 │       │   ├── monitor.py     # 采集首页：三张状态卡、采集现场与趋势图
-│       │   └── pipeline.py    # 流水线画布（四张浮动卡）+ 右侧日志 / 活动抽屉
+│       │   └── pipeline.py    # 流水线结构视图（四张浮动卡 + 读数带）
 │       ├── wizard.py          # 兼容入口：转出 editor
 │       └── app.py             # 窗口装配、抓取流程、线程通信（mixin 组合）
 ├── launcher_gui.py            # 统一入口：默认图形界面，--cli 走命令行
 ├── build_exe.ps1              # 一键打包脚本（可选签名 / 安装包）
 ├── installer.iss              # Inno Setup 安装包脚本（可选）
 ├── version_gui.txt            # Windows 版本资源（图形 + 命令行共用）
+├── .env.example               # LLM 配置示例：复制为 .env 后填 Key / 模型
 ├── settings.json              # 界面偏好与最近参数（运行时生成，不提交）
 ├── AGENTS.md                  # AI / 自动化接手说明：事实、命令、边界与索引
 ├── CHANGELOG.md               # 更新日志：每次改动按 新增/变更/修复/验证 记一条
 ├── DEVLOG.md                  # 开发日志：每轮的目标、取舍、验证与下一步（接手时看）
 ├── tools/                     # 素材生成 / 界面截图 / 系统体检 / 存档打包 / API 余额脚本
 ├── ruff.toml                  # 静态检查规则（只保留语法/未定义/未使用导入等高信号项）
-├── requirements-dev.txt       # 开发检查工具（ruff、import-linter）
+├── requirements-dev.txt       # 开发检查工具（ruff）
 ├── WebCrawler/                # 可直接双击的成品目录（exe + 配置 + 素材，构建产物）
 ├── data/                      # 抓取输出（运行时生成，不提交）
 ├── docs/
 │   ├── 维护者手册.md           # 架构、扩展、测试、发版与交接（开发者看）
-│   ├── 架构优化方案.md         # 架构优化：已落地与仍计划的部分
-│   ├── gui.png                # 界面截图
-│   ├── 配置化网页爬虫-技术说明.docx   # 一页纸技术说明（对外介绍用）
-│   └── 待解决问题清单.docx      # 交付评审：现状、风险与待确认项
+│   ├── AI能力接入说明.md        # LLM 层结构、新命令、成本与降级
+│   ├── 会话交接日志.md          # 换会话继续：当前快照与下一步
+│   ├── images/                # README 引用的界面截图
+│   ├── plans/                 # 架构 / 大模型接入研究稿
+│   └── review/                # 评审材料：技术说明、待解决问题清单（docx）
 ├── tests/                     # 单元测试 + 本地 HTTP 端到端测试
 └── requirements.txt
 ```
@@ -176,11 +269,11 @@ web-crawler/
 
 ### 方式一：双击 exe（日常使用）
 
-打开根目录下的 `WebCrawler\` 文件夹，双击 `WebCrawler.exe`：
+打开项目下的 `WebCrawler\` 文件夹，双击「00 启动寻据（最新版）」。需要按站点采集时，点右上角「通用采集」：
 
 1. 下拉选择站点
 2. 按需调整页数上限、条数上限、间隔、输出格式
-3. 点「开始抓取」，首页状态卡实时计数（日志在「日志」视图或流水线抽屉里）；完成后点趋势卡或流水线工具栏上的「打开输出」
+3. 点「开始抓取」，首页状态卡实时计数（日志在「日志」视图里）；完成后点趋势卡或流水线工具栏上的「打开输出」
 
 几个细节：
 
@@ -204,17 +297,17 @@ web-crawler/
 - **就地校验**：页数 / 条数 / 间隔 / 详情并发在失焦时立即检查，越界或非数字会把输入框标红并在下方给出范围提示；点「开始抓取」时自动聚焦第一个出错的输入框，不再弹「参数错误」模态框
 - **站点库**：任务卡下方的「站点库」打开资源卡片网格，每张卡片显示站点标识、名称、入口 URL（Sitemap 站点显示 Sitemap 地址）、字段数、页数上限（Sitemap 站点取 `max_urls`）、间隔、详情开关和最近一次运行；整卡可点，切换后参数自动回到该站点的默认值
 - **批量队列 / 运行历史**：「批量队列」一次勾选多个站点依次抓取；「站点」视图下方的「最近运行」记录时间、站点、条数、耗时与状态，可一键重跑或打开输出目录；没有记录时显示统一的空状态占位
-- **运行仪表盘**：采集首页三张状态卡显示已写入 / 失败 / 去重，附列表页、详情页、错误率、吞吐、输出体积与库内累计，没跑过时显示上一轮读数；整宽趋势图读 `data/run-history.jsonl` 画近 20 轮的条数或耗时（界面、命令行、计划任务、API 的运行都算），悬停看单轮；流水线抽屉「本次」页保留详情页 / 重复 / 失败 / 吞吐、每页耗时柱状曲线、运行构成与输出目录；顶栏的 LINK 图标与「页 / 条」读数实时反映运行状态
-- **应用内设置**：左栏「设置」可切换石墨亮黄 / 冷钢灰主题、90%–125% 字号、动效策略，也可配置代理池（一行一个，按请求轮换）、UA 池（一行一个，按请求随机切换）、Cookie 与更新检查地址；界面类设置下次启动生效，网络覆盖下一次抓取生效。`render: true` 时浏览器上下文只建一次，代理池固定用第一个。配置更新地址后，启动 5 秒会静默检查一次版本，发现新版本只写日志、不打扰操作
+- **运行仪表盘**：采集首页三张状态卡显示已写入 / 失败 / 去重，附列表页、详情页、错误率、吞吐、输出体积与库内累计，没跑过时显示上一轮读数；整宽趋势图读 `data/run-history.jsonl` 画近 20 轮的条数或耗时（界面、命令行、计划任务、API 的运行都算），悬停看单轮；输出目录在页脚与「打开输出」入口；顶栏的 LINK 图标与「页 / 条」读数实时反映运行状态
+- **应用内设置**：左栏「设置」可切换石墨信号红 / 冷钢灰主题、90%–125% 字号、动效策略，也可配置代理池（一行一个，按请求轮换）、UA 池（一行一个，按请求随机切换）、Cookie 与更新检查地址；界面类设置下次启动生效，网络覆盖下一次抓取生效。`render: true` 时浏览器上下文只建一次，代理池固定用第一个。配置更新地址后，启动 5 秒会静默检查一次版本，发现新版本只写日志、不打扰操作
 - **单实例**：重复双击 exe 不会开第二个窗口，而是把已开窗口调到前台；打包版带启动画面
 - **会记住上次的设置**：站点、页数、条数、间隔、详情并发、输出格式、窗口位置、日志高度、预览列宽、主题偏好和运行历史都存在 exe 旁的 `settings.json`，下次打开直接接着用；首次启动默认最大化。Sitemap 站点的页数上限由配置里的 `max_urls` 决定，不跟随这里记住的页数
 - 输出格式里的 `sqlite` / `all` 会额外写一个 SQLite 库，**同一个 `unique_by` 跨次运行只保留一条**（详见下文）
 - 首次运行若 Windows 提示"已保护你的电脑"，点「更多信息 → 仍要运行」即可（未签名个人工具的正常提示）
 - 如果 exe 旁没有配置文件，程序会自动把内置配置复制出来
 
-![图形界面](docs/gui.png)
+![图形界面](docs/images/gui.png)
 
-![原理·代码导读第 08 章](docs/guide-login.png)
+![原理·代码导读第 08 章](docs/images/guide-login.png)
 
 > 「原理 · 代码导读」新增第 08 章《登录、验证码与自动续期》：从 `login_site()`
 > 打开可见浏览器，到 `storage_state` 落盘、HTTP / render 复用、Set-Cookie 自动回写，
@@ -251,7 +344,7 @@ python -m crawler check quotes
 # 5. 正式抓取
 python -m crawler run quotes
 
-# 6. 开发检查（可选）：compileall + ruff + import-linter + 全量测试
+# 6. 开发检查（可选）：compileall + ruff + 全量测试
 pip install -r requirements-dev.txt
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
@@ -312,6 +405,7 @@ python -m crawler --version
 | `--webhook` | 运行结束把统计发到这个 Webhook；飞书 / 企业微信地址会自动识别消息格式 |
 | `--alert-on` | `fail`（失败或没有新数据）/ `error` / `empty` / `changed`（有新增或内容变化）/ `always` / `never` |
 | `retry` | 补跑失败清单里的详情页 / 列表页，按唯一键更新 CSV / JSONL / SQLite；`--mysql` 同时回写 MySQL |
+| `download` | 下载视频：B 站 BV 号 / 视频页链接 / 媒体直链 / 普通网页；`--from 结果.jsonl`、`--out`、`--limit`、`--qn`、`--dry-run`；完全内置，`--engine ytdlp` 才走可选的 yt-dlp 接口 |
 | `check-config` | 静态体检：不联网检查全部站点的配置组合与登录态文件；`--strict` 让警告也返回非零 |
 | `login` | 打开可见浏览器手动登录 / 过验证码，把 Cookie 存成 `data/<站点>.storage.json` |
 | `refresh` | 用登录态访问一次站点，把 `Set-Cookie` 合并回登录态；适合计划任务保活 |
@@ -323,7 +417,7 @@ python -m crawler --version
 | `config` | 站点配置迁移：`config export <文件>` / `config import <文件> [--keep-existing\|--replace]` |
 | `har` | 从浏览器 HAR 导入：分析 JSON 接口并生成站点配置（`--filter` / `--write` / `--out` / `--pages`） |
 | `probe` | 用系统浏览器打开页面，捕获 XHR JSON 接口并生成站点配置（`--wait` / `--write` / `--filter`） |
-| `templates` | 站点模板市场：`list` / `show <id>` / `add <id> [--key]` / `import <文件\|URL>` / `export <站点> <文件>`；离线站点包：`import-pack <zip>` / `export-pack <站点> <zip> [--fixtures 目录]` |
+| `templates` | 站点模板市场：`list` / `show <id>` / `add <id> [--key]` / `import <文件\|URL>` / `export <站点> <文件>` |
 | `--account NAME` | 指定账号，可重复；第一个是主账号，其余按顺序保底 |
 | `--no-auto-login` | 登录态失效时不使用保存的账号密码自动登录 |
 | `--no-accounts` | 忽略账号库，只用 `--storage-state` / 默认登录态 |
@@ -335,19 +429,19 @@ python -m crawler --version
 
 采样先于去重和 AI 筛选。`*.crawl-health.sqlite3` 位于输出旁，记录每组比较的摘要，最多 64 组。首次空结果仍显示本轮没有匹配；dry-run 只读既有基线。Sitemap 模式统计匹配情况，各文档变化时不做首屏历史对照。
 
-### 深色雾面工作台
+### 启动与通用采集外观
 
-默认「简洁」模式在解压启动图结束后直接打开工作台。希望看到山体扫描动画，可在「设置 → 外观与采集 → 动效强度」选择「丰富」。按 Esc 或点击动画可跳过。
+启动只在准备工作未结束时显示进度，快速启动不等动画；数据与新闻的阅读动效可在页内关闭。
 
 工作台默认使用不透明深色雾面，渐变由应用绘制。旧版已开启磨砂的设置会自动使用此样式，无需删除 settings.json。
 
-按 **Ctrl+Shift+T** 快速切换雾面和实色。也可以在「设置 → 外观与采集 → 窗口材质」里选择，保存后立即生效，下次启动沿用选择。两种样式都不依赖 Windows 透明效果。
+仅在通用采集页按 **Ctrl+Shift+T** 切换雾面和实色。在浏览器页，相同快捷键恢复已关闭标签。也可以在「设置 → 外观与采集 → 窗口材质」里选择，保存后立即生效，下次启动沿用选择。两种样式都不依赖 Windows 透明效果。
 
 ### 采集现场
 
 窗口足够宽且高时，节点明细会横排在流程图下方。缩小窗口后，明细自动回到右侧。点击节点或使用左右方向键切换，字段较多时可滚动查看。
 
-在首页点「离线试跑」，可看到页面请求、字段提取、去重检查、写入结果四个节点。亮黄光带代表一批写入事件，重复记录在去重处收束，失败请求在入口标红。动效只提示近期活动，节点位置不表示完成百分比。暂停后，正在处理的请求仍可能回传最后一批读数。
+在首页点「离线试跑」，可看到页面请求、字段提取、去重检查、写入结果四个节点。信号光带代表一批写入事件，重复记录在去重处收束，失败请求在入口标红。动效只提示近期活动，节点位置不表示完成百分比。暂停后，正在处理的请求仍可能回传最后一批读数。
 
 - 点击节点或聚焦后按左右键可查看明细。字段按已写入记录的填充率从低到高排列。列数多时，用滚轮或上下键翻看。空白字符串和空列表计为空，数字 0 有效。
 - 选择「运行趋势」可回看历史。切回现场仍可查看本轮累计数据。开始新任务或切换站点会重置现场。
@@ -457,8 +551,7 @@ sites:
 - **DPAPI 加密**：`data/<站点>.storage.json` 不再是明文 JSON，而是
   `{"version":1,"encrypted":"dpapi:..."}`；只有保存它的 Windows 用户能解密。
 - **文件权限**：保存后尽力把 ACL 收成仅当前用户可读写。
-- **看板**：流水线抽屉「活动」页的「登录态」显示 Cookie 数、是否加密、最早过期时间，并提供
-  「明细 / 登录 / 刷新 / 清除」；简单模式可用 `Ctrl+K` 命令面板。
+- **查看**：登录完成后日志会显示 Cookie 数；`cookies` 命令查看明细（默认打码），`refresh` 续期，`login` 重新登录。
 - **Cookie 明细**：点「明细」打开只读窗口，列出名称、域、路径、过期与
   HttpOnly / Secure / SameSite，值默认打码，点「显示值」才展开，可一键复制
   Cookie 头；命令行用 `python -m crawler cookies <站点>`（`--show-values` / `--json`）。
@@ -547,7 +640,7 @@ WebCrawler.exe --cli accounts login mysite 主号 --takeover   # 遇到验证码
 WebCrawler.exe --cli accounts remove mysite 备号
 ```
 
-图形界面：流水线抽屉「活动」页的「登录态」卡片 →「账号」，可以填 Cookie 或用户名 / 密码导入，
+图形界面：任务卡「登录」入口重新登录；账号窗口 →「账号」可以填 Cookie 或用户名 / 密码导入，
 列表里设主账号、自动登录、人工接管、删除；登录态明细仍可点「明细」查看（默认打码）。
 
 ### 自动登录的配置
@@ -745,8 +838,7 @@ cursor 是否缺 `end_path`、多容器是否重复选择器、`unique_by` 是�
 配置解析阶段的错误（选择器语法、占位符未定义、unique_by 引用不存在字段等）
 仍会在加载时报错，`check-config` 不会绕过它们。
 
-> 打包后的 `WebCrawler\WebCrawler.exe --cli` 参数完全一致，把 `python -m crawler` 换成
-> `WebCrawler.exe --cli` 即可；只写 `WebCrawler.exe`（不带 `--cli`）仍然打开图形界面。
+> 本机目录版程序在 `WebCrawler\Glass\WebCrawler-Glass.exe`，日常使用请双击「00 启动寻据（最新版）」。下面的通用采集命令是旧单文件版资料，仅作历史参考。
 
 ## Excel 输出
 
@@ -818,25 +910,19 @@ FROM crawler_items GROUP BY author ORDER BY 2 DESC;
 密码只保存在本机 `settings.json`（不随交付包发布）；多人共用时建议单独建一个
 只有目标库权限的 MySQL 账号，不要用 root。
 
-## AI 扩展关键词
-
-在关键词站点勾选「AI 扩展」，或用 `python -m crawler run <站点> --keyword 猫 --llm-expand`。
-模型连接见 [.env.example](.env.example)。原词先抓，扩展失败时只跑原词。`--limit` 约束所有查询合计写入的条数。
-
 ## 离线演示（不联网）
 
-最快的办法是导入仓库里的离线站点包。zip 里有站点配置、样本页面和一段说明，不用自己起静态服务，也不访问原网站。
+可以在模板市场选择「导入站点包…」，也可以执行以下命令。示例结果为 2 页、3 条去重后的名言，详情页会补出生日期。
 
 ```powershell
 python -m crawler templates import-pack examples/packs/quotes-offline.zip
 python -m crawler run quotes_offline
 ```
 
-界面：站点库 → 模板市场 →「导入站点包…」，选中新站点后点「开始抓取」。样本装到 `data/fixtures/quotes_offline/`，起始地址是 `http://pack.invalid/...`，抓取时直接读这些文件。
+导出已有站点可用 `templates export-pack <站点> <文件.zip> --fixtures <样本目录>`。样本支持 HTML 和 JSON。
 
-预期和下面用本地静态服务跑出来的一样：2 个列表页、4 条名言去掉 1 条重复，写入 3 条；爱因斯坦那条的出生日期是 March 14, 1879。
 
-也可以自己起服务，用 `examples/sites.demo.yaml`。项目自带两个 HTML 页面和一个本地静态服务，用来验证翻页、详情页、去重、落盘。开两个终端：
+项目自带两个 HTML 页面和一个本地静态服务，用来验证翻页、详情页、去重、落盘。开两个终端：
 
 ```powershell
 # 终端 1：起本地静态文件服务
@@ -1305,6 +1391,268 @@ extract:
 
 > 请在 YAML 里编辑 `sitemap` 和 `extract`。站点编辑器保存时会保留这两个配置项。
 
+## LLM 增强：抽取字段 / 目标判定 / 相关性打分
+
+`crawler/llm_client/` 是一个独立的 OpenAI 兼容客户端层，不改变原来的抓取、
+解析、去重和落盘逻辑；LLM 只做后处理增补，失败时自动回退原规则。
+
+在线接口不绑定厂商：DeepSeek、OpenAI、通义千问兼容模式、自建网关都行，
+只要提供 OpenAI 兼容的 `/chat/completions`；本地则可以是 llama.cpp、Ollama
+或其他兼容服务。
+
+界面左侧导航栏的「AI」（或 `Ctrl+Shift+A`）是 AI 能力总览：显示当前生效的
+模型与配置来源，可测试连接，并直接打开检索、去重、规则建议和关键词扩展。
+设置面板里的「连接方式」有三档：自动（读 `.env`）、本地模型、在线 API；
+选后两者时以设置面板为准，选中「自动」时 `.env` / 环境变量优先。
+
+**默认关闭。** 开启网页正文相关能力需要同时满足：
+
+1. `.env` 里 `LLM_ENABLED=1`；
+2. 站点 YAML 里配置了 `llm:`；
+3. 允许发送内容：`.env` 的 `LLM_ALLOW_CONTENT=1`，或站点 `llm.allow_content: true`。
+
+发送前会对手机号、邮箱、证件号做正则脱敏，并按 `LLM_MAX_INPUT_CHARS` 截断；
+网址只保留协议 / 域名 / 路径，查询串和锚点会去掉；Cookie、登录态、请求头、
+账号密码永远不发送。日志只记 token / 耗时 / 失败数，不记正文。想完全离线就把
+`LLM_PROFILE` 改成 `local`，走本机 Ollama 或 llama.cpp。
+
+### 1. 配置连接
+
+```powershell
+Copy-Item .env.example .env
+# 编辑 .env：至少填 LLM_ENABLED=1、LLM_BASE_URL、LLM_API_KEY、LLM_MODEL
+```
+
+常用项：
+
+| 变量 | 用途 | 默认 |
+|---|---|---|
+| `LLM_ENABLED` | 总开关 | `0` |
+| `LLM_PROFILE` | `cloud` / `local` | `cloud` |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | OpenAI 兼容地址 / 模型 / Key；可换成任意兼容服务 | 默认 DeepSeek 官方，可改 |
+| `LLM_TIMEOUT` / `LLM_MAX_RETRIES` / `LLM_CONCURRENCY` / `LLM_RPM` | 超时 / 重试 / 并发 / 每分钟上限 | 30 / 2 / 4 / 60 |
+| `LLM_DAILY_TOKEN_BUDGET` | 每日 token 上限，`0` 为不限 | `200000` |
+| `LLM_CACHE` / `LLM_CACHE_TTL` | `sqlite` / `memory` / `off`，缓存 TTL | `sqlite` / 86400 |
+| `LLM_ALLOW_CONTENT` | 是否允许发送网页正文 | `0` |
+| `LLM_FEATURES` | 启用的能力：`extract,classify,score,query` | 全部 |
+| `LLM_STRUCTURED_MODE` | `json`（JSON mode）/ `tool`（function calling） | `json` |
+
+优先级：命令行参数 > 进程环境变量 > `.env` > `settings.json` > 内置默认值。
+
+### 2. 站点 YAML 配置
+
+```yaml
+sites:
+  jobs:
+    start_urls: ["https://example.com/jobs?page={page}"]
+    max_pages: 5
+    list:
+      container: "li.job"
+      fields:
+        title: "h2"
+        link: {selector: "a", attr: "href"}
+    unique_by: ["link"]          # 注意：不能引用 LLM 输出字段
+    llm:
+      allow_content: true        # 显式允许把这一页的文本发给模型
+      extract:                   # 把正文抽成结构化列
+        normalize: true          # 薪资 / 地点 / 日期尽量归一化
+        fields:
+          company: 公司名称
+          salary: 薪资范围
+          location: 工作地点
+          summary: 一句话摘要（不超过 60 字）
+          tags: {description: 3–5 个主题标签, type: array}
+      classify:                  # 目标判定；不匹配 target 的行会被丢掉
+        field: category
+        labels: [招聘, 新闻, 广告]
+        target: 招聘
+      score:                     # 相关性打分；可选按阈值丢弃
+        field: relevance
+        query: Java 后端
+        threshold: 0.5
+        drop_below: false
+```
+
+- `extract.fields` 支持映射（`字段名: 说明`）或列表（`- name: ...` + `description` + `type`）；
+  `type` 可选 `string / number / integer / boolean / array`；
+- 摘要、标签直接当普通抽取字段写：`summary` 用 `string`，`tags` 用 `array`（输出会保留结构，
+  CSV 里按 `" | "` 拼接）；
+- 新增列会自动追加到 CSV / JSONL / SQLite / Excel 的字段顺序末尾；
+- 站点没配 `extract:` 时，`llm.extract` 会自动从页面正文抽一份 `_llm_text` 给模型用，
+  用完即删，不会写进输出文件；
+- 不要把这些 LLM 输出列放进 `unique_by`：它们在抓取过程中才产生，配置阶段会直接报错；
+- 没有 `detail` 的列表页按“一页一批”调用；单条页面会自动挂 `_llm_text`（整页正文），
+  多条的列表页只用行内字段拼文本，避免每行都拿到整页内容。要抽正文请在站点配
+  `detail`，或配 `extract:` 走“每页一篇”；
+- 有详情页时，列表阶段做分类 / 打分，详情内容在条目落盘前逐条补抽（命中缓存不重复花钱）；
+- 分类或打分已经判掉的行不会再送去后续调用；已经填好的字段和行也会跳过，减少 token；
+- `retry` 补跑只恢复解析字段，不重新调用 LLM；需要 AI 字段请重跑整站。
+
+### 3. 命令行
+
+```powershell
+# 启用站点 YAML 里的 llm: 配置
+python launcher_gui.py --cli run jobs --llm --llm-allow-content
+
+# 临时覆盖抽取字段，不改 YAML
+python launcher_gui.py --cli run jobs --llm --llm-fields "company:公司,salary:薪资"
+
+# 切本地 Ollama
+python launcher_gui.py --cli run jobs --llm --llm-profile local --llm-allow-content
+
+# 强制关闭（优先于 .env 和 --llm）
+python launcher_gui.py --cli run jobs --no-llm
+
+# 只改写 / 扩展搜索词，不抓取
+python launcher_gui.py --cli llm-query "Java 后端" --max 3
+
+# 关键词扩展 + 多查询抓取：原词优先，结果与统计合并
+python launcher_gui.py --cli run jobs --keyword "Java 后端" --llm-expand --llm-expand-max 3
+
+# 对已有输出做语义去重：默认只出报告，不覆盖原文件
+python launcher_gui.py --cli dedupe data/jobs.jsonl --fields title,company --output data/jobs.dups.json
+python launcher_gui.py --cli dedupe data/jobs.jsonl --fields title,company --keep data/jobs.dedup.jsonl
+python launcher_gui.py --cli dedupe data/jobs.jsonl --no-llm      # 只做精确去重
+
+# 解析规则建议：抓样例页 → 模型给选择器 → 真实页面校验 → 打印 YAML 片段
+python launcher_gui.py --cli suggest "https://example.com/jobs" --key jobs
+python launcher_gui.py --cli suggest --site jobs --output config/jobs.suggested.yaml
+
+# 在已抓取的数据里检索：本地索引，不联网
+python launcher_gui.py --cli search data/jobs.jsonl "python 工程师"
+python launcher_gui.py --cli search data/jobs.jsonl '"高级 Python" -外包 company:ACME'
+python launcher_gui.py --cli search data/jobs.jsonl "golang" --llm-rerank 20 --profile local
+```
+
+运行结束的摘要里会多一行：
+
+```
+LLM：调用 12 / 成功 11 / 失败 1 / 缓存 5 / token 3,120 / 耗时 18.4s / 降级 2
+```
+
+`dedupe` / `suggest` 的行为边界：
+
+- `dedupe` 先做文本归一化 + 中文 bigram 相似度分块，只把候选块送模型复核；
+  `--threshold` 越低送得越多、越贵。模型不可用时只保留“归一化后完全相同”的重复，
+  宁可漏掉近重复，也不误删；
+- `suggest` 只发送页面的标签 / id / class 骨架，不发整页正文；模型给的选择器会在
+  当前页面重新跑一遍 `extract_items` 校验，命中 0 条时返回非零并打印原因；
+- `suggest` 只打印或写文件，不会自动改 `sites.yaml`。
+
+`search` 是抓完之后的本地检索，像搜索引擎一样用：
+
+- 界面：顶栏「本地检索」、`Ctrl+Shift+F` 或命令面板（`Ctrl+K`）里的「搜索已抓取数据」，选文件、输关键词即可；
+- 命令行：索引默认写到 `<完整文件名>.search.sqlite`，源文件没变就复用，`--rebuild` 强制重建；
+- 支持 `"短语"`、`-排除`、`field:value`；正向词无结果时自动从 AND 放宽为 OR；
+- BM25 排序，标题命中权重更高；摘要只截命中词附近；
+- 中文按相邻双字建索引，建议用至少两个汉字；
+- 默认保留完整扩展名，例如 jobs.csv.search.sqlite 与 jobs.jsonl.search.sqlite 各自复用；不删除旧索引。
+- 界面可显示 1～500 条。数据量大时可点击「停止」，本次建索引未完成则不替换旧索引。
+- `--llm-rerank N` 只对前 N 条调用模型重排，失败保留原排序。
+
+界面里另外两个 AI 工具：
+
+- `Ctrl+Shift+D`「语义去重」：选文件后出重复组，可选写出去重 JSONL；
+- `Ctrl+Shift+S`「解析规则建议」：抓样例页 → 模型建议 → 当前页校验 → 复制 YAML；
+- 关键词行勾选「AI 扩展」：先扩展关键词，再逐个查询抓取并合并结果。
+
+### 4. 本地模型启动
+
+```powershell
+# Ollama（OpenAI 兼容地址默认 http://127.0.0.1:11434/v1）
+ollama serve
+ollama pull qwen2.5:7b-instruct
+
+# 或者 llama.cpp 的 GGUF 服务
+llama-server -m models\your-model.gguf --host 127.0.0.1 --port 8080 --alias your-model
+# 对应 .env：
+# LLM_BASE_URL=http://127.0.0.1:8080/v1
+# LLM_MODEL=your-model
+# LLM_API_KEY=local
+# 如果 llama-server 用 -np 1，把 LLM_CONCURRENCY 也设为 1，避免排队超时
+```
+
+切本地只需要改 `.env` 或加 `--llm-profile local`，代码和站点配置都不用动。
+
+#### 让爬虫自动拉起 / 关闭本地模型
+
+不想每次手动开 `Start.bat` 时，可以在 `.env` 里让爬虫自己管进程：
+
+```env
+LLM_AUTOSTART=1
+LLM_AUTOSTOP=1
+LLM_SERVER_CMD=D:\path\to\llama-server.exe
+LLM_SERVER_ARGS=["-m","D:\\models\\your-model.gguf","--host","127.0.0.1","--port","8080","--alias","your-model","-np","1"]
+LLM_SERVER_CWD=D:\path\to\llama.cpp\bin
+LLM_SERVER_START_TIMEOUT=120
+LLM_SERVER_STOP_TIMEOUT=10
+```
+
+行为边界：
+
+- 只对回环地址（`127.0.0.1` / `localhost` / `::1`）生效；
+- 启动前先探活：服务已经开着就直接沿用，**不会接管**；
+- 退出时只停本进程拉起的那个进程，手动 `Start.bat` 开的服务不会被误杀；
+- CLI 在命令结束时停止，GUI 在关闭窗口时停止；如果 `LLM_AUTOSTOP=0` 则保留；
+- API / 计划任务可能并发起多个 CLI 进程，建议这类场景设 `LLM_AUTOSTART=0`，由外部统一管理一个共享服务。
+
+参数优先用 JSON 数组（`.env` 里写成一行），避免 Windows 路径和引号被拆错。
+
+### 5. Python 调用示例
+
+```python
+from crawler.llm_client import (
+    LlmClient,
+    LlmConfig,
+    QueryRewriteRequest,
+    ScoreRequest,
+    extract_fields,
+    ExtractRequest,
+    FieldSpec,
+    rewrite_query,
+    score_relevance,
+)
+
+config = LlmConfig.from_env(base_dir=".")
+client = LlmClient(config)
+try:
+    fields = extract_fields(
+        client,
+        ExtractRequest(
+            text="ACME 招聘 Java 后端，薪资 20-30k，工作地点上海",
+            fields=[FieldSpec("company"), FieldSpec("salary"), FieldSpec("location")],
+        ),
+    )
+    print(fields.values if fields else {})
+
+    score = score_relevance(client, ScoreRequest(query="Java 后端", text="Java 招聘"))
+    print(score.score if score else None)
+
+    queries = rewrite_query(client, QueryRewriteRequest(query="Java 后端"))
+    print(queries.queries if queries else [])
+finally:
+    client.close()
+```
+
+异步调用用 `AsyncLlmClient(client)`，方法同名；并发上限仍由 `LLM_CONCURRENCY` 控制。
+
+### 6. 失败时会发生什么
+
+| 情况 | 行为 |
+|---|---|
+| 401 / 402 / 403 / 404 | 记录可读错误，按配置重试后回退规则；不会破坏已抓数据 |
+| 429 / 5xx / 超时 / 断网 | 指数退避 + 抖动重试；429 遵守 `Retry-After` |
+| 连续失败达到 `LLM_CIRCUIT_THRESHOLD` | 熔断 `LLM_CIRCUIT_COOLDOWN` 秒，期间快速失败，爬虫照常跑完 |
+| 返回不是合法 JSON | 先尝试截取 JSON，再补一次“只输出 JSON”的修复请求，仍失败则回退 |
+| 超过每日 token 预算 | 停止调用并记日志，后续条目走原规则 |
+| 缓存命中 | 不重复请求、不计 token，摘要里记为“缓存” |
+
+离线测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_llm_client tests.test_llm_features tests.test_llm_hooks tests.test_llm_config -v
+```
+
 ## 站点模板市场
 
 内置 8 个可直接跑的模板：名言 / 书店练习站（静态页）、GitHub / Stack Overflow /
@@ -1363,26 +1711,6 @@ WebCrawler.exe --cli templates import https://example.com/templates/my_quotes.ya
 用户模板放在 `data/templates/`，同名 id 会覆盖内置模板；界面里「打开模板目录」
 可以管理这些文件。模板只搬站点配置，不含账号 / 登录态 / 抓取结果，也不执行任何脚本。
 
-### 离线站点包
-
-站点包是带样本的模板：一个 zip 里有 `site.yaml`（模板，或只含一个站点的配置）、`fixtures/` 下的 HTML / JSON，以及 `README.md`。导入后站点写进 `sites.yaml`，样本写到 `data/fixtures/<站点>/`，抓取读本地文件，不访问原网站，也不执行包里的脚本。
-
-```powershell
-# 试仓库里的示例包
-python -m crawler templates import-pack examples/packs/quotes-offline.zip
-python -m crawler run quotes_offline
-
-# 把现有站点打成包。样本目录里放该站点会请求到的 HTML / JSON
-python -m crawler templates export-pack demo quotes-offline.zip --fixtures tests/fixtures -c examples/sites.demo.yaml
-
-# 站点已经配置了 fixtures 目录时可以不写 --fixtures
-python -m crawler templates export-pack quotes_offline again.zip
-```
-
-界面在模板市场底部：「导入站点包…」「导出站点包…」。导出时如果站点还没有样本目录，会再问一次文件夹。
-
-导入会把起始地址改成 `http://pack.invalid/<样本相对路径>`，并把间隔、抖动、重试设为 0、关闭 robots，避免离线回放还去访问原站。`pack.invalid` 不会真的发起连接。同名站点默认覆盖；`--keep-existing` 只跳过已有站点，也不替换它的样本。
-
 ## B 站公开接口怎么用
 
 B 站的数据大多在公开 JSON 接口里，不需要浏览器渲染。项目内置 8 个预设，其中 7 个匿名可用，第 8 个是游标翻页示例：
@@ -1415,7 +1743,7 @@ WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 `data.cursor.is_end=true`，通常只有 3 条；想翻更多需要先 `login` 保存登录态，
 再带 `--storage-state` 运行。置顶评论在 `data.top_replies`，这条预设不包含。
 
-![B 站楼中楼的变量输入](docs/bili-vars.png)
+![B 站楼中楼的变量输入](docs/images/bili-vars.png)
 
 > 变量是可复用的通用能力：站点里声明 `variables: {oid: "117528072358675"}`，
 > `start_urls` 就能写 `{oid}`；界面自动生成输入行，`--var` 在命令行覆盖。
@@ -1433,7 +1761,63 @@ WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 - **频率**：默认 `delay: 1.0`，B 站接口建议不低于 1 秒；不要开多页并发猛刷。
   `api.bilibili.com` 的 robots.txt 禁止全部路径，预设里显式 `respect_robots: false`
   只用于低频演示；正式使用请自行确认授权。
-- **不做的事**：不登录、不绕验证码、不生成 WBI 签名；需要签名的接口请改用公开替代。
+- **不做的事**：不绕验证码；搜索预设仍走无需签名的公开接口。视频下载会在本地按
+  公开算法生成 WBI 签名来取 `playurl`，只处理公开免费视频，不做付费 / 会员 / DRM；
+  相关边界见下一节。
+
+## 下载视频（完全内置）
+
+任务卡勾选「同时下载视频」后，抓取结束会按条目里的 `video_url` / `video` /
+`play_url` / `media_url` / `url` / `bvid` 顺序找地址，默认保存到
+`<输出前缀>_videos/`。设置面板的「视频下载」分区可以改：
+
+| 设置 | 默认 | 说明 |
+|---|---|---|
+| 清晰度 | 1080P | B 站 `qn` 请求值；拿不到自动降到 720P / 480P / 360P |
+| 下载引擎 | 内置下载器 | 可切 yt-dlp（需本机已安装，不随包分发） |
+| 下载目录 | 空 | 留空 = `<输出前缀>_videos`；相对路径相对程序目录 |
+| 大小上限 MB | 空（不限） | 超过上限的视频跳过，避免误下大文件 |
+| 扫描普通网页 | 开 | 从 `<video>` / `og:video` / JSON-LD 里找视频地址 |
+| yt-dlp 路径 | 空 | 只在下载引擎选 yt-dlp 时使用；留空按命令行工具查找 |
+
+也可以单独用命令行下载：
+
+```powershell
+WebCrawler.exe --cli download BV1GJ411x7h7
+WebCrawler.exe --cli download --from data/bilibili_search.jsonl --limit 5 --out data/videos
+WebCrawler.exe --cli download https://example.com/movie.mp4
+WebCrawler.exe --cli download https://example.com/watch --dry-run
+```
+
+能做什么：
+
+- **B 站**：BV 号或 `https://www.bilibili.com/video/BV...`。先读 `view` 拿分 P，
+  再用公开的 WBI 签名算法取 `playurl` 的渐进式单文件流（`fnval=1`，常见 360P–720P），
+  按 `<标题>_<BV>_<cid>.mp4` 保存；多 P 默认第 1 P，链接带 `?p=2` 时下载对应 P；
+- **通用直链**：`.mp4` / `.webm` / `.flv` / `.m4v` / `.mov` / `.mkv`；
+- **普通网页**：抓一次 HTML，从 `<video>` / `<source>` / `og:video` / JSON-LD /
+  脚本文本里找第一个媒体地址；找到 `<title>` 就用作文件名；
+- **HLS**：`.m3u8` 主列表选最高码率，未加密分片按顺序拼成 `.ts`（加密分片直接报错）；直接给 `.m3u8` 地址也会按同样方式处理；
+- 断点续传：写 `.part`，中断后重跑按 Range 续传；已存在的同名文件默认跳过；
+- 直链返回登录页 / 错误页时会识别并删除，不会留下扩展名是 `.mp4` 的假视频；`b23.tv` 短链会跟随跳转后按 BV 号解析。
+
+不做什么：
+
+- 不处理付费 / 会员 / 充电专属 / DRM，也不绕过登录墙；遇到这类视频会给出明确提示并停止；
+- 不做 DASH（`.mpd` / `playurl` 的 `dash` 字段）的音视频合并，因为需要 ffmpeg；
+- 不下载加密 HLS（`#EXT-X-KEY:METHOD=AES-128`）；
+- 不并发下载多个视频：下载按条目顺序逐个进行，停止按钮在两条之间生效。
+
+可选的 yt-dlp 接口（默认不启用、不探测，也不打进包）：
+
+```powershell
+# 已安装 yt_dlp Python 模块
+WebCrawler.exe --cli download <URL> --engine ytdlp
+# 或指定独立的 yt-dlp 可执行文件（适合便携包）
+WebCrawler.exe --cli download <URL> --engine ytdlp --ytdlp C:\tools\yt-dlp.exe
+```
+
+没有安装时命令会提示缺依赖，内置下载不受影响。
 
 ## 合规与礼貌
 
@@ -1460,7 +1844,20 @@ WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 | 证书错误 | 公司代理 / 自签证书 | 用系统证书或联系网络管理员，不建议全局关闭校验 |
 | exe 启动报 `Could not create temporary directory` | onefile 需要先解压到 `%TEMP%`；临时目录不可写、被安全软件拦截，或 exe 带 **Low 完整性标签**导致进程被降权 | 先试 `icacls WebCrawler.exe /setintegritylevel Medium`，或把 `TEMP` 指到可写目录；长期方案是改用 `--onedir` 打包，或直接用源码运行 |
 
-## 自己打包 exe
+## 在本机复现资料浏览器
+
+需要包含公开样例的 Git 检出和已装好打包依赖的 Windows 虚拟环境，在项目根目录运行：
+
+```powershell
+.\.venv\Scripts\python.exe -B launcher_gui.py --smoke
+.\.venv\Scripts\python.exe -B tools\build_navigator.py
+```
+
+脚本将当前程序源码、索引图标和 Git 中的公开样例写入全新 `.tmp\xunju-build-…` 目录。不会自动安装、替换 Glass 或发布。若默认站点配置摘要变化，需先核实样例是否可公开。打开输出路径下完整的 `dist\WebCrawler-Glass` 目录，运行 `.\WebCrawler-Glass.exe --smoke` 可在临时资料目录自检，`.\WebCrawler-Glass.exe --cli --version` 可核对版本。源码启动用 `.\.venv\Scripts\python.exe launcher_gui.py`；`tools\preview_red.cmd` 是供开发者隔离体验用的入口，并非第二套正式安装。
+
+## 自己打包 exe（旧版构建流程）
+
+> **不要在本项目原地运行旧打包脚本**。旧脚本会先清空 WebCrawler 发布目录，不保留现在的 Glass 及研究库。需要尝试旧流程时，仅在没有资料、没有待保留成品的隔离副本操作。
 
 ```powershell
 .\build_exe.ps1
@@ -1473,12 +1870,12 @@ WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 
 | 产物 | 说明 |
 |---|---|
-| `WebCrawler\WebCrawler.exe` | 图形 + 命令行统一入口，单文件（约 21 MB）：双击开界面，`--cli` 走命令行 |
+| `WebCrawler\WebCrawler.exe` | 图形 + 命令行统一入口，单文件（约 19 MB）：双击开界面，`--cli` 走命令行 |
 | `WebCrawler\config\`、`WebCrawler\examples\` | 可直接编辑的配置和示例 |
 | `WebCrawler\assets\`、`WebCrawler\docs\` | 图标、角色素材、界面截图与交接说明 |
 | `WebCrawler\installer\WebCrawler-setup-*.exe` | 安装包（仅构建机装有 Inno Setup 6 时自动生成） |
 
-成品目录合计约 **23 MB**（exe 21.5 MB + 配置 / 素材 / 说明约 1.5 MB），不再有 `picker_deps`。
+成品目录合计约 **21 MB**（exe 19 MB + 配置 / 素材 / 说明约 2 MB），不再有 `picker_deps`。
 
 ### 存档与转移
 
@@ -1503,13 +1900,13 @@ python tools\make_archive.py --full           # 完整快照：连 .venv\、data
   里面有**明文密钥**（数据库密码、Webhook、API 令牌），只在自己机器 / 加密盘之间转移，别公开分享；
   `.venv\` 与本机 Python 路径绑定，换机后按上面的步骤重建即可。
 
-### 包体为什么从 128 MB 降到 23 MB
+### 包体为什么从 128 MB 降到 21 MB
 
 1.15.3 之前的点选与 JS 渲染由 Playwright 提供。Playwright 的 Python 包本身不大，但它依赖一个自带的 Node 运行时，仅 `node.exe` 就约 90 MB；打包脚本为了保留点选和 `render: true`，把这套依赖原样复制到 `WebCrawler\picker_deps\`，成品因此约 128.3 MB。
 
 现在改为 `crawler/cdp.py`：直接启动系统已装的 Edge / Chrome，通过 DevTools 协议控制页面。浏览器本体由 Windows 提供，exe 里只多了一个纯 Python 的 `websocket-client`（约 0.2 MB），所以：
 
-- 单 exe 仍约 21.5 MB，成品目录约 23 MB（含交接文档）
+- 单 exe 约 19 MB，成品目录约 21 MB（含交接文档）
 - 点选、JS 渲染、`wait_selector`、`storage_state` 能力都保留
 - 不需要 `pip install playwright`，也不需要 `playwright install chromium`
 - 点选和渲染仍然按需启动：普通静态抓取不会拉起浏览器
@@ -1545,7 +1942,8 @@ ISCC.exe installer.iss
 
 - 图形版、窗口、任务栏和安装包统一使用石墨底 + 酸柠檬放大镜图标；源文件在 `assets/theme/app.png` 与 `assets/theme/app.ico`
 - 图标由 `tools/make_icon.py` 生成，根目录 `assets/app.ico` 是同一枚图标的回退副本；改图标后重新运行该脚本并重打包即可
-- README 里引用的界面截图由 `tools/capture_ui.py` 生成：改完界面跑一次 `python tools/capture_ui.py` 就会更新 `docs/gui.png`，打包时自动复制到 `WebCrawler\docs\`
+- README 里引用的界面截图由 `tools/capture_ui.py` 生成：改完界面跑一次 `python tools/capture_ui.py` 就会更新 `docs/images/gui.png`，打包时自动复制到 `WebCrawler\docs\images\`
+- 缓存与临时文件用 `tools\clean.ps1` 清理（`.tmp`、`__pycache__`、ruff / pytest 缓存）；加 `-DryRun` 只统计不删除
 - 版本资源由 `version_gui.txt` 提供。右键 exe → 属性 → 详细信息，可以看到「文件说明」「产品名称」「文件版本」
 - 版本号本身在 `crawler/__init__.py` 的 `__version__`，GUI 标题栏和 `WebCrawler.exe --cli --version` 都读它；改版本时同步 `version_gui.txt` 与 `installer.iss`
 
@@ -1573,7 +1971,6 @@ python -m unittest discover -s tests -t . -v
 - `test_storage.py`：SQLite 唯一键、跨次持久化、按站点计数
 - `test_mysql.py`：MySQL 标识符校验、长唯一键摘要、缺少连接配置时提前报错
 - `test_spider.py`：起本地 HTTP 服务，完整走一遍翻页 + 详情页 + 去重 + 落盘；暂停 / 停止回调
-- `test_runner.py`：命令行和界面共用的一轮抓取；条数上限、失败清单、快照，以及临时页数不写回站点配置
 - `test_fetcher.py`：重定向逐跳检查 robots、`Crawl-delay` 记录与限速、代理池轮换与 UA 池切换
 - `test_cdp.py`：浏览器路径选择、`WEBCRAWLER_BROWSER` 覆盖、启动参数与点选回调数据解析（不启动浏览器）
 - `test_cli.py`：`check` 命中 0 条 / 出错时的退出码、SQLite / MySQL 写库失败的友好提示、环境变量端口回退
@@ -1605,7 +2002,6 @@ python -m unittest discover -s tests -t . -v
 - `test_har.py`：JSON 结构推断、HAR 解析、请求头过滤、页码模板、站点生成与 CLI 写回
 - `test_advanced.py`：XPath 取值 / 容器 / 翻页、iframe / Shadow JS、附件下载与命名、熔断、请求头预设、编辑器往返
 - `test_templates.py`：模板加载 / 覆盖 / 过滤、添加与导出、导入文件、CLI 与 GUI 流程
-- `test_site_pack.py`：离线站点包导出 → 导入 → 不联网抓取、示例包、JSON 样本、路径越界与模板市场导入
 - `test_patrol_download.py`：附件并发下载与断点续传、任务巡检任务的创建 / 校验 / 命令拼装、CI 与发布工作流 YAML 结构
 - `test_experimental.py`：结构化字段（JSON-LD / meta / 微数据）、正文与 Markdown 提取、sitemap 解析与递归、sitemap 模式抓取、CLI 开关
 - `test_mysql.py`：MySQL upsert（`ON DUPLICATE KEY UPDATE`）与无唯一键回退
@@ -1637,8 +2033,8 @@ python tools\api_balance.py --proxy http://127.0.0.1:7897
 
 ## 设计说明
 
-- **界面参考**：视觉语言参考《明日方舟：终末地》的设计解析，并进一步收敛为“石墨终端 + 纸面档案”的材料制度；当前外壳是静夜底色加《流浪地球》式的屏幕字（深玄底、发丝分割、加宽方正的拉丁标识与粗黑体中文标题），亮黄只承担信号职责（主按钮、焦点、当前项、运行中）。中文标题用 Noto Sans SC Bold（缺字回退微软雅黑 UI）；拉丁标识、页面小标题与大号读数用随包的 Michroma（加宽方正，Eurostile / Microgramma 一路），小读数用 Chakra Petch SemiBold，两款都是 SIL OFL 开源字体，文件与许可证在 `assets/fonts/`，启动时只以本进程私有方式载入（不装进系统、不要管理员权限）；界面正文仍是 Noto Sans SC 或微软雅黑 UI，等宽用 Cascadia Code；文件缺失时回退到 Bahnschrift / Segoe UI / Consolas，环境变量 `CRAWLER_BUNDLED_FONTS=0` 可关掉随包字体。子窗口统一石墨标题栏。主 / 次按钮略呈胶囊，但仍是桌面工具的密度。主窗口工作区与主视觉同一套卡片节奏：智能搜索单独成行，日志工具栏收成一条，结果预览在没有数据时用居中说明，而不是空表头。动效克制且可选：设置里的「动效强度」分关闭 / 简洁（默认：数字滚动、趋势线画入、卡片悬停、连线流动）/ 丰富（再加运行中呼吸、标题带扫光、轨道卫星、抽屉滑入），关闭系统动画或「减少动效」时一律停掉；「背景」分纯色 / 点阵（默认）/ 星轨，装饰只画在页边距、卡片缝隙、标题带与流水线画布里（窗口底板与标题带用同色 Canvas 实现），卡片仍是实底，选纯色即回到原样。
-- **布局参考**：采集首页参考 [Resend](https://resend.com/) 的指标页：留白多，三张大号状态卡加一张整宽趋势，层级少，开始 / 停止始终在任务卡上。流水线参考 [Railway](https://docs.railway.com/quick-start) 的项目画布：点阵底、浮动卡片、折线连接，右侧抽屉放日志与活动；只做轻拖，不做无限缩放或节点编辑。两者都用实底加发丝描边，不模拟模糊或玻璃效果。
+- **界面参考**：视觉语言参考《明日方舟：终末地》的设计解析，并进一步收敛为“石墨终端 + 纸面档案”的材料制度；当前外壳是静夜底色加《流浪地球》式的屏幕字（深玄底、发丝分割、加宽方正的拉丁标识与粗黑体中文标题），信号红只承担信号职责（主按钮、焦点、当前项、运行中）。中文标题用 Noto Sans SC Bold（缺字回退微软雅黑 UI）；拉丁标识、页面小标题与大号读数用随包的 Michroma（加宽方正，Eurostile / Microgramma 一路），小读数用 Chakra Petch SemiBold，两款都是 SIL OFL 开源字体，文件与许可证在 `assets/fonts/`，启动时只以本进程私有方式载入（不装进系统、不要管理员权限）；界面正文仍是 Noto Sans SC 或微软雅黑 UI，等宽用 Cascadia Code；文件缺失时回退到 Bahnschrift / Segoe UI / Consolas，环境变量 `CRAWLER_BUNDLED_FONTS=0` 可关掉随包字体。子窗口统一石墨标题栏。主 / 次按钮略呈胶囊，但仍是桌面工具的密度。主窗口工作区与主视觉同一套卡片节奏：智能搜索单独成行，日志工具栏收成一条，结果预览在没有数据时用居中说明，而不是空表头。动效克制且可选：设置里的「动效强度」分关闭 / 简洁（默认：数字滚动、趋势线画入、卡片悬停、连线流动）/ 丰富（再加运行中呼吸、标题带扫光、轨道卫星），关闭系统动画或「减少动效」时一律停掉；「背景」分纯色 / 点阵（默认）/ 星轨，装饰只画在页边距、卡片缝隙、标题带与流水线画布里（窗口底板与标题带用同色 Canvas 实现），卡片仍是实底，选纯色即回到原样。
+- **布局参考**：采集首页参考 [Resend](https://resend.com/) 的指标页：留白多，三张大号状态卡加一张整宽趋势，层级少，开始 / 停止始终在任务卡上。流水线参考 [Railway](https://docs.railway.com/quick-start) 的项目画布：点阵底、浮动卡片、折线连接；抓取 / 停止统一回采集页，流水线只做结构视图与失败跳转，只做轻拖，不做无限缩放或节点编辑。两者都用实底加发丝描边，不模拟模糊或玻璃效果。
 - **设计资源**：[Ignoredone 设计导航](https://www.ignoredone.space/)（明日方舟 / 终末地美术资源、字体库、图标库、情绪板、新手教程）；只借鉴信息组织与视觉语言，不直接搬运素材
 - **为什么不用 Scrapy**：配置驱动的站点差异用不上 Scrapy 的调度器和中间件，反而增加理解成本。等需要大规模并发、分布式、失败队列时再迁移，本项目的配置结构可以平滑映射过去。
 - **为什么列表页顺序、详情页可选并发**：列表页要顺序翻页并解析下一页，逻辑简单、日志清晰；耗时大头通常是一页一页的详情请求，所以只让详情按 1–4 路并发，输出仍按列表顺序合并。每个并发线程各自按间隔请求，robots 的 `Crawl-delay` 是全局限速，不会被并发绕过。

@@ -39,6 +39,7 @@ from .theme import (
 )
 from .widgets import card, primary_button, secondary_button, section_label
 from .motion import animate_window
+from .workers import start_worker
 
 DEFAULT_TIMEOUT = 900.0  # 点选窗口最长挂 15 分钟，避免忘关后浏览器一直占着
 
@@ -510,7 +511,7 @@ class PickerDialog(tk.Toplevel):
         animate_window(self)
         self.after(120, self._poll)
 
-        threading.Thread(target=self._worker, daemon=True).start()
+        start_worker(threading.Thread(target=self._worker, daemon=True))
 
     # ----- 后台线程 -----
 
