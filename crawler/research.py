@@ -33,6 +33,12 @@ class Clip:
     row: Record
     note: str = ""
 
+    @property
+    def kind_title(self):
+        if self.row.value is not None:
+            return "数据"
+        return "文摘" if self.label == "采集文摘" else "新闻"
+
 
 @dataclass(frozen=True)
 class Snapshot:
@@ -53,12 +59,13 @@ class Change:
     percent: Optional[Decimal] = None
 
 
-def _clean(text: str) -> str:
+def _clean(text: str, *, multiline=False) -> str:
     if not isinstance(text, str) or "\x00" in text:
         raise ValueError("文字格式无效。")
     if _CREDENTIAL.search(text) or re.search(r"(?:\b[a-zA-Z]:[\\/]|\\\\[^\\]+\\)", text):
         raise ValueError("内容可能含凭据或本机路径，请先移除敏感信息。")
-    return " ".join(text.split())
+    # 正文在研究夹和 CSV 中保留段落；Markdown 输出时会再次按单行文字转义。
+    return text if multiline else " ".join(text.split())
 
 
 def _url(raw: str) -> str:
@@ -77,7 +84,7 @@ def _url(raw: str) -> str:
 def _record(row: Record) -> Record:
     value = None if row.value is None else _number(str(row.value))
     return Record(_clean(row.date), _clean(row.title), _clean(row.source), _url(row.link),
-                  value, _clean(row.unit), _clean(row.summary), _clean(row.credit))
+                  value, _clean(row.unit), _clean(row.summary, multiline=True), _clean(row.credit))
 
 
 def _checked(seq: Sequence[Record], name: str, label: str) -> None:
@@ -336,25 +343,31 @@ def _write(path: Path, lines):
 
 def export_notes(path: Path, clips: Sequence[Clip]) -> int:
     if not clips:
-        raise ValueError("先在数据或新闻页收录一条记录。")
+        raise ValueError("先在数据或文本页收录一条记录。")
     if ":" in path.name or path.is_symlink():
         raise ValueError("请选用本机普通文件名。")
     if path.suffix.lower() == ".csv":
         cells = []
         for i, c in enumerate(clips, 1):
             r = c.row
-            cells.append({"编号": i, "类型": "数据" if r.value is not None else "新闻",
+            cells.append({"编号": i, "类型": c.kind_title,
                           "资料类型": c.label, "时间": r.date, "标题或指标": r.title, "数值": r.value,
                           "单位": r.unit, "摘要": r.summary, "备注": c.note, "来源": r.source,
                           "材料": c.name, "链接": r.link, "署名或许可": r.credit})
         return export_rows(path, cells)
     data_count = sum(c.row.value is not None for c in clips)
-    lines = ["# 研究简报", "", f"数据 {data_count} 条 · 新闻 {len(clips)-data_count} 条。"
-             "下列编号对应文末来源，新闻时间为北京时间。", ""]
+    digest_count = sum(c.kind_title == "文摘" for c in clips)
+    news_count = len(clips) - data_count - digest_count
+    parts = [f"数据 {data_count} 条"]
+    if news_count or not digest_count:
+        parts.append(f"新闻 {news_count} 条")
+    if digest_count:
+        parts.append(f"文摘 {digest_count} 条")
+    lines = ["# 研究简报", "", " · ".join(parts) + "。下列编号对应文末来源，日期时间按北京时间显示。", ""]
     refs = ["## 来源与署名", ""]
     for i, clip in enumerate(clips, 1):
         r = clip.row
-        kind = "数据" if r.value is not None else "新闻"
+        kind = clip.kind_title
         lines += [f"## [{i}] {_md(r.title)}", "",
                   f"- {kind} · {_md(clip.label)} · {_md(r.date)}"]
         if r.value is not None:

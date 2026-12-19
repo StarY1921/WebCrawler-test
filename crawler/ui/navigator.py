@@ -21,10 +21,10 @@ from .discovery import DiscoveryDesk, _short
 from .phase import CORAL, DIM, SIGNAL, WAIT_MS, MotionChoice
 from .reader_board import ReaderBoard
 from .reading import ReadingSheet
-from .start_page import PANEL, SOFT, ShortcutSheet, StartPage
+from .start_page import SOFT, ShortcutSheet, StartPage
 from .station import H, K, LIGHT, MUTE, WHITE
 from .suggestions import AddressSuggestions
-from .theme import FAMILY
+from .theme import ACTION_TEXT, BORDER_STRONG, CARD, FAMILY, HEADER, INPUT_BG
 from .visual import draw_index
 from .workers import start_worker
 
@@ -42,9 +42,8 @@ class PendingImport:
 
 
 def _read_local(path, replies):
-    kind = "data" if path.suffix.lower() in (".csv", ".json") else "news"
     try:
-        replies.put((read_file(kind, path), ""))
+        replies.put((read_file("auto", path), ""))
     except ValueError as exc:
         replies.put((None, str(exc)[:160]))
     except Exception:
@@ -77,6 +76,7 @@ class ReadingTab(_Page):
     feedback: str = ""
     address_notice: str = ""
     editing: bool = False
+    online_preview: bool = False
     caret: int = 0
     selection: tuple[int, int] | None = None
 
@@ -128,8 +128,9 @@ class Navigator(BrowserShell):
 
     desk_type=ReaderDesk
 
-    def __init__(self, parent, *, workspace, still=False, **kwargs):
+    def __init__(self, parent, *, workspace, still=False, on_settings=None, **kwargs):
         self.workspace, self.still = workspace, still
+        self.on_settings = on_settings
         self.motion_choice = MotionChoice(workspace)
         self._closed = []
         self.bench = ReadingBench()
@@ -194,8 +195,8 @@ class Navigator(BrowserShell):
         bg = bg or owner["bg"]
         button = tk.Button(owner, text=text, font=("Segoe UI Symbol",-19) if icon else self._font(13),
                            bg=bg, fg=fg, activebackground=H, activeforeground=WHITE,
-                           disabledforeground="#716B6D", takefocus=1, bd=0, relief="flat",
-                           highlightthickness=1, highlightbackground=bg, highlightcolor=WHITE,
+                           disabledforeground=MUTE, takefocus=1, bd=0, relief="flat",
+                           highlightthickness=1, highlightbackground=bg, highlightcolor=CORAL,
                            padx=0 if width else 10, pady=0, width=width, cursor="hand2", command=action)
         button.bind("<Return>",lambda e:(button.invoke(),"break")[1])
         button.bind("<Enter>",lambda e:button.configure(bg=H) if button["state"]=="normal" else None)
@@ -204,7 +205,7 @@ class Navigator(BrowserShell):
 
     def _bar(self):
         self.configure(bg=K)
-        rail = self._rail = tk.Frame(self,bg="#100F10",height=40)
+        rail = self._rail = tk.Frame(self,bg=HEADER,height=40)
         rail.pack(fill="x")
         rail.pack_propagate(False)
         logo=tk.Canvas(rail,width=33,height=34,highlightthickness=0,bg=rail["bg"])
@@ -218,11 +219,14 @@ class Navigator(BrowserShell):
         self.add_tab.pack(side="left",padx=3,fill="y",pady=3)
         self.help_btn=self._button(rail,"?",self.toggle_help,width=2,icon=True)
         self.help_btn.pack(side="right",padx=(0,9),fill="y",pady=4)
+        if self.on_settings is not None:
+            self.settings_btn = self._button(rail, "设置", self.on_settings)
+            self.settings_btn.pack(side="right", fill="y", pady=4)
         self.ai_btn = self._button(rail,"AI 助手",self.ai)
         self.ai_btn.pack(side="right",padx=(0,1),fill="y",pady=4)
         self.study_btn = self._button(rail,"研究夹",self.research)
         self.study_btn.pack(side="right",fill="y",pady=4)
-        nav = self._nav = tk.Frame(self,bg=SOFT,height=52)
+        nav = self._nav = tk.Frame(self,bg=CARD,height=52)
         nav.pack(fill="x")
         nav.pack_propagate(False)
         self.nav = {}
@@ -231,29 +235,30 @@ class Navigator(BrowserShell):
             b=self.nav[key]=self._button(nav,title,action,width=3,icon=True)
             b.pack(side="left",padx=(9 if key=="back" else 0,0),fill="y",pady=6)
         # 进入采集不必先回首页，保留正在阅读的结果和标签。
-        self.collect_btn = self._button(nav, "通用采集", self.on_collect, bg=SOFT)
+        self.collect_btn = self._button(nav, "通用采集", self.on_collect, bg=CARD)
         self.collect_btn.pack(side="right", fill="y", padx=(0, 12), pady=7)
-        self.bench_btn = self._button(nav, "对读  0/2", self.show_bench, bg=SOFT)
+        self.bench_btn = self._button(nav, "对读  0/2", self.show_bench, bg=CARD)
         self.bench_btn.pack(side="right", fill="y", pady=7)
-        field = self._field = tk.Frame(nav,bg=K,highlightthickness=1,highlightbackground=DIM,highlightcolor=SIGNAL)
+        field = self._field = tk.Frame(nav,bg=INPUT_BG,highlightthickness=1,
+                                       highlightbackground=BORDER_STRONG,highlightcolor=SIGNAL)
         field.pack(side="left",padx=(8, 4),pady=7,expand=True,fill="both")
-        self.scope = tk.Label(field,text="本地资料",fg=CORAL,bg=K,font=self._font(12,True))
+        self.scope = tk.Label(field,text="本机资料",fg=CORAL,bg=INPUT_BG,font=self._font(12,True))
         self.scope.pack(side="left",padx=(11,9))
         tk.Frame(field,bg=DIM,width=1,height=18).pack(side="left",padx=(0,10))
-        self.go_btn=self._button(field,"前往",self.go,bg=SOFT,fg=WHITE)
+        self.go_btn=self._button(field,"前往",self.go,bg=SOFT,fg=CORAL)
         self.go_btn.pack(side="right",fill="y",padx=3,pady=3)
         self.clear_btn=self._button(field,"×",self.clear,width=2,icon=True)
         self.clear_btn.pack(side="right",fill="y")
         self.entry = self.top_entry = e = tk.Entry(
-            field,bg=K,fg=WHITE,font=self._font(14),textvariable=self.address,bd=0,width=6,
-            insertbackground=WHITE,selectbackground=CORAL,selectforeground=K,
+            field,bg=INPUT_BG,fg=WHITE,font=self._font(14),textvariable=self.address,bd=0,width=6,
+            insertbackground=WHITE,selectbackground=SIGNAL,selectforeground=ACTION_TEXT,
             selectborderwidth=0,highlightthickness=0)
         e.pack(side="left",fill="both",expand=True,pady=2)
-        self.hint = tk.Label(field,text="搜索本次资料，或输入完整网址",fg=MUTE,bg=K,
+        self.hint = tk.Label(field,text="搜索本次资料，或输入完整网址",fg=MUTE,bg=INPUT_BG,
                              font=self._font(13),anchor="w",cursor="xterm",padx=0)
         self.hint.bind("<Button-1>",self.focus_bar)
         e.bind("<FocusIn>",lambda _:field.configure(highlightbackground=SIGNAL))
-        e.bind("<FocusOut>",lambda _:field.configure(highlightbackground=DIM))
+        e.bind("<FocusOut>",lambda _:field.configure(highlightbackground=BORDER_STRONG))
         e.bind("<Return>", lambda event: self.suggest.submit(event))
         e.bind("<KP_Enter>", lambda event: self.suggest.submit(event))
         e.bind("<Escape>",self.discard)
@@ -268,7 +273,8 @@ class Navigator(BrowserShell):
         rail.bind("<Configure>",self._fit_tabs)
 
     def _width(self):
-        free=max(960,self._rail.winfo_width())-350
+        reserved = 402 if self.on_settings is not None else 350
+        free=max(960,self._rail.winfo_width())-reserved
         return min(198, free//max(1,len(self.tabs)))
 
     def _fit_tabs(self,*_):
@@ -333,13 +339,13 @@ class Navigator(BrowserShell):
         self.tab_controls=[]
         for p in self.tabs:
             active=p is self._current
-            bg=SOFT if active else self.tabbar["bg"]
+            bg=CARD if active else self.tabbar["bg"]
             if p not in self._tab_widgets:
                 item=tk.Frame(self.tabbar,bg=bg,width=width)
                 item.pack(side="left",padx=(0,2),fill="y")
                 item.pack_propagate(False)
                 mark=tk.Frame(item,height=2,bg=SIGNAL if active else bg)
-                mark.pack(fill="x")
+                mark.pack(side="bottom",fill="x")
                 close=self._button(item,"×",lambda page=p:self.close_tab(page),width=2)
                 close.pack(side="right",fill="y",padx=(0,3))
                 label=self._button(item,"",lambda page=p:self.show(page))
@@ -524,7 +530,7 @@ class Navigator(BrowserShell):
             self.clear_btn.pack_forget()
             self.hint.place(in_=self.entry,x=3,y=0,relheight=1,relwidth=1,width=-6)
         mode=destination(text)
-        self.scope.configure(text={"blocked":"检查网址","external":"系统浏览器"}.get(mode,"本地资料"))
+        self.scope.configure(text={"blocked":"检查网址","external":"系统浏览器"}.get(mode,"本机资料"))
         self.go_btn.configure(text={"external":"外部打开", "search":"检索"}.get(mode, "前往"))
 
     def _edited(self, editing=True):
@@ -603,7 +609,8 @@ class Navigator(BrowserShell):
 
     def _title(self,page):
         v=page.trail.current
-        title = {"home":"新标签页","search":"搜索 · "+v.query,"data":"数据趋势","news":"新闻简报"}[v.kind]
+        title = {"home": "新标签页", "search": "搜索 · " + v.query if v.query else "浏览资料",
+                 "data": "数据趋势", "news": "文摘" if v.editions and v.editions[0].is_digest else "新闻简报"}[v.kind]
         if v.selected:
             title=f"{v.selected.title} · {v.selected.date}" if v.kind=="data" else v.selected.title
         page.title = title.replace("\r"," ").replace("\n"," ")[:256]
@@ -711,6 +718,7 @@ class Navigator(BrowserShell):
             p.desk.destroy()
         p.panel=p.desk=None
         p.editing = keep_draft
+        p.online_preview = False
         if not keep_draft:
             p.address=p.trail.current.address
         p.feedback=p.address_notice=""
@@ -783,8 +791,18 @@ class Navigator(BrowserShell):
         if p not in self.tabs or not p.desk:
             return
         self._remember(ed)
-        v=Visit.document(ed,p.desk._selected)
-        p.trail.push(v)
+        v = p.trail.current
+        if ed.fetched_at and v.editions == (ed,):
+            # 同内容只刷新本次联机回执，不再增长历史、丢筛选或回到文章起始。
+            v.editions = (ed,)
+
+        else:
+            v = Visit.document(ed, p.desk._selected)
+            if p.online_preview and ed.fetched_at:
+                p.trail.nodes[p.trail.cursor] = v
+            else:
+                p.trail.push(v)
+        p.online_preview = False
         if not p.editing:
             p.address=v.address
         self._title(p)
@@ -869,6 +887,19 @@ class Navigator(BrowserShell):
         self._visit(Visit.document(edition or self.latest(kind),row),background)
         return None if background else self.active
 
+    def read_online(self, kind):
+        """仅由首页的明确点击发起；站点名称和 URL 从不取自输入数据。"""
+        if kind not in ("data", "news"):
+            return "break"
+        if self._current.pending or (self.active and self.active.busy):
+            return self._tell("正在读取，按 Esc 可停止等待。")
+        previous = next((e for e in self.sources() if e.kind == kind and e.fetched_at), self._samples[kind])
+        desk = self.open(kind, edition=previous)
+        if desk is not None:
+            self._current.online_preview = True
+            desk.fetch()
+        return "break"
+
     @staticmethod
     def _retire(p):
         job,p.pending=p.pending,None
@@ -904,16 +935,33 @@ class Navigator(BrowserShell):
         p=self._current
         if p.pending or (p.desk and p.desk.busy):
             return self._tell("正在读取资料，按 Esc 可停止等待。")
-        options = {"parent": self, "filetypes": [("表格和新闻", "*.csv *.json *.rss *.atom *.xml")]}
+        options = {"parent": self, "filetypes": [
+            ("数据、采集文摘和订阅", "*.csv *.jsonl *.json *.rss *.atom *.xml"),
+            ("采集结果与表格", "*.csv *.jsonl *.json"), ("新闻订阅", "*.rss *.atom *.xml"),
+        ]}
         if multiple:
-            paths = filedialog.askopenfilenames(title="批量打开数据或新闻（最多 5 份）", **options)
+            paths = filedialog.askopenfilenames(title="批量打开资料（最多 5 份）", **options)
         else:
-            path = filedialog.askopenfilename(title="打开本地资料", **options)
+            path = filedialog.askopenfilename(title="打开本地资料或采集结果", **options)
             paths = (path,) if path else ()
-        if not paths or p not in self.tabs:
-            return "break"
+        if paths and p is self._current and p in self.tabs:
+            self.import_paths(paths, multiple=multiple)
+        return "break"
+
+    def import_paths(self, paths, *, multiple=False):
+        """仅提交显式选择的路径。返回是否已派发；成功读取后才更新当前页与历史。"""
+        p = self._current
+        if not paths or p is None or p not in self.tabs:
+            return False
+        if p.pending or (p.desk and p.desk.busy):
+            self._tell("正在读取资料，按 Esc 可停止等待。")
+            return False
         if len(paths) > 5:
-            return self._tell("一次最多打开 5 份资料。本次未读取文件，请重新选择。")
+            self._tell("一次最多打开 5 份资料。本次未读取文件，请重新选择。")
+            return False
+        if not multiple and len(paths) != 1:
+            self._tell("一次打开多份资料请使用批量打开。")
+            return False
         self._dismiss_address(p)
         job=p.pending=PendingImport()
         p.feedback=""
@@ -930,8 +978,10 @@ class Navigator(BrowserShell):
             start_worker(threading.Thread(target=target, args=args, daemon=True))
         except RuntimeError:
             job.replies.put((None,"暂时无法启动读取，请稍后再试。"))
-        self._poll_import(p,job)
-        return "break"
+            self._poll_import(p, job)
+            return False
+        self._poll_import(p, job)
+        return True
 
     def _poll_import(self,p,job):
         job.timer=None

@@ -11,7 +11,7 @@
 1. 读 `DEVLOG.md` 的 §1 当前基线、§2 版本号规则、最近 1–2 条会话记录。
 2. 读本文件 §4 代码地图、§5 数据契约、§6 硬约束。
 3. 需要改功能时，再读 `docs/维护者手册.md` 的「架构」「扩展」「发版」三章。
-4. 动手前跑一次 `.\tools\check.ps1`，确认基线是绿的；改完再跑一次。本机默认跳过 Ruff，仍验证语法、依赖契约和测试。
+4. 动手前跑一次 `tools\check.ps1`，确认基线是绿的；改完再跑一次。
 
 ## 2. 项目一句话
 
@@ -27,9 +27,9 @@ robots.txt；只面向公开页面与用户自有登录态。
 | 项目 | 值 |
 |---|---|
 | 版本 | `1.38.5`，三处版本文件必须一致：`crawler/__init__.py`、`version_gui.txt`、`installer.iss` |
-| 测试 | 1,150 个离线测试（Windows 启用 Tk，含本地 HTTP 端到端）；独立冻结回归 310 个，与前者有重叠 |
-| 静态检查 | 本机默认编译语法与 import-linter；CI 继续执行 Ruff（`select = ["E4","E7","E9","F"]`，行宽 120） |
-| 成品 | `WebCrawler/00 启动寻据（最新版）.lnk` → `Glass/WebCrawler-Glass.exe`；含原运行库 43,915,915 字节，不含个人数据 |
+| 测试 | 本机试用版：1,191 个源码测试，419 个冻结模块独立检查，有重叠 |
+| 静态检查 | 本机编译与 import-linter；CI 仍按既有规则执行 Ruff |
+| 成品 | 试用入口 `寻据试用/WebCrawler-Glass.exe`，43,937,777 字节（程序与运行库、许可）；原正式快捷方式与原运行库未替换 |
 | 体检 | `docs/health-check.md` 历史基线 42/42 项通过；新版验收见 [资料工作台](docs/资料工作台.md) |
 | 运行环境 | Python 3.9+（CI 用 3.12）；Windows 11 为主要验证环境 |
 
@@ -69,6 +69,9 @@ config.py → fetcher.py（+ cdp.py）→ parser.py → spider.py → pipeline.p
 | `crawler/cli.py` | `run/list/check/retry/login/refresh/cookies/accounts/tasks/api/config/har/probe/templates/check-config/llm-query/dedupe/search/suggest` | 命令行 |
 | `crawler/llm_client/` | OpenAI 兼容客户端层：配置、缓存、限流、重试、熔断、指标、抽取 / 分类 / 打分 / 改写 / 语义去重 / 规则建议与爬虫钩子 | LLM 能力 |
 | `crawler/ui/navigator.py` / `start_page.py` / `suggestions.py` | 标签、草稿、联想、检索范围、批量导入 | 首页与检索 |
+| `crawler/capture_import.py` / `discovery.py` | 本机表格和 JSONL 严格识别，文摘映射，指标和时间字段判定 | 文件读回 |
+| `crawler/ui/app.py` / `ui/text_flow.py` | 本轮采集交接、长行显示与选区复制 | 采集与阅读 |
+| `tests/test_capture_import.py` / `test_start_workspace.py` / `test_collector_bridge.py` | 采集、查找、对读、回退和拒绝错误输入 | 新增回归 |
 | `crawler/ui/reader_board.py` / `ui/reading.py` | 原始记录、趋势、新闻与 A/B 并读视图 | 阅读界面 |
 | `crawler/reading.py` / `research.py` | 两条快照、口径判定、导出及研究夹 | 证据与持久化 |
 | `crawler/ui/workers.py` | Tk 回收与线程派发边界 | 后台工作与关闭 |
@@ -76,7 +79,7 @@ config.py → fetcher.py（+ cdp.py）→ parser.py → spider.py → pipeline.p
 | `crawler/ui/app.py` + `ui/panels/` | 窗口装配与各面板（mixin）、本地检索 / 去重 / 规则建议 / AI 能力总览窗口；只调内核 API | 界面行为 |
 | `crawler/ui/editor.py` / `picker.py` | 站点表单、浏览器点选 | 配置编辑体验 |
 | `launcher_gui.py` | 统一入口：默认 GUI，`--cli` 走命令行，`--smoke` 自检 | 启动逻辑 |
-| `tools/check.ps1` | compileall + import-linter + 全量测试；本机 Ruff 须显式启用 | 日常检查 |
+| `tools/check.ps1` | compileall + import-linter + 全量测试；Ruff 默认跳过 | 日常检查 |
 | `tools/clean.ps1` | 清理 `.tmp`、`__pycache__`、ruff / pytest 缓存 | 工作区减负 |
 | `tools/health_check.py` | 打包版、干净目录、预设、登录、实验功能的系统体检 | 发版前 |
 | `build_exe.ps1` / `installer.iss` | PyInstaller 打包（含裁剪排除表与 `--optimize 1`）/ 可选安装包 | 发版 |
@@ -144,7 +147,8 @@ powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
 
 ## 9. 已知坑
 
-- **本机 Ruff（2026-12-15）**：Windows 事件确认 `ruff.exe` 产生过 `0xc0000142`，不是寻据程序的报错。日常检查不要单独运行 `ruff.exe`、`python -m ruff`，也不要传 `-RunRuff`。本机工具在单独维护、确认恢复后才显式启用 `.\tools\check.ps1 -RunRuff`。语法、import-linter、测试照常。CI 的 Ruff 检查保持开启。
+- **本机 Ruff**：Windows 曾记录 `ruff.exe` 产生 `0xc0000142`。本机默认检查不会运行它；不可单独运行 Ruff 或传 `-RunRuff`，除非另行确认本机工具已恢复。语法、架构与测试照常，CI 不受影响。
+
 - **PowerShell 5.1**：不支持 `&&` / 三元 / 空合并；用 `;` 和 `if/else`。脚本保存为
   UTF-8 with BOM，否则英文系统上 PS 5.1 解析中文会出错。
 - **PyInstaller onefile**：解压到 `%TEMP%`。若 `.venv` 的 python.exe 带 Low 完整性标签，

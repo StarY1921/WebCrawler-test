@@ -1,39 +1,26 @@
-"""寻据工程终端：本地绘制设备面板，不改原生系统窗口与桌面设置。"""
+"""资料浏览器共享外观。保留旧开发回放的控件接口，不改变系统设置。"""
 from __future__ import annotations
 
 import tkinter as tk
 
-from .theme import apply_dark_titlebar
-from .visual import CORAL, SIGNAL, SELECT, draw_index
+from .theme import (
+    ACTION_HOVER, ACTION_TEXT, BG, BORDER, BORDER_STRONG, CARD, CARD_2, CARD_HOVER,
+    ERROR, ERROR_BG, FAINT, GRAPH, HEADER, MUTED, PRESS_BG, TEXT, apply_dark_titlebar,
+)
+from .visual import CORAL, SIGNAL, SELECT, draw_index, icon_tone
 
-# 资料阅读、研究夹、记录助手与采集共用中性底色。红只用于焦点和当前选择。
-PAGE = "#111011"
-PAPER = "#1C1A1D"
-INK = "#F5F3F1"
-QUIET = "#B7B3B6"
-LINE = "#60575B"
-SIGNAL_HOVER = CORAL
-SIGNAL_TEXT = "#0A0A0C"
-DARK = "#151416"
-TAB = "#323033"
-LIGHT = "#E1DFE1"
-ACCENT = CORAL
-APRICOT = "#E2DCDB"
-PEACH = "#44242A"
-STAMP = "#3C363A"
-GOLD = "#E7E5E3"
-PLUM = "#3F373C"
-ALLOY = "#CAC5C6"
-ENGRAVE = "#393337"
-BED = "#211F22"
-PORTAL = "#181719"
-PORTAL_HOVER = "#30292B"
-FOCUS = CORAL
+# 这组别名仍由阅读、研究夹、记录助手共用。
+PAGE, PAPER, INK, QUIET, LINE = BG, CARD, TEXT, FAINT, BORDER
+DARK, TAB, LIGHT = HEADER, CARD, MUTED
+SIGNAL_HOVER, SIGNAL_TEXT, ACCENT = ACTION_HOVER, ACTION_TEXT, CORAL
+APRICOT, PEACH, STAMP, GOLD, PLUM = GRAPH, CARD_HOVER, CARD_2, CORAL, CARD_HOVER
+ALLOY, ENGRAVE, BED = CARD_2, FAINT, BG
+PORTAL, PORTAL_HOVER, FOCUS = CARD, CARD_HOVER, CORAL
 
 
 def dress_caption(window):
     """只覆盖本窗口的系统色值，不替换标题栏、系统命令或命中区域。"""
-    window.caption_palette = (DARK, "#514649", INK)
+    window.caption_palette = (DARK, BORDER_STRONG, INK)
     apply_dark_titlebar(window)
 
 
@@ -61,16 +48,16 @@ class Chassis(tk.Canvas):
         w, h = event.width, event.height
         self.delete("all")
         for x, s in ((0, 1), (w-1, -1)):
-            self.create_rectangle(x, 0, x+27*s, h, width=0, fill="#181F24")
-            self.create_line(x+27*s, 0, x+27*s, h, fill="#0C1013", width=2)
-            self.create_line(x+29*s, 0, x+29*s, h, fill="#334046")
+            self.create_rectangle(x, 0, x+27*s, h, width=0, fill=icon_tone("#181F24"))
+            self.create_line(x+27*s, 0, x+27*s, h, fill=icon_tone("#0C1013"), width=2)
+            self.create_line(x+29*s, 0, x+29*s, h, fill=icon_tone("#334046"))
             for y in (27, h-27):
                 cx = x+13*s
-                self.create_oval(cx-4, y-4, cx+4, y+4, fill="#0C1013", outline="#414D52")
-                self.create_line(cx-2, y+1, cx+2, y-1, fill="#627077")
+                self.create_oval(cx-4, y-4, cx+4, y+4, fill=icon_tone("#0C1013"), outline=icon_tone("#414D52"))
+                self.create_line(cx-2, y+1, cx+2, y-1, fill=icon_tone("#627077"))
             for y in (64, h-111):
                 for i in range(8):
-                    self.create_line(x+8*s, y+6*i, x+19*s, y+6*i, fill="#090D0F", width=2)
+                    self.create_line(x+8*s, y+6*i, x+19*s, y+6*i, fill=icon_tone("#090D0F"), width=2)
 
 
 class InstrumentPlate(tk.Canvas):
@@ -101,22 +88,22 @@ class InstrumentPlate(tk.Canvas):
             return
         self.delete("all")
         for x in (14, w-15):
-            self.create_oval(x-5, 9, x+5, 19, fill="#979F9F", outline="#E2E7E7")
-            self.create_oval(x-4, 9, x+4, 17, fill="#778282", outline="#5A6469")
-            self.create_line(x-2, 15, x+3, 11, fill="#354144", width=2)
+            self.create_oval(x-5, 9, x+5, 19, fill=icon_tone("#979F9F"), outline=icon_tone("#E2E7E7"))
+            self.create_oval(x-4, 9, x+4, 17, fill=icon_tone("#778282"), outline=icon_tone("#5A6469"))
+            self.create_line(x-2, 15, x+3, 11, fill=icon_tone("#354144"), width=2)
         left, top = 32, 17
         self.create_text(left+1, top, text="XUNJU   /   RESEARCH TERMINAL", anchor="nw",
                          font=self.legend, fill=ENGRAVE)
-        self.create_text(left, h-15, text="资料检索终端", anchor="sw", font=self.heading, fill=PAGE)
+        self.create_text(left, h-15, text="资料检索终端", anchor="sw", font=self.heading, fill=INK, tags="masthead")
         # 嵌入式读数窗：两项各有明确口径。边框模拟机壳内缘，不是按钮。
         width = max(277, self.value.measure("本机资料")+self.label.measure("已开标签")+154)
         x1, x2 = w-31-width, w-31
         cy = h//2 + 1
         half = max(30, (self.value.metrics("linespace")+self.label.metrics("linespace"))//2+6)
         y1, y2 = cy-half, cy+half
-        self.create_rectangle(x1-2, y1-2, x2+2, y2+2, fill="#586165", outline="#8A9597")
-        self.create_line(x1-2, y2+3, x2+3, y2+3, x2+3, y1-2, fill="#EDF0EF")
-        self.create_rectangle(x1, y1, x2, y2, fill=PAGE, outline="#05090B")
+        self.create_rectangle(x1-2, y1-2, x2+2, y2+2, fill=icon_tone("#586165"), outline=icon_tone("#8A9597"))
+        self.create_line(x1-2, y2+3, x2+3, y2+3, x2+3, y1-2, fill=icon_tone("#EDF0EF"))
+        self.create_rectangle(x1, y1, x2, y2, fill=PAGE, outline=icon_tone("#05090B"))
         split = (x1+x2)//2
         self.create_line(split, y1+10, split, y2-10, fill=LINE)
         for x, label, text, face, tag in (
@@ -128,9 +115,9 @@ class InstrumentPlate(tk.Canvas):
         # 同一安装面上的散热槽，窄时先让给文字。
         if x1 - (left+self.heading.measure("资料检索终端")) > 210:
             for x in range(x1-124, x1-35, 8):
-                self.create_line(x+1, cy-12, x+1, cy+14, fill="#F1F2EC", width=4)
-                self.create_line(x, cy-13, x, cy+13, fill="#596468", width=4)
-                self.create_line(x, cy-13, x, cy+11, fill="#343F42", width=2)
+                self.create_line(x+1, cy-12, x+1, cy+14, fill=icon_tone("#F1F2EC"), width=4)
+                self.create_line(x, cy-13, x, cy+13, fill=icon_tone("#596468"), width=4)
+                self.create_line(x, cy-13, x, cy+11, fill=icon_tone("#343F42"), width=2)
 
 
 def heading_mark(parent):
@@ -204,29 +191,30 @@ class IndexTile(tk.Canvas):
         self.delete("all")
         fill = PORTAL_HOVER if self._hot or self._focus else PORTAL
         if self._hot and self._held:
-            fill = "#36464D"
+            fill = PRESS_BG
         x = 22
         # 两个模块共用机框比例，只有数据区的内容不同。标题先给来源/示例性质。
-        rim = FOCUS if self._focus or self._hot else "#849097"
+        rim = FOCUS if self._focus or self._hot else BORDER_STRONG
         k = 11
         self.create_polygon(1, 1, w-k, 1, w-2, k, w-2, h-2, k, h-2, 1, h-k,
-                            fill=fill, outline=rim, width=2 if self._hot or self._focus else 1)
+                            fill=fill, outline=rim, width=2 if self._hot or self._focus else 1, tags="tile-body")
         header = 16 + self.head.metrics("linespace")//2
         self.create_polygon(2, 2, w-k, 2, w-3, k, w-3, header+20, 2, header+20, width=0,
-                            fill="#39474E" if self._hot else "#29343B")
-        self.create_line(2, header+20, w-2, header+20, fill="#526069")
-        self.create_text(x, header+1, anchor="w", text=self.channel, font=badge_font(16), fill=LIGHT)
-        self.create_line(x+29, header-8, x+29, header+9, fill="#73838C")
-        self.create_text(x+42, header, anchor="w", text=self.title, font=self.head, fill=INK)
-        self.create_text(w-x, header, anchor="e", text=self.origin, font=self.small, fill=LIGHT)
-        self.create_text(x, round(h*.565), anchor="w", text=self.readout, font=self.large, fill=INK)
-        self.create_text(x, h-17, anchor="sw", text=self.caption, font=self.small, fill=LIGHT)
+                            fill=PRESS_BG if self._held else CARD_HOVER if self._hot or self._focus else HEADER,
+                            tags="tile-header")
+        self.create_line(2, header+20, w-2, header+20, fill=BORDER_STRONG)
+        self.create_text(x, header+1, anchor="w", text=self.channel, font=badge_font(16), fill=LIGHT, tags="tile-header-text")
+        self.create_line(x+29, header-8, x+29, header+9, fill=BORDER_STRONG)
+        self.create_text(x+42, header, anchor="w", text=self.title, font=self.head, fill=INK, tags="tile-header-text")
+        self.create_text(w-x, header, anchor="e", text=self.origin, font=self.small, fill=LIGHT, tags="tile-header-text")
+        self.create_text(x, round(h*.565), anchor="w", text=self.readout, font=self.large, fill=INK, tags="tile-body-text")
+        self.create_text(x, h-17, anchor="sw", text=self.caption, font=self.small, fill=LIGHT, tags="tile-body-text")
         if self.points:
             self._trend(w, h, header)
         if self._hot:
             self.create_line(w-51, h-6, w-6, h-6, w-6, h-23, fill=SIGNAL, width=2)
         if self._focus:
-            self.create_line(6, h-22, 6, 6, w-25, 6, width=3, fill=FOCUS)
+            self.create_line(6, h-22, 6, 6, w-25, 6, width=3, fill=FOCUS, tags="tile-focus")
 
     def _trend(self, w, h, header):
         lo, hi = min(self.points), max(self.points)
@@ -240,7 +228,7 @@ class IndexTile(tk.Canvas):
         n = max(1, len(self.points)-1)
         coords = [(start+i*(end-start)/n, bottom-(bottom-top)*float(v-lo)/span)
                   for i, v in enumerate(self.points)]
-        self.create_line(start, bottom+4, end, bottom+4, fill="#565963", dash=(3, 4))
+        self.create_line(start, bottom+4, end, bottom+4, fill=icon_tone("#565963"), dash=(3, 4))
         if n > 1:
             self.create_line(*coords, fill=APRICOT, width=2)
         tx, ty = coords[-1]
@@ -252,7 +240,7 @@ class IndexTile(tk.Canvas):
 class Meter(tk.Canvas):
     """卡片的实际占比；文字、数值与键盘操作不依赖这条图形。"""
     def __init__(self, parent, ink):
-        super().__init__(parent, bg="#3A3D43", bd=0, width=1, height=3, highlightthickness=0)
+        super().__init__(parent, bg=BORDER, bd=0, width=1, height=3, highlightthickness=0)
         self.ink = ink
         self.fraction = 0
         self.place(relx=0, rely=1, y=-3, relwidth=1)
@@ -315,10 +303,10 @@ class RailGlyph(tk.Canvas):
         fill = self._fill
         ink = self._ink
         if self._pressed and self._hover:
-            fill, ink = (PLUM, INK) if self._add else ("#AC3749", INK)
+            fill, ink = (PLUM, INK) if self._add else (ERROR, ACTION_TEXT)
         elif self._hover or self._focus:
-            fill, ink = (PLUM, INK) if self._add else ("#FFD5BF", "#742237")
-        ring = ("#8D2C40" if fill == "#FFD5BF" else APRICOT) if self._focus else fill
+            fill, ink = (PLUM, INK) if self._add else (ERROR_BG, ERROR)
+        ring = (ERROR if fill == ERROR_BG else ACCENT) if self._focus else fill
         self.create_polygon(3, 3, self._size-8, 3, self._size-3, 8, self._size-3,
                             self._size-3, 3, self._size-3, fill=fill, outline=ring, width=2)
         for dx, dy in (((r, 0), (0, r)) if self._add else ((r, r), (r, -r))):
@@ -333,10 +321,10 @@ class PageTab(tk.Canvas):
         h = max(glyph_size+8, face.metrics("linespace")+15)
         super().__init__(parent, width=w, height=h, bd=0, highlightthickness=0,
                          takefocus=1, bg=DARK, cursor="hand2")
-        self._normal = TAB if selected else "#1C242A"
-        self._hover = "#3A484F" if selected else "#303D44"
+        self._normal = TAB if selected else HEADER
+        self._hover = CARD_HOVER if selected else CARD_2
         self._edge = self.create_polygon(0, 0, w-9, 0, w, 9, w, h, 0, h, fill=self._normal, width=0)
-        self.create_line(0, h, 0, 0, w-10, 0, w-1, 9, fill="#77858A" if selected else "#35424A", width=2)
+        self.create_line(0, h, 0, 0, w-10, 0, w-1, 9, fill=BORDER_STRONG if selected else BORDER, width=2)
         self._ring = self.create_line(5, h-4, w-5, h-4, fill="", width=2)
         if selected:
             self.create_line(0, 2, w-13, 2, fill=SIGNAL, width=3)

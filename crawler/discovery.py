@@ -5,7 +5,10 @@ import csv
 import io
 import json
 import re
-from dataclasses import dataclass, replace
+import socket
+import ssl
+import threading
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -32,6 +35,14 @@ _FEEDS = {
     "data": ("api.worldbank.org", "/v2/country/CHN/indicator/SP.POP.TOTL?format=json&per_page=100"),
     "news": ("www.info.gov.hk", "/gia/rss/general_zh.xml"),
 }
+
+
+_FEED_LOCKS = {kind: threading.Lock() for kind in _FEEDS}
+_FEED_TITLES = {"data": "世行数据", "news": "香港公报"}
+
+
+def official_label(kind: str) -> str:
+    return _FEED_TITLES[kind]
 
 
 @dataclass(frozen=True)
@@ -80,6 +91,20 @@ class Edition:
     name: str
     rows: tuple[Record, ...]
     removed: int = 0
+    fetched_at: str = field(default="", compare=False)
+    payload_bytes: int = field(default=0, compare=False)
+
+    @property
+    def fetch_receipt(self) -> str:
+        if not self.fetched_at:
+            return ""
+        size = f"{self.payload_bytes:,} B" if self.payload_bytes < 1024 else f"{self.payload_bytes / 1024:.1f} KiB"
+        return f"上次在线读取 {self.fetched_at}（北京时间） · {len(self.rows):,} 条 / {size} · 未写入磁盘"
+
+    @property
+    def is_digest(self) -> bool:
+        """沿用文本阅读器，不把采集结果当作已核实的新闻订阅。"""
+        return self.kind == "news" and self.label == "采集文摘"
 
     def world_bank_population(self, row: Record) -> bool:
         """来源名可由文件自填；只有程序的官方预设和随附快照才展示固定指标与许可。"""
@@ -358,35 +383,83 @@ def parse_news(raw: bytes, name: str, *, official: bool = False) -> Edition:
 def read_file(kind: str, path: Path) -> Edition:
     if str(path).startswith(("\\\\", "//")):
         raise ValueError("请选择本机文件。")
-    extensions = {"data": (".csv", ".json"), "news": (".xml", ".rss", ".atom")}
-    if path.suffix.lower() not in extensions.get(kind, ()):
-        raise ValueError("数据支持 CSV、JSON；新闻支持 RSS、Atom 或 XML。")
+    tables = (".csv", ".json", ".jsonl")
+    feeds = (".xml", ".rss", ".atom")
+    suffix = path.suffix.lower()
+    extensions = {"data": tables, "news": feeds, "auto": tables + feeds}
+    if suffix not in extensions.get(kind, ()):
+        raise ValueError("请选择 CSV、JSON、JSONL 或 RSS / Atom 订阅。")
     if not path.is_file():
         raise ValueError("文件不可用，请重新选择。")
     with path.open("rb") as stream:
         raw = stream.read(MAX_BYTES + 1)
-    return parse_data(raw, path.name) if kind == "data" else parse_news(raw, path.name)
+    if suffix in feeds:
+        return parse_news(raw, path.name)
+    if kind == "auto" or suffix == ".jsonl":
+        from .capture_import import parse_table
+        return parse_table(raw, path.name, only_data=kind == "data")
+    return parse_data(raw, path.name)
 
 
-def fetch_official(kind: str) -> Edition:
-    """只读官方发布接口；不使用站点配置、Cookie、代理、重试和重定向。"""
-    if kind not in _FEEDS:
-        raise ValueError("只支持预设公开来源。")
-    host, route = _FEEDS[kind]
+def _http_failure(status: int) -> str:
+    if 300 <= status < 400:
+        return f"来源要求跳转（HTTP {status}），未跟随。"
+    if status in (401, 403, 451):
+        return f"来源拒绝访问（HTTP {status}），未发送账号信息。"
+    if status == 429:
+        return "来源请求过多（HTTP 429），请稍后手动重试。"
+    if 500 <= status < 600:
+        return f"来源暂时不可用（HTTP {status}），请稍后手动重试。"
+    return f"来源未返回资料（HTTP {status}），请稍后重试或导入本地文件。"
+
+
+def _download(host: str, route: str) -> bytes:
+    # 正常 TLS 校验；不跟随 Location，不使用站点配置、Cookie、代理或自动重试。
     conn = HTTPSConnection(host, timeout=8)
     try:
         conn.request("GET", route, headers={"User-Agent": "Xunju-Desktop/1.0", "Accept-Encoding": "identity"})
         response = conn.getresponse()
         if response.status != 200:
-            raise ValueError(f"来源返回 HTTP {response.status}，没有跳转或重试。")
-        raw = response.read(MAX_BYTES + 1)
-    except (HTTPException, OSError):
-        raise ValueError("暂时连不上公开来源，可稍后重试或导入本地文件。") from None
+            raise ValueError(_http_failure(response.status))
+        return response.read(MAX_BYTES + 1)
+    except socket.gaierror:
+        raise ValueError("域名解析失败，请检查网络或 DNS 设置。") from None
+    except ssl.SSLCertVerificationError:
+        raise ValueError("证书校验失败。请检查系统时间或联系网络管理员。") from None
+    except ssl.SSLError:
+        raise ValueError("HTTPS 协商失败，请检查网络设置。") from None
+    except TimeoutError:
+        raise ValueError("连接超时。稍后重试，或用 Ctrl+O 导入本地文件。") from None
+    except HTTPException:
+        raise ValueError("连接中断或服务响应不完整，请稍后重试。") from None
+    except OSError:
+        raise ValueError("无法直接连接来源，请检查网络或导入本地文件。") from None
     finally:
         conn.close()
-    if kind == "data":
-        return parse_data(raw, "population.json", official=True)
-    return parse_news(raw, "general_zh.xml", official=True)
+
+
+def fetch_official(kind: str) -> Edition:
+    """一次只读 HTTPS 请求；同一来源上一次尚未结束时不重复启动。"""
+    if kind not in _FEEDS:
+        raise ValueError("只支持预设公开来源。")
+    lock = _FEED_LOCKS[kind]
+    if not lock.acquire(blocking=False):
+        raise ValueError("同一来源的上次请求尚未结束，请稍后再试。")
+    try:
+        raw = _download(*_FEEDS[kind])
+    finally:
+        lock.release()
+    if len(raw) > MAX_BYTES:
+        raise ValueError("来源响应超过 2 MiB，本次未载入。")
+    if not raw.strip():
+        raise ValueError("来源返回空内容，本次未载入。")
+    try:
+        ed = (parse_data(raw, "population.json", official=True) if kind == "data"
+              else parse_news(raw, "general_zh.xml", official=True))
+    except ValueError:
+        # 例如登录提示页返回 200；不把站点响应正文、凭据或本机细节回显到界面。
+        raise ValueError("响应内容不符合此来源的格式，本次未载入。") from None
+    return replace(ed, fetched_at=datetime.now(_ZONE).strftime("%Y-%m-%d %H:%M"), payload_bytes=len(raw))
 
 
 def export_csv(path: Path, rows: Sequence[Record]) -> int:

@@ -1017,13 +1017,15 @@ class TypographyTest(unittest.TestCase):
             self.assertEqual(font[0], theme.TECH_WIDE)
         self.assertGreater(theme.FONT_METRIC[1], theme.FONT_NUMBER[1])
 
-    def test_wide_face_rescales_when_michroma_is_missing(self):
+    def test_number_font_keeps_requested_size_with_system_fallback(self):
         from crawler.ui import theme
 
-        with mock.patch.object(theme, "TECH_WIDE", "Segoe UI"):
-            self.assertEqual(theme._wide(10), ["Segoe UI", 13])
-        with mock.patch.object(theme, "TECH_WIDE", "Michroma"):
-            self.assertEqual(theme._wide(10), ["Michroma", 10])
+        self.assertEqual(theme.TECH_WIDE, theme.DIN_BOLD)
+        self.assertNotIn(theme.TECH_WIDE, ("Michroma", "Chakra Petch SemiBold"))
+        for family in ("Segoe UI", "Bahnschrift"):
+            with self.subTest(family=family), mock.patch.object(theme, "TECH_WIDE", family):
+                self.assertEqual(theme._wide(10), [family, 10, "bold"])
+                self.assertEqual(theme._wide(20), [family, 20, "bold"])
 
 
 class EffectsAndBackdropTest(unittest.TestCase):

@@ -222,9 +222,9 @@ class DiscoveryUiTest(unittest.TestCase):
         self.assertNotIn(first, browser.tabs)
         self.assertFalse(self.root.overrideredirect())
         self.app._switch_view("collect")
-        self.assertEqual(self.root.title(), "寻据 · 通用采集 | 工程终端")
+        self.assertEqual(self.root.title(), "寻据 · 通用采集 | 晴册")
         self.app.show_discovery()
-        self.assertEqual(self.root.title(), "寻据 · 资料浏览器 | 工程终端")
+        self.assertEqual(self.root.title(), "寻据 · 资料浏览器 | 晴册")
 
     def test_panel_counter_follows_nonactive_tab_close(self):
         b = self.b
@@ -244,6 +244,8 @@ class DiscoveryUiTest(unittest.TestCase):
 
     def test_terminal_home_only_has_one_input(self):
         import tkinter as tk
+        from crawler.ui.sunset import SIGNAL
+        from tests.test_qingce_theme import contrast
 
         b = self.b
         b.new_tab()
@@ -255,7 +257,10 @@ class DiscoveryUiTest(unittest.TestCase):
 
         self.assertFalse(b._field.winfo_manager())
         self.assertEqual([c for c in visible_controls(b) if isinstance(c, tk.Entry)], [b.home_entry])
-        self.assertEqual(b.home_entry["selectbackground"], "#FF514D")
+        entry = b.home_entry
+        self.assertEqual(entry["selectbackground"], SIGNAL)
+        self.assertNotEqual(entry["selectbackground"], entry["bg"])
+        self.assertGreaterEqual(contrast(entry["selectforeground"], entry["selectbackground"]), 4.5)
         b.show(b.tabs[0])
         self.assertIsNone(b.plate)
         self.assertIs(b.entry, b.top_entry)
@@ -311,36 +316,57 @@ class DiscoveryUiTest(unittest.TestCase):
 
     def test_palette_foreground_contrast(self):
         from crawler.ui import sunset as colors
-
-        def luminance(color):
-            def linear(v):
-                return v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4
-            channels = [linear(int(color[i:i+2], 16)/255) for i in (1, 3, 5)]
-            return sum(v*w for v, w in zip(channels, (.2126, .7152, .0722)))
+        from tests.test_qingce_theme import contrast
 
         combinations = [(colors.INK, colors.PAGE), (colors.QUIET, colors.PAGE),
                         (colors.INK, colors.PAPER), (colors.QUIET, colors.PAPER),
-                        (colors.LIGHT, colors.TAB), (colors.APRICOT, colors.DARK)]
+                        (colors.LIGHT, colors.TAB), (colors.APRICOT, colors.DARK),
+                        (colors.SIGNAL_TEXT, colors.SIGNAL), (colors.ENGRAVE, colors.ALLOY),
+                        (colors.INK, colors.SELECT), (colors.ACCENT, colors.SELECT)]
         for control in (self.b.ai_btn, self.b.clear_btn, self.d.export_btn, self.d.fetch_btn):
             combinations.extend([(control.ink, control.normal), (control.ink, control.hover)])
-        combinations.extend([
-            (colors.SIGNAL_TEXT, colors.SIGNAL), (colors.PAGE, colors.ALLOY),
-            (colors.ENGRAVE, colors.ALLOY), (colors.INK, colors.PORTAL),
-            (colors.LIGHT, colors.PORTAL_HOVER), (colors.FOCUS, colors.PORTAL_HOVER),
-            (colors.LIGHT, "#39474E"), (colors.INK, colors.SELECT), (colors.ACCENT, colors.SELECT),
-        ])
-        for foreground, background in combinations:
-            light, dark = sorted((luminance(foreground), luminance(background)), reverse=True)
-            self.assertGreaterEqual((light+.05)/(dark+.05), 4.5, (foreground, background))
+        self.root.geometry("1100x840+6000+8000")
+        self.root.attributes("-alpha", 0.)
+        self.root.deiconify()
+        self.b.new_tab()
+        self.root.update()
+        plate = self.b.plate
+        combinations.append((plate.itemcget("masthead", "fill"), plate["bg"]))
+        for tile in self.b.shortcuts:
+            for hot, focused, held in ((False, False, False), (True, False, False),
+                                       (True, False, True), (False, True, False)):
+                tile._hot, tile._focus, tile._held = hot, focused, held
+                tile._draw()
+                for surface in ("tile-header", "tile-body"):
+                    bg = tile.itemcget(surface, "fill")
+                    labels = tile.find_withtag(surface+"-text")
+                    self.assertTrue(labels, (surface, hot, focused, held))
+                    for label in labels:
+                        combinations.append((tile.itemcget(label, "fill"), bg))
+                if focused:
+                    self.assertTrue(tile.find_withtag("tile-focus"))
+                    self.assertGreaterEqual(contrast(tile.itemcget("tile-focus", "fill"),
+                                                     tile.itemcget("tile-body", "fill")), 3)
+        for fg, bg in combinations:
+            with self.subTest(foreground=fg, background=bg):
+                self.assertGreaterEqual(contrast(fg, bg), 4.5)
 
     def test_action_and_feedback_keep_focus_readable(self):
-        from crawler.ui.sunset import INK, LIGHT, PAGE, SIGNAL
+        from crawler.ui.sunset import LIGHT, PAGE, SIGNAL, SIGNAL_HOVER
+        from crawler.ui.theme import ERROR
+        from tests.test_qingce_theme import contrast
+
         button = self.d.fetch_btn
         button._show("_focused", True)
         button._show("_hot", True)
-        self.assertEqual(button["bg"], INK)
+        self.assertEqual(button["bg"], SIGNAL_HOVER)
+        self.assertNotEqual(button["bg"], SIGNAL)
+        self.assertGreaterEqual(contrast(button["fg"], button["bg"]), 4.5)
+        self.assertGreaterEqual(contrast(button["highlightcolor"], button["bg"]), 3)
         button.enable(False)
         self.assertEqual(button["bg"], PAGE)
+        self.assertEqual(str(button["takefocus"]), "0")
+        self.assertGreaterEqual(contrast(button["disabledforeground"], button["bg"]), 4.5)
         button._show("_focused", False)
         button._show("_hot", False)
         button.enable(True)
@@ -348,7 +374,8 @@ class DiscoveryUiTest(unittest.TestCase):
         self.d._tell("已读取 6 条。")
         self.assertEqual(self.d.info["fg"], LIGHT)
         self.d._tell("读取失败", error=True)
-        self.assertNotEqual(self.d.info["fg"], LIGHT)
+        self.assertEqual(self.d.info["fg"], ERROR)
+        self.assertGreaterEqual(contrast(self.d.info["fg"], self.d.info["bg"]), 4.5)
 
     def test_station_preview_switch_and_detach(self):
         from crawler.ui.station import Station

@@ -1,24 +1,4 @@
-"""界面主题：颜色、字体、ttk 样式和素材定位集中在这里。
-
-视觉分两层材料：
-
-* **石墨终端**——顶栏、工作台、日志、结果表格、本次运行面板，负责「正在发生的事」；
-* **纸面档案**——当前站点、站点库、历史，负责「已经记录的事」。
-
-气质参照 Penumbra：把界面当成安静的夜空——深石黑表面、发丝分割线、
-柔和的正文光。展示与章节标题走衬线，表单和密排界面走无衬线。
-信号红只承担唯一信号：主操作、当前页签/索引、运行中、焦点与选中，
-不再铺成身份色。章节竖条、编号和普通说明回到柔白或冷灰。
-字体取《流浪地球》式的工业科幻界面感：拉丁字母和数字走加宽的方正体
-（Michroma，Eurostile / Microgramma 一路），读数用 Chakra Petch；中文标题
-改成粗黑体（Noto Sans SC Bold），正文仍是 Noto Sans SC / Segoe UI Variable，
-日志仍用 Cascadia Code。两款拉丁字体是 SIL OFL 开源字体，随 assets/fonts/
-一起分发，用 Windows 的 AddFontResourceEx 按进程私有方式载入，不装进系统；
-缺字或载入失败时退回 Bahnschrift / Segoe UI，界面照常可用。几何上卡片约
-6px 圆角，主按钮接近胶囊，不用大面积阴影或故障色条。
-
-改主题只需要动这个文件；控件代码只引用名字，不写死色值。
-"""
+"""资料工作台的晴册、夜航配色及共用字体、控件、原生标题栏。"""
 
 from __future__ import annotations
 
@@ -29,147 +9,112 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Optional
 
-# 主题变体在进程启动时定稿（launcher 从 settings.json 读出来写进环境变量）。
-# 两套主题都使用中性石墨底；信号红只承担信号色，不铺大面积。
-THEME_VARIANT = os.environ.get("CRAWLER_THEME", "orbital").strip().lower()
+from ..appearance import DARK_THEME, THEME_ENV, active_theme
+
+# Tk 控件与自绘图元使用同一配色。下次载入 GUI 时才取新设置，不重建存活的标签。
+THEME_VARIANT = active_theme(os.environ.get(THEME_ENV))
+DARK_UI = THEME_VARIANT == DARK_THEME
 UI_SCALE = 1.0
 
-# ---------------------------------------------------------------------------
-# 配色（石墨 · 信号红）
-# ---------------------------------------------------------------------------
+# 底面、面板、文字。边界与中性文字不混用：弱线不承担键盘焦点与控件识别。
+BG = "#F5F7EF"
+CARD = "#FFFEFA"
+CARD_2 = "#EDF4EB"
+CARD_HOVER = "#E3F1EB"
+PRESS_BG = "#CFE8DD"
+INPUT_BG = "#FFFFFF"
+BORDER = "#CBD9D2"
+BORDER_STRONG = "#879C95"
+BORDER_HOVER = "#517B73"
+BORDER_SOFT = "#DCE6DE"
+DIVIDER = "#DFE8E0"
+TEXT = "#21364A"
+MUTED = "#455E68"
+FAINT = "#526970"
 
-BG = "#0D0E0F"          # 夜空石黑：略冷，去掉旧的橄榄调
-CARD = "#191A1B"        # 略抬起的沉表面
-CARD_2 = "#202122"      # 抬升面板 / 悬停底色
-CARD_HOVER = "#292A2B"    # 次要按钮再抬升一档
-PRESS_BG = "#333435"      # 表格行按下
-INPUT_BG = "#111213"    # 输入框、文本域
+# 青绿负责交互；浅青只作底色。亮柠黄只作书签/提示，错误仍具有独立色与文字。
+ACCENT = "#00695C"
+ACCENT_HOVER = "#004D43"
+ACCENT_SOFT = "#E8F4EC"
+ACCENT_SOFT_2 = "#D1ECE0"
+ACCENT_DIM = "#669E90"
+ACTION = "#087669"
+ACTION_HOVER = "#005F54"
+ACTION_DISABLED = "#E7ECE6"
+ACTION_DISABLED_TEXT = "#556763"
+ACTION_TEXT = "#FFFFFF"
+CITRUS = "#FDE191"
+CITRUS_LIGHT = "#FFF4CB"
+CITRUS_INK = "#695015"
+BLUE_TINT = "#DFEEF7"
+BLUE_NOTE = "#265D7C"
+GRAPH = "#17796B"
 
-BORDER = "#343536"       # 发丝边界：静，不喊
-BORDER_STRONG = "#48494A"  # 悬停、强调边界
-BORDER_HOVER = "#3C3D3E"  # 输入框悬停描边
-BORDER_SOFT = "#292A2B"  # 静态面板边界
-DIVIDER = "#292A2B"      # 卡片内部的发丝分隔
-TEXT = "#F4F4F2"        # 柔白主文字
-MUTED = "#A9ABAC"       # 次要文字：中性灰
-FAINT = "#909293"       # 最弱的辅助文字（小字号仍保持可读）
+HEADER = "#EAF2E8"
+OK = "#266549"
+OK_BG = "#E2F2E7"
+WARN = "#77520E"
+WARN_BG = "#FFF1CA"
+ERROR = "#983947"
+ERROR_BG = "#FCECF0"
+IDLE = "#546A6D"
+MAGENTA = "#874C78"
 
-ACCENT = "#FF514D"      # 信号红：只给主操作、当前、运行中、焦点、选中
-ACCENT_HOVER = "#FF8980"
-ACCENT_SOFT = "#271A1E"  # 红色暗底，压得更低
-ACCENT_SOFT_2 = "#371B1E"
-ACCENT_DIM = "#883C42"    # 弱化红色：启动进度等小面积装饰
+# 夜航使用真正黑底。浅灰细线分区，白色主操作；状态用文字标记，不靠彩色。
+if DARK_UI:
+    BG, CARD, INPUT_BG, HEADER = "#000000", "#000000", "#000000", "#000000"
+    CARD_2, CARD_HOVER, PRESS_BG = "#101010", "#1B1B1B", "#282828"
+    BORDER, BORDER_STRONG, BORDER_HOVER = "#383838", "#898989", "#AEAEAE"
+    BORDER_SOFT, DIVIDER = "#242424", "#2C2C2C"
+    TEXT, MUTED, FAINT = "#F5F5F5", "#CFCFCF", "#B0B0B0"
+    ACCENT, ACCENT_HOVER = "#EEEEEE", "#FFFFFF"
+    ACCENT_SOFT, ACCENT_SOFT_2, ACCENT_DIM = "#161616", "#242424", "#888888"
+    ACTION, ACTION_HOVER = "#EEEEEE", "#FFFFFF"
+    ACTION_DISABLED, ACTION_DISABLED_TEXT, ACTION_TEXT = "#171717", "#9E9E9E", "#080808"
+    CITRUS, CITRUS_LIGHT, CITRUS_INK = "#BCBCBC", "#202020", "#DDDDDD"
+    BLUE_TINT, BLUE_NOTE, GRAPH = "#171717", "#C9C9C9", "#D2D2D2"
+    OK, OK_BG = "#D5D5D5", "#121212"
+    WARN, WARN_BG = "#DCDCDC", "#1A1A1A"
+    ERROR, ERROR_BG = "#FFFFFF", "#282828"
+    IDLE, MAGENTA = "#AAAAAA", "#D5D5D5"
 
-ACTION = "#FF514D"      # 主操作：一枚信号红按钮
-ACTION_HOVER = "#FF8980"
-ACTION_DISABLED = "#2D2E2F"
-ACTION_DISABLED_TEXT = "#858687"
-ACTION_TEXT = "#0A0A0C"
+HEADER_SUB, HEADER_HATCH, GOLD = MUTED, HEADER, CITRUS_INK
+IDLE_BG, CYAN = CARD_2, BLUE_NOTE
 
-HEADER = "#0B0C0D"      # 顶栏
-HEADER_SUB = "#A9ABAC"
-HEADER_HATCH = "#101014"  # 保留名字，顶栏不再画斜纹
-GOLD = "#FF514D"        # 仅在真正的信号位使用
+# 独立的表格/日志表面仍保持边缘对比。
+LIGHT_BG = CARD
+LIGHT_INK = TEXT
+LIGHT_MUTED = MUTED
+LIGHT_LINE = BORDER
+PAPER_HEAD = CARD_2
+PAPER_HOVER = CARD_HOVER
+PAPER_PRESS = PRESS_BG
+PAPER_SELECT = ACCENT_SOFT_2
+PAPER_SELECT_FG = TEXT
+PAPER_BAR = GRAPH
+LOG_BG = INPUT_BG
+LOG_FG = TEXT
+LOG_INFO = MUTED
+LOG_TIME = FAINT
+LOG_SELECT = ACCENT_SOFT_2
+PREVIEW_ODD = "#080808" if DARK_UI else "#F3F7F1"
+PREVIEW_HEAD = CARD_2
+PREVIEW_SELECT = ACCENT_SOFT_2
+PREVIEW_SELECT_FG = ACCENT
+PREVIEW_FLASH = CITRUS_LIGHT
+TREND_FILL = ACCENT_SOFT
+FLOW_DOT = BORDER
+BACKDROP_DOT = "#171717" if DARK_UI else "#E1E9DF"
+BACKDROP_LINE = "#1C1C1C" if DARK_UI else "#E0EAE1"
+BACKDROP_STAR = "#323232" if DARK_UI else "#BDCDC3"
+BACKDROP_GLOW = ACCENT_SOFT
 
-OK = "#A8D96F"
-OK_BG = "#161A12"
-WARN = "#C8C8CE"
-WARN_BG = "#1C1C1F"
-ERROR = "#FF6B6B"
-ERROR_BG = "#2A1214"
-IDLE = "#7A7A82"
-IDLE_BG = "#121214"
-
-# 兼容旧引用；Penumbra 气质下不再使用故障霓虹
-CYAN = "#63E8FF"
-MAGENTA = "#FF4FA3"
-
-# 浅色纸面板：参考图里灰白卡片压在深底上的做法
-LIGHT_BG = "#E5E5E2"
-LIGHT_INK = "#141414"
-LIGHT_MUTED = "#505150"
-LIGHT_LINE = "#BABBB8"
-PAPER_HEAD = "#D5D5D2"      # 纸面表头 / 分页签
-PAPER_HOVER = "#D2D2CF"
-PAPER_PRESS = "#C6C6C2"
-PAPER_SELECT = "#191A1B"    # 纸上选中：墨色反白
-PAPER_SELECT_FG = "#F2F2EF"
-PAPER_BAR = "#773635"       # 纸上数据条：把亮信号压成深红墨
-
-# 日志区：更深的控制台；信息行回到纸白，只有警告/错误保留颜色
-LOG_BG = "#090A0B"
-LOG_FG = "#D0D0D4"
-LOG_INFO = "#DEDEE2"
-LOG_TIME = "#838486"
-LOG_SELECT = "#371B1E"
-
-# 结果预览的斑马纹与选中色
-PREVIEW_ODD = "#141516"
-PREVIEW_HEAD = "#202122"
-PREVIEW_SELECT = "#371B1E"
-PREVIEW_SELECT_FG = "#FF8980"
-PREVIEW_FLASH = "#402226"   # 新写入的一行短暂点亮
-
-# 概览趋势图与流水线画布：实底、无模糊，只比卡片底高半档
-TREND_FILL = "#2D1D22"      # 趋势折线下的面积
-FLOW_DOT = "#343536"        # 流水线画布的点阵
-
-# 页面底板装饰（backdrop.py）：全部落在 BG 之上半档，避免压到正文对比度
-BACKDROP_DOT = "#1C1D1E"    # 页边距与卡片缝隙里的点阵
-BACKDROP_LINE = "#1D1E1F"   # 刻度、轨道环
-BACKDROP_STAR = "#464748"   # 稀疏亮星
-BACKDROP_GLOW = "#261A1C"   # 光晕最亮处（红色暗底，仍比正文暗得多）
-
-# 「冷钢灰」变体：降低黄色饱和度，纸面板更偏冷灰。
-_STEEL = {
-    "BG": "#08090A", "CARD": "#131516", "CARD_2": "#1A1D1E",
-    "CARD_HOVER": "#222627", "PRESS_BG": "#2A2E2F",
-    "INPUT_BG": "#0C0E0E", "BORDER": "#2C3233", "BORDER_STRONG": "#3E4647",
-    "BORDER_HOVER": "#353B3C", "BORDER_SOFT": "#222627",
-    "DIVIDER": "#1C2021",
-    "TEXT": "#F1F3F2", "MUTED": "#9AA3A4", "FAINT": "#6E7677",
-    "ACCENT": "#A8CEC2", "ACCENT_HOVER": "#CBE8DE",
-    "ACCENT_SOFT": "#1B2925", "ACCENT_SOFT_2": "#2A3D37",
-    "ACCENT_DIM": "#3E5A52",
-    "ACTION": "#D6E4DF", "ACTION_HOVER": "#EAF4F0",
-    "ACTION_DISABLED": "#272C29", "ACTION_DISABLED_TEXT": "#6B736E",
-    "ACTION_TEXT": "#090B0A", "HEADER": "#070809", "HEADER_SUB": "#9AA3A4",
-    "HEADER_HATCH": "#101213", "GOLD": "#A8CEC2",
-    "OK": "#93C8AD", "OK_BG": "#1A2822",
-    "WARN": "#D3D8CE", "WARN_BG": "#21261F",
-    "ERROR": "#FF7077", "ERROR_BG": "#2A1215",
-    "IDLE": "#838C82", "IDLE_BG": "#171B16",
-    "CYAN": "#78DBEE", "MAGENTA": "#F058A6",
-    "LIGHT_BG": "#D3D8D1", "LIGHT_INK": "#0A0C09",
-    "LIGHT_MUTED": "#50594F", "LIGHT_LINE": "#AFB7AE",
-    "PAPER_HEAD": "#BFC6BF", "PAPER_HOVER": "#BDC4BD", "PAPER_PRESS": "#B0B8B0",
-    "PAPER_SELECT": "#121614", "PAPER_SELECT_FG": "#E8EEE9", "PAPER_BAR": "#3E6B5C",
-    "HERO_BG": "#08090A",
-    "LOG_BG": "#050606", "LOG_FG": "#CDD3D3", "LOG_INFO": "#A8CEC2",
-    "LOG_TIME": "#484E4E", "LOG_SELECT": "#1C2A27",
-    "PREVIEW_ODD": "#0F1212", "PREVIEW_HEAD": "#171B1B",
-    "PREVIEW_SELECT": "#1C2A27", "PREVIEW_SELECT_FG": "#CBE8DE",
-    "PREVIEW_FLASH": "#1A2422",
-    "TREND_FILL": "#181C1C", "FLOW_DOT": "#293031",
-    "BACKDROP_DOT": "#202626", "BACKDROP_LINE": "#1A2020",
-    "BACKDROP_STAR": "#38403F", "BACKDROP_GLOW": "#1E2B28",
-}
-if THEME_VARIANT == "steel":
-    globals().update(_STEEL)
-
-# 全主题共用安静的编辑气质：发丝描边、略柔的圆角，颜色仍按 variants 走。
 FLAT_UI = True
-RADIUS = 12 if THEME_VARIANT == "steel" else 6
-if THEME_VARIANT != "steel":
-    HERO_BG = BG
-HERO_IMAGE = True
+RADIUS = 9
+HERO_BG = BG
+HERO_IMAGE = False
 
-# ---------------------------------------------------------------------------
-# 字体：系统已装的按名字挑，缺什么就回退；assets/fonts 里捆绑两款 OFL 拉丁字体。
-# 页面标题/章节：Noto Sans SC Bold（粗黑体）；拉丁标签、读数：Michroma（加宽方正）；
-# 数据小读数：Chakra Petch SemiBold；正文：Noto Sans SC + Segoe UI Variable。
-# 等宽：Cascadia Code → Consolas。
-# ---------------------------------------------------------------------------
+# 中文与阅读数字沿用已安装的字体；保留捆绑字库供兼容入口。
 
 def _font_families_installed() -> set[str]:
     """用字体注册表探测已装字体，避免在导入时创建 Tk 根窗口。"""
@@ -325,13 +270,13 @@ KICKER = _pick_family(
 )
 MONO = _pick_family("Cascadia Code", "Cascadia Mono", "Consolas", "Courier New")
 HEITI = FAMILY                                    # 中文标题：粗黑体（配 bold）
-TECH_WIDE = _pick_family("Michroma", "Bahnschrift", "Segoe UI Variable Display", "Segoe UI")
-TECH = _pick_family("Chakra Petch SemiBold", "Bahnschrift", DIN_BOLD)
+TECH_WIDE = DIN_BOLD
+TECH = DIN_BOLD
 
 
 def _wide(size: int) -> list:
-    """Michroma 很宽，字号按它给；回退字体比它窄，放大一点保持版面比例。"""
-    return [TECH_WIDE, size if TECH_WIDE == "Michroma" else int(round(size * 1.3))]
+    """数字使用系统无衬线；不额外放大宽字或增加字距。"""
+    return [TECH_WIDE, size, "bold"]
 
 
 # 字体粗细在进程启动时定稿（设置面板保存后提示重启生效）。
@@ -358,7 +303,7 @@ FONT_CAPTION = list(_face(FAMILY_LIGHT, 10, BODY_WEIGHT if FAMILY_LIGHT == FAMIL
 FONT_BOLD = list(_face(FAMILY_MEDIUM, 11, "bold"))
 FONT_HEADING = list(_face(FAMILY_MEDIUM, 10, "bold"))
 FONT_SECTION = list(_face(HEITI, 12, "bold"))
-FONT_TITLE = list(_face(HEITI, 30, "bold"))
+FONT_TITLE = list(_face(HEITI, 26, "bold"))
 FONT_SUBTITLE = list(_face(FAMILY, 12, BODY_WEIGHT))
 FONT_BRAND = list(_face(HEITI, 14, "bold"))
 FONT_NUMBER = _wide(20)
@@ -412,8 +357,8 @@ def refine_fonts(root: tk.Misc) -> None:
     )
     MONO = pick("Cascadia Code", "Cascadia Mono", "Consolas", "Courier New")
     HEITI = FAMILY
-    TECH_WIDE = pick("Michroma", "Bahnschrift", "Segoe UI Variable Display", "Segoe UI")
-    TECH = pick("Chakra Petch SemiBold", "Bahnschrift", DIN_BOLD)
+    TECH_WIDE = DIN_BOLD
+    TECH = DIN_BOLD
     FONT[:] = list(_face(FAMILY, 11, BODY_WEIGHT))
     FONT_SMALL[:] = list(_face(FAMILY, 10, BODY_WEIGHT))
     FONT_CAPTION[:] = list(
@@ -422,7 +367,7 @@ def refine_fonts(root: tk.Misc) -> None:
     FONT_BOLD[:] = list(_face(FAMILY_MEDIUM, 11, "bold"))
     FONT_HEADING[:] = list(_face(FAMILY_MEDIUM, 10, "bold"))
     FONT_SECTION[:] = list(_face(HEITI, 12, "bold"))
-    FONT_TITLE[:] = list(_face(HEITI, 30, "bold"))
+    FONT_TITLE[:] = list(_face(HEITI, 26, "bold"))
     FONT_SUBTITLE[:] = list(_face(FAMILY, 12, BODY_WEIGHT))
     FONT_BRAND[:] = list(_face(HEITI, 14, "bold"))
     FONT_NUMBER[:] = _wide(20)
@@ -490,7 +435,7 @@ def apply_theme(root: tk.Tk) -> None:
 
     style.configure(".", font=FONT, background=BG, foreground=TEXT)
 
-    # 输入类控件：深底、发丝描边、聚焦时用信号红描边。
+    # 输入类控件：白底、清楚的边沿，聚焦时用青色描边。
     # padding 从 7 收到 5：输入框高度少 4px，任务卡在 820 高的窗口里更紧凑。
     for name in ("TEntry", "TCombobox", "TSpinbox"):
         style.configure(
@@ -547,7 +492,7 @@ def apply_theme(root: tk.Tk) -> None:
         darkcolor=[("focus", ACCENT)],
     )
 
-    # 勾选框：暗底方块，选中时整块点亮信号红，像仪表面板上的指示灯
+    # 勾选框用实心青底和白色记号，与选中状态一致。
     style.configure(
         "TCheckbutton",
         background=CARD,
@@ -695,12 +640,13 @@ def apply_theme(root: tk.Tk) -> None:
         "*TCombobox*Listbox.font",
         f"{{{FAMILY}}} {FONT[1]}",
     )
-    root.option_add("*TCombobox*Listbox.background", CARD_2)
+    menu_bg = BG if DARK_UI else CARD_2
+    root.option_add("*TCombobox*Listbox.background", menu_bg)
     root.option_add("*TCombobox*Listbox.foreground", TEXT)
     root.option_add("*TCombobox*Listbox.selectBackground", PREVIEW_SELECT)
     root.option_add("*TCombobox*Listbox.selectForeground", ACCENT)
     root.option_add("*TCombobox*Listbox.borderWidth", 0)
-    root.option_add("*Menu.background", CARD_2)
+    root.option_add("*Menu.background", menu_bg)
     root.option_add("*Menu.foreground", TEXT)
     root.option_add("*Menu.activeBackground", ACCENT_SOFT_2)
     root.option_add("*Menu.activeForeground", ACCENT)
@@ -733,7 +679,7 @@ def _colorref(value: str) -> int:
 
 
 def apply_dark_titlebar(window: tk.Misc) -> None:
-    """把系统标题栏刷成石墨色，别让一条白边压在深色界面上。
+    """只给本窗口选择浅/深系统标题栏；不改 Windows 全局外观。
 
     Win10 2004+ 用 DWMWA_USE_IMMERSIVE_DARK_MODE（20）；Win11 再直接给
     标题栏、边框和标题文字上色。任何一步失败都安静跳过，界面照常可用。
@@ -742,13 +688,18 @@ def apply_dark_titlebar(window: tk.Misc) -> None:
         return
     try:
         import ctypes
+        from ctypes import wintypes
 
-        user32 = ctypes.windll.user32
-        dwmapi = ctypes.windll.dwmapi
-        hwnd = user32.GetParent(window.winfo_id()) or window.winfo_id()
-        dark = ctypes.c_int(1)
+        parent = ctypes.windll.user32.GetParent
+        parent.argtypes, parent.restype = (wintypes.HWND,), wintypes.HWND
+        set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        set_attribute.argtypes = (wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD)
+        set_attribute.restype = ctypes.c_long
+        handle = window.winfo_id()
+        hwnd = parent(handle) or handle
+        dark = ctypes.c_int(DARK_UI)
         for attribute in (20, 19):
-            if dwmapi.DwmSetWindowAttribute(
+            if set_attribute(
                 hwnd, attribute, ctypes.byref(dark), ctypes.sizeof(dark)
             ) == 0:
                 break
@@ -759,15 +710,13 @@ def apply_dark_titlebar(window: tk.Misc) -> None:
             (36, ink),      # DWMWA_TEXT_COLOR
         ):
             value = ctypes.c_int(_colorref(color))
-            dwmapi.DwmSetWindowAttribute(
-                hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value)
-            )
+            set_attribute(hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value))
     except Exception:  # noqa: BLE001 - 非 Win11 或旧版 dwmapi 没有这些属性
         pass
 
 
 def style_window(window: tk.Misc) -> None:
-    """给任意窗口统一石墨底色和深色标题栏。
+    """给窗口使用当前主题底色和原生标题栏。
 
     窗口映射到屏幕时再刷一次标题栏：部分系统在首次创建时还没有
     完整 HWND，设置窗口已经用这个办法避免白边闪回。

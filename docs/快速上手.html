@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>寻据｜晴册与夜航 · 快速上手</title>
+<style>
+:root{color-scheme:light;--field:#F5F7EF;--paper:#FFFEFA;--ink:#21364A;--teal:#087669;--selected:#D1ECE0;--lemon:#FDE191;--blue:#DFEEF7;--edge:#CBD8CE;--sub:#425B60}
+*{box-sizing:border-box}body{margin:0;background:var(--field);color:var(--ink);font:16px/1.72 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+main{width:min(calc(100% - 36px),880px);margin:34px auto 64px}header{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--edge);border-radius:22px;padding:34px 38px 27px}
+header:after{content:"";position:absolute;width:135px;height:136px;right:-28px;top:-57px;border-radius:27px;transform:rotate(22deg);background:var(--lemon);z-index:0}
+header>*{position:relative;z-index:1}h1{font-size:clamp(28px,5vw,44px);line-height:1.2;letter-spacing:.02em;margin:11px 0 13px}
+h2{font-size:20px;line-height:1.35;margin:0 0 14px}h3{font-size:16px;line-height:1.35;margin:0 0 9px}p{margin:8px 0 12px}
+.eyebrow{font-size:13px;letter-spacing:.08em;color:#00695c;font-weight:700}
+.pill{display:inline-block;background:var(--selected);color:#00695c;font-size:13px;font-weight:700;padding:3px 10px;border-radius:7px;margin-right:8px}
+.lead{max-width:610px;color:var(--sub)}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+article,section{background:var(--paper);border:1px solid var(--edge);border-radius:15px;padding:20px 23px}section{margin:19px 0}
+ol,ul{margin:10px 0;padding-left:1.48em}li{padding:3px 0}li::marker{color:var(--teal);font-weight:700}
+code,kbd{font:inherit;font-family:Consolas,"Microsoft YaHei UI",monospace;font-size:.94em;color:#00695c;background:var(--selected);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:#00695c;font-weight:600;text-decoration-thickness:.09em;text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+.note{background:var(--blue);color:var(--ink);border-radius:8px;padding:10px 14px;margin-top:16px}
+figure{margin:20px 0}figure img{display:block;width:100%;border:1px solid var(--edge);border-radius:12px}figcaption{color:var(--sub);font-size:.87em;margin:8px 4px}
+footer{font-size:13px;color:var(--sub);margin:26px 4px}
+@media(max-width:620px){main{margin-top:18px}header{padding:26px 20px}.two{display:block}.two article+article{margin-top:14px}section,article{padding:18px 16px}}
+@media print{body{background:white}main{width:auto;margin:0}header:after{display:none}section,figure,article{break-inside:avoid}a,code,kbd,.eyebrow{color:#21364A}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">WINDOWS / 快速上手</div>
+  <h1>寻据 · 晴册 / 夜航</h1>
+  <span class="pill">源码版 · 双主题</span><span class="pill">默认离线</span>
+  <p class="lead">本仓库提供源码。在项目根目录安装依赖后，运行 <code>.\.venv\Scripts\python.exe launcher_gui.py</code> 打开寻据。详细步骤见 <a href="使用说明.md">使用说明.md</a>。</p>
+</header>
+<section>
+  <h2>切换晴册或纯黑夜航</h2>
+  <p>默认是<strong>晴册（浅色）</strong>。要切换，点右上角「设置」（或按 <kbd>Ctrl+,</kbd>），进入<strong>外观与采集 → 主题</strong>，选<strong>夜航（深色）</strong>并保存。</p>
+  <p>保存不会关闭当前窗口或标签。下次打开程序时，新配色才生效。之前已选夜航的话，重开后直接使用纯黑配色。选回「晴册（浅色）」即可切回。</p>
+</section>
+<figure><img src="images/qingce-home.png" alt="晴册首页：打开本机资料、批量导入或选择公开在线源。"><figcaption>晴册首页：打开本机资料、批量导入或选择公开在线源。</figcaption></figure>
+<div class="two">
+  <article>
+    <h2>从本机文件开始</h2>
+    <p>按 <kbd>Ctrl+O</kbd>，选择 CSV、JSON、JSONL 或 RSS / Atom 文件。用「批量打开」可选最多 5 份；单份限 2 MiB、最多 5,000 条。</p>
+    <p><kbd>Ctrl+L</kbd> 搜本次载入的资料；按 <kbd>Ctrl+Shift+F</kbd> 可到指定输出文件做全文查找。</p>
+  </article>
+  <article>
+    <h2>显式联网读取</h2>
+    <p>在首页点「在线读世行」或「在线读公报」。底部会显示上次读取时间、条数和传输量；内容不自动保存。</p>
+    <p>请求失败时保留上一份内容，并提示原因。启动、查看离线样例和本机检索都不会自动联网。</p>
+  </article>
+</div>
+<section>
+  <h2>试一下采集与对读</h2>
+  <ol>
+    <li>按 <kbd>Ctrl+Shift+G</kbd> 切到通用采集，点「离线试跑」；若使用详细模式，请点「试跑示例（3 条）」。完成后点「在寻据中读」。</li>
+    <li>打开 <a href="practice/试模数据.csv">试模数据.csv</a> 和 <a href="practice/试模记录.jsonl">试模记录.jsonl</a>，在地址栏搜「试模」。这两份文件是虚构练习资料。</li>
+    <li>选中一条记录，点「加入对读」，或按 <kbd>Ctrl+E</kbd> 放到 A 栏。再选一条放入 B 栏，核对数值、内容和出处。按 <kbd>Ctrl+Shift+E</kbd> 可重新打开对读。</li>
+  </ol>
+  <p class="note">想保留结果时，主动导出 CSV 或收录到研究夹。关闭程序后，本次会话的标签与检索不自动保存。</p>
+  <figure><img src="images/yehang-home.png" alt="夜航首页：底色为纯黑，面板为近黑，使用灰白层次区分文字、焦点和选中状态。"><figcaption>夜航首页：底色为纯黑，面板为近黑，使用灰白层次区分文字、焦点和选中状态。</figcaption></figure>
+</section>
+<section>
+  <h2>资料保存在本机</h2>
+  <p>设置、采集输出和研究夹都保存在本机，不会上传到仓库。以上步骤不需要 AI；使用外部 API 前，请确认愿意发送哪些资料。</p>
+  <p>命令行模式从当前文件夹查找配置和 <code>.env</code>，请在项目根目录运行。</p>
+</section>
+<footer>寻据　/　两个主题共用一个入口与一套资料</footer>
+</main>
+</body>
+</html>

@@ -120,7 +120,7 @@ def horizon(
         )
     canvas.create_oval(
         cx - radius, cy - radius, cx + radius, cy + radius,
-        fill=color(BG, "#000000", 0.6), outline=BACKDROP_STAR, tags=tags,
+        fill=color(BG, BACKDROP_GLOW, 0.55), outline=BACKDROP_STAR, tags=tags,
     )
 
 

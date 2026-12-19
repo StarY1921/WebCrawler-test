@@ -12,12 +12,14 @@ from . import effects
 from .discovery import _format
 from .motion import color, ease_in_out, ease_out
 from .station import EDGE, H, K, LIGHT, MUTE, P, R, WHITE, Station
+from .theme import ACTION_TEXT, BORDER, BORDER_STRONG, CARD_2, DARK_UI, HEADER, TREND_FILL
 from .visual import BED, CORAL, SELECT, SIGNAL
 
-# 只把红色给当前信号、选择与可操作焦点，不改变错误提示的含义。
-TRACK = "#766C6B"
-DIM = "#484144"
-TAIL = ("#552427", "#7F292D", "#AB3337", "#D73939", "#F44642", SIGNAL)
+# 青色用于选择、焦点和进度；错误依然使用独立的状态色。
+TRACK = BORDER_STRONG
+DIM = BORDER
+TAIL = (tuple(color(TREND_FILL, SIGNAL, level / 5) for level in range(6)) if DARK_UI
+        else ("#DBECE6", "#C6E2D7", "#A1D2BF", "#6DBBA6", "#389E89", SIGNAL))
 ARC = 144
 DEMO_MS = 1100   # 仅用于显式命令行 --replay，正常启动不进入扫盘演示。
 TARGET_HZ = 60
@@ -190,8 +192,10 @@ class PhaseStation(Station):
         # 相位盘嵌入单个标签时保留地址栏和其余标签；独立演示才覆盖整窗。
         if page is None:
             host.content.pack_forget()
-        self.filter_entry.configure(insertbackground=SIGNAL, selectbackground=CORAL)
-        self.story.configure(selectbackground=CORAL)
+        # 夜航的白亮强调色用作焦点，不覆盖白字选区。
+        selection = SELECT if DARK_UI else CORAL
+        self.filter_entry.configure(insertbackground=SIGNAL, selectbackground=selection)
+        self.story.configure(selectbackground=selection)
         self.icon.put(SIGNAL, to=(10, 4, 14, 20))
         if not self.bound_page:
             self.root.iconphoto(False, self.icon)
@@ -497,7 +501,7 @@ class PhaseStation(Station):
         d=self.desk
         self.box(0,0,w,top-1,BED)
         self.rule(0,top-1,w,top-1,ink=DIM)
-        for j,(kind,title) in enumerate((("data","数据"),("news","新闻"))):
+        for j,(kind,title) in enumerate((("data","数据"),("news","新闻/文摘"))):
             x=12+82*j
             self.target(kind,(x,3,x+76,top-3),lambda k=kind:self.choose(k))
             active=d.kind==kind
@@ -541,7 +545,7 @@ class PhaseStation(Station):
         if self.bound_page:
             return self._reader_header(w,top)
         cy = top//2
-        self.box(0, 0, w, top-1, "#171516")
+        self.box(0, 0, w, top-1, HEADER)
         self.rule(0, top-1, w, top-1, ink=EDGE)
         # 两半圆形标记只作为产品图形，不代表网络状态。
         x = 42
@@ -592,9 +596,9 @@ class PhaseStation(Station):
         hot = key == self.hot or key == self.held
         if key == "clip":
             self.box(x, y, u, v, CORAL if hot else SIGNAL)
-            ink = K
+            ink = ACTION_TEXT
         else:
-            self.box(x, y, u, v, "#502429" if hot else SELECT, CORAL if hot else SIGNAL)
+            self.box(x, y, u, v, CARD_2 if hot else SELECT, CORAL if hot else SIGNAL)
             self.rule(x+4, v-2, u-4, v-2, ink=SIGNAL, width=2)
             ink = WHITE
         self.label((x+u)/2, (y+v)/2, text, size, ink, "center", True, limit=u-x-8)
@@ -656,13 +660,13 @@ class PhaseStation(Station):
         # 完整只读盘面从第一帧起即可操作。动画只是它的局部上层，不遮数据。
         self.arc(cx, cy, r, basis, sweep, TRACK, 2)
         self.arc(cx, cy, r-18, basis, sweep, DIM)
-        self.arc(cx, cy, r-23, basis, sweep, "#322E30")
+        self.arc(cx, cy, r-23, basis, sweep, BORDER)
         # 刻度不表示数值高低：日期和记录共同决定角度。
         divisions = 96 if clock else 90
         for i in range(divisions + int(not clock)):
             a = basis+sweep*i/divisions
             big = i%(8 if clock else 6)==0
-            self.rule(*xy(r-14 if big else r-10,a),*xy(r-4,a),ink=LIGHT if big else "#6B6365",
+            self.rule(*xy(r-14 if big else r-10,a),*xy(r-4,a),ink=LIGHT if big else BORDER_STRONG,
                       width=2 if big else 1)
         if clock:
             for hr in range(0,24,3):
@@ -824,7 +828,7 @@ class PhaseStation(Station):
         self.points = pts
         self.rule(left,base,right,base,ink=DIM)
         if band:
-            self.create_polygon(*[a for pair in band for a in pair],fill="#39282B",outline="",tags="ink")
+            self.create_polygon(*[a for pair in band for a in pair],fill=TREND_FILL,outline="",tags="ink")
         if len(series)>1:
             self.rule(*[a for pair in series for a in pair],ink=LIGHT,width=2,joinstyle="round")
         if len(pts)<34:
@@ -910,7 +914,7 @@ class PhaseStation(Station):
             lit = row==item
             ink = WHITE
             self.box(x+1,b,u-1,b+dh,SELECT if lit else H if self.hot==f"row{i}" else P)
-            self.rule(x+12,b+dh,u-11,b+dh,ink="#343434")
+            self.rule(x+12,b+dh,u-11,b+dh,ink=BORDER)
             if lit:
                 self._record_bar = (x+3, b, u-3, b+dh)
                 self.box(x+1,b+1,x+5,b+dh-1,SIGNAL)
@@ -925,6 +929,10 @@ class PhaseStation(Station):
             tip = "演示模式   /   Esc 退出演示"
         elif d.kind == "data":
             tip = "拖动刻度或点选折线切换记录，导出仅含筛选结果"
+        elif d.edition.is_digest:
+            tip = "采集文摘   /   只读已载入的字段，不访问原网页"
+            if d.edition.removed:
+                tip += f"   /   已合并 {d.edition.removed} 条相同文摘"
         else:
             tip = "拖动刻度或用方向键逐条阅读，时间为北京时间"
         previous = self._notice
@@ -937,12 +945,13 @@ class PhaseStation(Station):
     def action_bar(self, w, y, d, msg, tasks):
         # 状态带独立可见，操作分成「取材、浏览、输出」；只强调收录。
         self.rule(0, y, w, y, ink=R)
-        self.box(0, y+1, w, y+28, "#191819")
+        self.box(0, y+1, w, y+28, CARD_2)
         quick = d.busy and not self._waiting
         if quick:
             msg = self._idle_message
         elif d.busy:
-            msg = "正在读取，仍显示上一份结果。按 Esc 可停止等待。"
+            if not msg.startswith("正在联网"):
+                msg = "正在读取，仍显示上一份结果。按 Esc 可停止等待。"
         elif d._filter_job is None:
             self._idle_message = msg
         self.label(17, y+14, msg, 13, LIGHT, limit=w-174)
@@ -971,12 +980,12 @@ class PhaseStation(Station):
                 if quick and d.rows:
                     # 短任务保持上一帧外观，但没有可误操作的点击目标。
                     self.box(*rect, SIGNAL)
-                    self.label((left+right)/2, cy, title, 14, K, "center", True)
+                    self.label((left+right)/2, cy, title, 14, ACTION_TEXT, "center", True)
                 else:
                     self.button(key, rect, title, command, primary=True, enabled=enabled)
                 continue
             if quick and key == "fetch":
-                title = "采集世行数据" if d.kind == "data" else "采集香港公报"
+                title = "在线读世行" if d.kind == "data" else "在线读公报"
                 enabled = False
             if enabled:
                 self.target(key, rect, command)

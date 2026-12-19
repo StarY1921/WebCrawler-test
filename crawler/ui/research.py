@@ -15,7 +15,8 @@ from .sunset import (
     ACCENT, APRICOT, DARK, INK, LIGHT, LINE, PAGE, PAPER, PEACH, QUIET,
     SELECT, SIGNAL, SIGNAL_HOVER, SIGNAL_TEXT, Meter, badge_font, dress_caption, heading_mark,
 )
-from .theme import ERROR, OK
+from .theme import ERROR, OK, WARN
+from .text_flow import insert_readable
 from .widgets import scrollbar
 
 
@@ -24,7 +25,7 @@ class ResearchWindow(tk.Toplevel):
     def __init__(self, browser, mode="notes"):
         super().__init__(browser)
         self.withdraw()
-        self.title("寻据 · 研究夹 | 工程终端")
+        self.title("寻据 · 研究夹")
         self.configure(bg=PAGE)
         self.transient(browser.winfo_toplevel())
         self.geometry("968x620")
@@ -106,14 +107,14 @@ class ResearchWindow(tk.Toplevel):
                       bordercolor=PAPER, lightcolor=PAPER, darkcolor=PAPER, font=self._body)
         style.configure("Study.Treeview", rowheight=max(36, self._body.metrics("linespace")+12), **common)
         style.map("Study.Treeview", background=[("selected", SELECT)], foreground=[("selected", INK)])
-        style.configure("Study.Treeview.Heading", background="#302D31", foreground=LIGHT, relief="flat",
+        style.configure("Study.Treeview.Heading", background=PAPER, foreground=LIGHT, relief="flat",
                         borderwidth=0, padding=(5, 6), font=self._small)
-        style.map("Study.Treeview.Heading", background=[("active", "#42383B")])
+        style.map("Study.Treeview.Heading", background=[("active", PEACH)])
         style.configure("Study.TCombobox", arrowcolor=ACCENT, padding=6, **common)
         style.map("Study.TCombobox", fieldbackground=[("readonly", PAGE)], foreground=[("readonly", INK)])
         tree = ttk.Treeview(parent, columns=columns, show="headings", selectmode="browse",
                             style="Study.Treeview", height=2)
-        tree.tag_configure("odd", background="#242124")
+        tree.tag_configure("odd", background=PAPER)
         bar = scrollbar(parent, tree.yview)
         tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
@@ -179,7 +180,8 @@ class ResearchWindow(tk.Toplevel):
             self._tell(str(exc), ERROR)
             items = []
         n = sum(c.row.value is not None for c in items)
-        self.count.configure(text=f"{len(items)} 条摘录    /    数据 {n}   新闻 {len(items)-n}")
+        text_kind = "文本" if any(c.kind_title == "文摘" for c in items) else "新闻"
+        self.count.configure(text=f"{len(items)} 条摘录    /    数据 {n}   {text_kind} {len(items)-n}")
         for idx, clip in enumerate(items):
             self._items[clip.id] = clip
             self.tree.insert("", "end", str(clip.id), values=(clip.row.date[:10] or "未注明", clip.row.title),
@@ -211,22 +213,22 @@ class ResearchWindow(tk.Toplevel):
         box.delete("1.0", "end")
         if not clip:
             box.insert("end", "收录第一条资料\n", "heading")
-            box.insert("end", "在数据曲线或新闻列表点选一条，按 Ctrl+D 收录。再按 Ctrl+J，"
+            box.insert("end", "在数据或文本列表点选一条，按 Ctrl+D 收录。再按 Ctrl+J，"
                        "即可在这里填写备注，导出带来源编号的研究简报。")
             box.insert("end", "\n\n想核对数据修订？切到「版本对比」试用两份示例。", "source")
         else:
             r = clip.row
-            kind = "数据" if r.value is not None else "新闻"
+            kind = clip.kind_title
             box.insert("end", f"{kind}   /   {clip.label}   /   {r.date or '未注明日期'}\n", "source")
-            box.insert("end", r.title+"\n", "heading")
+            insert_readable(box, r.title+"\n", "heading")
             if r.value is not None:
                 box.insert("end", f"{number(r.value)} {r.unit}\n", "value")
             else:
-                box.insert("end", (r.summary or "未提供摘要。")+"\n")
-            box.insert("end", f"来源   {r.source}\n", "quiet")
+                insert_readable(box, (r.summary or "未提供摘要。")+"\n")
+            insert_readable(box, f"来源   {r.source}\n", "quiet")
             for text in dict.fromkeys((clip.name, r.link, r.credit)):
                 if text and text != r.source:
-                    box.insert("end", text+"\n", "quiet")
+                    insert_readable(box, text+"\n", "quiet")
         box.configure(state="disabled")
         box.yview_moveto(0)
 
@@ -292,7 +294,7 @@ class ResearchWindow(tk.Toplevel):
         strip = tk.Frame(pane, bg=PAGE)
         strip.pack(fill="x", pady=10)
         self._stamps, self.cards, self._meters = {}, {}, {}
-        self._colors = {"新增": SIGNAL, "变更": APRICOT, "缺期": "#FFA19A", "未变": LIGHT}
+        self._colors = {"新增": SIGNAL, "变更": APRICOT, "缺期": WARN, "未变": LIGHT}
         for i, (status, color) in enumerate(self._colors.items()):
             strip.columnconfigure(i, weight=1, uniform="stamp")
             card = tk.Frame(strip, bg=DARK, padx=12, pady=7)
@@ -430,7 +432,7 @@ class ResearchWindow(tk.Toplevel):
             cursor = "hand2" if self.changes else ""
             card.configure(highlightbackground=SIGNAL if selected else fill, bg=fill, cursor=cursor)
             for part in card.winfo_children():
-                part.configure(bg="#3A3D43" if isinstance(part, Meter) else fill, cursor=cursor)
+                part.configure(bg=LINE if isinstance(part, Meter) else fill, cursor=cursor)
 
     def _render_changes(self):
         self._mark_filter()

@@ -4,23 +4,27 @@ from __future__ import annotations
 import re
 import tkinter as tk
 
+from ..navigation import Visit
 from ..reading import is_demo
 from .discovery import _format, _short
 from .phase import BED, CORAL, DIM, SELECT, SIGNAL
-from .station import H, K, LIGHT, MUTE, WHITE
+from .station import H, LIGHT, MUTE, WHITE
+from .theme import (
+    ACTION_HOVER, ACTION_TEXT, BLUE_NOTE, BLUE_TINT, BORDER_STRONG, CARD, CARD_2, CITRUS,
+    CITRUS_INK, CITRUS_LIGHT, DIVIDER, ERROR, ERROR_BG, FAINT, GRAPH, HEADER, WARN, WARN_BG,
+)
 
-PANEL = "#181719"
-SOFT = "#242124"
-HAIRLINE = "#373339"
-CARD = "#1B1A1D"
-QUIET = "#A5A2A6"
+PANEL = CARD
+SOFT = CARD_2
+HAIRLINE = DIVIDER
+QUIET = FAINT
 SCOPES = ("all", "loaded", "demo")
 
 
 class ShortcutSheet(tk.Frame):
     """仅承载当前资料浏览器的快捷键，不占用标签或改变当前历史。"""
     def __init__(self,shell):
-        super().__init__(shell.content,bg=PANEL,highlightthickness=1,highlightbackground="#62565A")
+        super().__init__(shell.content,bg=PANEL,highlightthickness=1,highlightbackground=BORDER_STRONG)
         self.place(relx=1,x=-12,y=10,width=654,height=418,anchor="ne")
         def label(x,y,text,size,ink=LIGHT,bold=False):
             tk.Label(self,bg=PANEL,fg=ink,text=text,font=shell._font(size,bold),bd=0,padx=0,pady=0).place(
@@ -33,7 +37,7 @@ class ShortcutSheet(tk.Frame):
             ("标签与位置",(("Ctrl + L","地址栏"),("Ctrl+T / Ctrl+W","新建 / 关闭"),
                       ("Ctrl + Shift + T","恢复关闭的标签"),("Ctrl + Tab","下一个标签"),
                       ("Alt + ← / →","后退 / 前进"),("Alt + Home","本标签回首页"))),
-            ("检索与阅读",(("Ctrl + O","导入本机资料"),("Ctrl + F","筛选本页"),
+            ("检索与阅读",(("Ctrl + O","打开采集结果"),("Ctrl + F","筛选本页"),
                      ("← / →","结果切换类别"),("↑ / ↓   Enter","选中并打开"),
                      ("Ctrl + 单击","后台打开结果"),("F5","刷新已读资料"))))
         for i,(title,items) in enumerate(columns):
@@ -230,7 +234,8 @@ class StartPage(tk.Canvas):
             return
         # 只在已显示的行里排字。同一个词反复出现时也不反复点亮整行。
         found=next((m for word in self.terms if (m:=word.search(value))),None)
-        if excerpt and found and found.start()>15 and f.measure(value[:found.end()])>limit:
+        if (excerpt and found and found.start() > 15
+                and (found.end() > 512 or f.measure(value[:found.end()]) > limit)):
             value="…"+value[max(0,found.start()-10):]
             found=next((m for word in self.terms if (m:=word.search(value))),None)
         shown=_short(value,f,round(limit))
@@ -271,13 +276,23 @@ class StartPage(tk.Canvas):
             self.home(margin, w-margin,h,narrow)
         else:
             self.search(margin,w-margin,h,narrow)
-        self.box(0,h-32,w,h,"#1B191A")
+        self.box(0,h-32,w,h,HEADER)
+        self.box(0,h-32,w,h-31,DIM)
         status = self.shell.message.get() if self.page == self.shell._current else ""
+        tone = MUTE
+        if status and self.shell._current.pending:
+            self.box(0,h-31,w,h,WARN_BG)
+            tone = WARN
+        elif status.startswith("读取失败"):
+            self.box(0,h-31,w,h,ERROR_BG)
+            tone = ERROR
+        elif status:
+            tone = CORAL
         head = "Ctrl + L   在本机检索     /     输入完整网址后由系统浏览器打开"
         if self.visit.kind == "search":
             head = ("← → 切换类别    /    ↑ ↓ 选择    /    Enter 打开    /    Ctrl + 单击在后台打开"
                     if self.all_results else "Ctrl + L 修改关键词    /    Ctrl + O 导入本地资料")
-        self.label(19,h-16,status or head,12,CORAL if status else MUTE,limit=w-235)
+        self.label(19,h-16,status or head,12,tone,limit=w-235)
         self.label(w-18, h-16, "仅本次会话保留浏览历史", 12, MUTE, anchor="e")
 
     def command(self, key, x, y, width, height, text, action, *, primary=False, subtle=False, size=14):
@@ -285,53 +300,79 @@ class StartPage(tk.Canvas):
         self.actions[key] = (x, y, x + width, y + height, action)
         lit = key >= 0 and self.visit.index == key and self.focus_get() == self
         hot = self.hovered == key or lit
-        bg = (CORAL if hot else "#FF625A") if primary else H if hot else "" if subtle else SOFT
-        if bg or lit:
-            self.box(x, y, x + width, y + height, bg, WHITE if lit else "")
-        self.label(x + width/2, y + height/2, text, size, K if primary else WHITE if hot else LIGHT,
+        bg = (ACTION_HOVER if hot else SIGNAL) if primary else H if hot else "" if subtle else SOFT
+        if lit:
+            self.box(x-3, y-3, x+width+3, y+height+3, "", WHITE)
+        if bg:
+            self.box(x, y, x + width, y + height, bg, "" if primary or subtle else DIM)
+        self.label(x + width/2, y + height/2, text, size, ACTION_TEXT if primary else WHITE if hot else LIGHT,
                    bold=primary, anchor="center", limit=width - 10)
 
-    def _sheets(self, cx, cy, scale):
-        """与应用图标同源的错位索引，暗示两份材料的叠合；不绘制伪数据。"""
-        def ring(points, color, outline=""):
-            coords = [(cx if i % 2 == 0 else cy) + v * scale for i, v in enumerate(points)]
-            self.create_polygon(*coords, fill=color, outline=outline)
+    def _chip(self, x, y, width, text, *, tint, ink, height=23):
+        self.box(x, y-height/2, x+width, y+height/2, tint)
+        self.label(x+width/2, y, text, 12, ink, bold=True, anchor="center", limit=width-8)
 
-        ring((-43,-27, 15,-47, 42,-25, 43,32, -15,51, -43,29), "#211F23", "#4D4145")
-        ring((-26,-34, 32,-54, 32,15, -26,35), "#30292D", "#726367")
-        ring((-9,-21, 49,-41, 49,28, -9,48), "#1C1A1E", "#A08380")
-        ring((1,-13, 39,-26, 39,-21, 1,-8), "#F7F4ED")
-        ring((1,-2, 29,-12, 29,-9, 1,1), "#A29898")
-        ring((1,7, 19,1, 19,4, 1,10), "#A29898")
-        ring((-51,13, 19,-11, 19,-3, -51,21), SIGNAL)
-        ring((-51,13, -41,3, 29,-21, 19,-11), CORAL)
+    def _sheets(self, cx, cy, scale):
+        """用两张纸和柠黄书签表示资料归档，不使用栅格、渐变或图片资源。"""
+        def polygon(points, fill, edge=""):
+            at = [(cx if i % 2 == 0 else cy) + v * scale for i, v in enumerate(points)]
+            self.create_polygon(*at, fill=fill, outline=edge)
+
+        def line(x1, y1, x2, y2, fill):
+            self.create_line(cx+x1*scale, cy+y1*scale, cx+x2*scale, cy+y2*scale,
+                             fill=fill, width=max(1, round(scale*2.4)))
+
+        self.create_oval(cx-59*scale, cy-51*scale, cx+59*scale, cy+54*scale,
+                         fill=BLUE_TINT, outline="")
+        polygon((-43, -29, 30, -42, 46, 20, -27, 36), SELECT, BORDER_STRONG)
+        polygon((-24, -34, 43, -20, 33, 45, -34, 32), CARD, BORDER_STRONG)
+        line(-15,-10, 20,-3, GRAPH)
+        line(-17,  1, 20, 8, BORDER_STRONG)
+        line(-19, 12,  7,17, BORDER_STRONG)
+        polygon((16,-26, 32,-23, 27,9, 21,3, 11,7), CITRUS)
 
     def _loaded_page(self, start):
         self.visit.shelf_start = start
         self.hovered = None
         self.request()
 
+    def browse_loaded(self, background=False):
+        """显式进入本次资料的可筛选快照，不把地址栏里的用户草稿当作查询。"""
+        sources = self.shell.sources()
+        if not any(not is_demo(ed) for ed in sources):
+            self.request()
+            return
+        self.shell._visit(Visit("search", editions=sources, audience="loaded"), background)
+
     def _files(self, x, y, u, b, editions, narrow):
         shell = self.shell
-        self.box(x, y, u, b, CARD)
+        self.box(x, y, u, b, CARD, DIM)
         if not editions:
-            mid = (y + b) / 2
-            pad = 24 if narrow else 32
-            left = x + pad
-            self.label(left, mid - 56, "从自己的资料开始", 20 if narrow else 22, bold=True)
-            self.label(left, mid - 15, "表格 CSV、JSON   /   新闻 RSS、Atom", 14, LIGHT)
-            self.command(5, left, mid + 24, 164, 43, "＋ 导入资料    Ctrl+O",
+            left = x + (22 if narrow else 28)
+            leading = max(0, min(27, round((b-y-229)*.32)))
+            top = y + leading
+            self._chip(left, top+24, 72, "从这开始", tint=CITRUS_LIGHT, ink=CITRUS_INK)
+            roomy = u-left > 405
+            if roomy:
+                self._sheets(u-(71 if narrow else 97), top+(78 if narrow else 106),
+                             .79 if narrow else 1.18)
+            available = u-left-(134 if roomy else 16)
+            self.label(left, top+62, "打开自己的资料", 22 if narrow else 24, bold=True, limit=available)
+            self.label(left, top+91, "把采集结果、数据表和订阅放在一处查找。", 14, LIGHT, limit=available)
+            self.command(5, left, top+113, 206, 40, "打开采集结果   Ctrl+O",
                          lambda _: shell.browse(), primary=True)
-            self.command(11, left + 175, mid + 24, 114, 43, "批量打开", lambda _: shell.browse_batch())
-            self._sheets(u - (75 if narrow else 106), mid, .95 if narrow else 1.3)
+            self.command(11, left+217, top+113, 102, 40, "批量打开", lambda _: shell.browse_batch())
+            self.label(left, top+177, "表格与文摘  CSV / JSON / JSONL", 12, CORAL, limit=u-left-12)
+            self.label(left+222, top+177, "订阅  RSS / Atom / XML", 12, BLUE_NOTE, limit=u-left-230)
+            self.label(left, top+204, "单次最多 5 份  ·  单份 2 MiB、5,000 条以内", 12, QUIET, limit=u-left-12)
             return
         count = len(editions)
         total = sum(len(e.rows) for e in editions)
-        self.label(x + 17, y + 28, f"已载入  {count} 份", 15, WHITE, bold=True)
-        if u - x > 559:
-            self.label(x + 137, y + 28, f"{total:,} 条", 13, MUTE)
-        self.command(11, u - 235, y + 11, 96, 34, "批量打开", lambda _: shell.browse_batch(), size=13)
-        self.command(5, u - 130, y + 11, 114, 34, "＋ 导入资料", lambda _: shell.browse(), primary=True, size=13)
+        self.label(x+17, y+28, f"已载入 {count} 份", 15, WHITE, bold=True)
+        self.command(13, x+121, y+11, 143, 34, f"浏览全部 {total:,} 条",
+                     self.browse_loaded, primary=True, size=13)
+        self.command(11, u-242, y+11, 91, 34, "批量打开", lambda _: shell.browse_batch(), size=13)
+        self.command(5, u-143, y+11, 127, 34, "打开采集结果", lambda _: shell.browse(), size=13)
         capacity = max(1, int((b - y - 56) // 53))
         paged = count > capacity
         if paged:
@@ -355,7 +396,9 @@ class StartPage(tk.Canvas):
             if self.hovered == key or lit:
                 self.box(x+5, top+2, u-63, bottom-2, H, WHITE if lit else "")
             cy = (top + bottom) / 2
-            self.label(x + 18, cy, "数据" if ed.kind == "data" else "新闻", 13, CORAL, bold=True)
+            kind = "数据" if ed.kind == "data" else "文摘" if ed.is_digest else "新闻"
+            self._chip(x+17, cy, 46, kind, tint=SELECT if ed.kind == "data" else BLUE_TINT,
+                       ink=CORAL if ed.kind == "data" else BLUE_NOTE)
             name = ed.name
             if sum(name == e.name for e in editions) > 1:
                 name = f"#{n+1}   " + name
@@ -374,11 +417,11 @@ class StartPage(tk.Canvas):
 
     def _shortcuts(self, x, y, u, b, visits):
         s = self.shell
-        self.box(x, y, u, b, PANEL)
-        self.label(x+19, y+28, "继续阅读" if visits else "快速入口", 15, WHITE, bold=True)
-        entries = (("查找已采集", "Ctrl + Shift + F", s.on_search),
-                   ("通用采集", "Ctrl + Shift + G", s.on_collect),
-                   ("资料对读", "Ctrl + Shift + E", s.show_bench))
+        self.box(x, y, u, b, PANEL, DIM)
+        self.label(x+19, y+28, "继续阅读" if visits else "常用工具", 16, WHITE, bold=True)
+        entries = ((7, "切换通用采集", "配置站点，采集网页", "Ctrl + Shift + G", s.on_collect),
+                   (6, "全文查找", "在指定的输出文件中检索", "Ctrl + Shift + F", s.on_search),
+                   (12, "资料对读", "并排查看两条记录与出处", "Ctrl + Shift + E", s.show_bench))
         row_h = min(86, (b-y-57) / 3)
         if visits:
             row_h = min(95, (b-y-57) / len(visits))
@@ -395,8 +438,7 @@ class StartPage(tk.Canvas):
                 def action(bg, v=item):
                     self.shell.resume(v, background=bg)
             else:
-                key = (6, 7, 12)[j]
-                title, note, func = entries[j]
+                key, title, note, hint, func = entries[j]
 
                 def action(_bg, f=func):
                     f()
@@ -406,24 +448,34 @@ class StartPage(tk.Canvas):
             lit = self.visit.index == key and self.focus_get() == self
             if self.hovered == key or lit:
                 self.box(x+5, top+1, u-5, top+row_h-2, H, WHITE if lit else "")
-            self.label(x+20, cy-11 if visits else cy, title, 14, WHITE,
-                       bold=bool(visits), limit=u-x-(63 if visits else 187))
-            if visits:
+            double = visits or row_h >= 53
+            self.label(x+20, cy-11 if double else cy, title, 14, WHITE,
+                       bold=True, limit=u-x-(63 if visits else 189))
+            if double:
                 self.label(x+20, cy+11, note, 12, MUTE, limit=u-x-62)
-            else:
-                self.label(u-47, cy, note, 12, MUTE, anchor="e")
+            if not visits:
+                self._chip(u-160, cy-11 if double else cy, 129, hint, tint=CARD_2, ink=MUTE, height=22)
             self.label(u-20, cy, "›", 21, CORAL if self.hovered == key else QUIET, anchor="e")
 
     def _examples(self, x, u, y, bottom):
         s = self.shell
-        self.label(x, y, "演示资料", 15, bold=True)
-        self.label(x+92, y, "内置离线样例", 13, MUTE)
-        a = u - 279
-        self.label(a-14, y, "试搜", 13, MUTE, anchor="e")
-        for j, (keyword, width) in enumerate((("工业设计", 97), ("2015", 82), ("建模", 84))):
-            self.command(j, a, y-16, width, 32, keyword, lambda bg, k=keyword: s.search(k, background=bg),
-                         size=13)
-            a += width + 8
+        self.label(x, y, "资料来源", 15, bold=True)
+        roomy = u-x >= 790
+        left = x+94
+        if roomy:
+            self.label(left, y, "离线示例卡", 13, MUTE)
+            left += 110
+            self.box(left-9, y-8, left-8, y+8, DIM)
+        for j, (kind, label) in enumerate((("data", "在线读世行"), ("news", "在线读公报"))):
+            self.command(14+j, left, y-16, 108, 32, label, lambda _, k=kind: s.read_online(k), size=13)
+            left += 116
+        if u-left >= 320:
+            a = u - 279
+            self.label(a-14, y, "试搜", 13, MUTE, anchor="e")
+            for j, (keyword, width) in enumerate((("工业设计", 97), ("2015", 82), ("建模", 84))):
+                self.command(j, a, y-16, width, 32, keyword, lambda bg, k=keyword: s.search(k, background=bg),
+                             size=13)
+                a += width + 8
         top, mid = y+32, (x+u)/2
         for kind, left, right, key in (("data", x, mid-8, 3), ("news", mid+8, u, 4)):
             if key in self.actions:
@@ -434,10 +486,12 @@ class StartPage(tk.Canvas):
                                  s.open(e.kind, edition=e, row=r, background=bg))
             lit = self.focus_get() == self and self.visit.index == key
             self.box(left, top, right, bottom, H if self.hovered == key else PANEL,
-                     WHITE if lit else HAIRLINE)
+                     CORAL if lit else DIM)
             cy = (top+bottom)/2
             tag = "数据" if kind == "data" else "新闻"
-            self.label(left+18, cy-29, f"{tag}   /   {ed.label}", 12, CORAL, bold=True)
+            tint, ink = (SELECT, CORAL) if kind == "data" else (BLUE_TINT, BLUE_NOTE)
+            self._chip(left+17, cy-29, 48, tag, tint=tint, ink=ink)
+            self.label(left+78, cy-29, ed.label, 12, LIGHT, bold=True)
             self.label(right-18, cy-29, f"{len(ed.rows)} 条", 12, QUIET, anchor="e")
             self.label(left+18, cy+1, ed.name if kind == "data" else row.title, 15, WHITE, bold=True,
                        limit=right-left-(158 if kind == "data" else 38))
@@ -454,12 +508,13 @@ class StartPage(tk.Canvas):
         usable = min(699, h-51)
         y = max(16, (h-usable-42)//2)
         bottom = y + usable - 20
-        self.label(x, y+19, "资料工作台", 22 if narrow else 24, WHITE, bold=True)
-        self.box(x+145, y+10, x+146, y+30, DIM)
-        self.label(x+164, y+20, "本次会话 · 最近打开" if loaded else "仅在本机检索", 13, MUTE)
+        self.label(x, y+19, "资料工作台", 23 if narrow else 26, WHITE, bold=True)
+        self._chip(x+159, y+20, 99, "仅在本机检索", tint=SELECT, ink=CORAL)
+        if loaded and u-x >= 780:
+            self.label(x+272, y+20, "本次会话", 13, MUTE)
         if visits:
-            self.command(6, u-241, y+2, 121, 35, "查找已采集", lambda _: s.on_search(), subtle=True)
-            self.command(7, u-112, y+2, 112, 35, "通用采集", lambda _: s.on_collect())
+            self.command(6, u-246, y+2, 104, 35, "全文查找", lambda _: s.on_search(), subtle=True)
+            self.command(7, u-136, y+2, 136, 35, "切换通用采集", lambda _: s.on_collect())
         else:
             self.label(u, y+20, "Ctrl + L   搜索本次资料", 13, MUTE, anchor="e")
         top = y + (57 if narrow else 78)
@@ -469,8 +524,8 @@ class StartPage(tk.Canvas):
         self._files(x, top, split, lower, loaded, narrow)
         self._shortcuts(split+16, top, u, lower, visits)
         self._examples(x, u, demo_y, bottom)
-        if self._initial_home and not loaded and not visits and self.visit.index == 0:
-            self.visit.index = 5
+        if self._initial_home and self.visit.index == 0:
+            self.visit.index = 13 if loaded else 8 if visits else 5
         elif self.visit.index not in self.actions:
             self.visit.index = next(iter(self.actions))
         self._initial_home = False
@@ -489,10 +544,10 @@ class StartPage(tk.Canvas):
         dx = (u-x)/(len(rows)-1)
         points = [(x+i*dx, b-(b-y)*float((r.value-lo)/(hi-lo)) if hi != lo else center)
                   for i, r in enumerate(rows)]
-        self.create_line(*[v for p in points for v in p], fill=CORAL, width=2)
+        self.create_line(*[v for p in points for v in p], fill=GRAPH, width=2)
         a, c = points[rows.index(current)]
         if not miniature:
-            self.create_line(a, y-4, a, b+5, fill="#9E7477", dash=(3, 3))
+            self.create_line(a, y-4, a, b+5, fill=BORDER_STRONG, dash=(3, 3))
             self.label(x, b+20, rows[0].date, 12, QUIET, limit=(u-x)/2-4)
             self.label(u, b+20, rows[-1].date, 12, QUIET, anchor="e", limit=(u-x)/2-4)
         radius = 3.5 if miniature else 5
@@ -511,16 +566,38 @@ class StartPage(tk.Canvas):
             self.label(x, y + i*spacing, line, size, ink, bold=bold)
             text = text[len(line):].lstrip()
 
+    def _hits(self, row):
+        """只解释当前检索器实际查找的字段，来源标签和显示文件名不是检索字段。"""
+        terms = self.visit.query.casefold().split()
+        if not terms:
+            return ""
+        fields = (("指标" if row.value is not None else "标题", row.title),
+                  ("摘要", row.summary), ("时间", row.date), ("来源", row.source), ("单位", row.unit))
+        hits = [key for key, text in fields if text and any(t in text.casefold() for t in terms)]
+        if row.value is not None:
+            value, grouped = str(row.value).casefold(), f"{row.value:,f}"
+            if any(t in value or (any(c.isdecimal() for c in t) and t.replace("，", ",") in grouped)
+                   for t in terms):
+                hits.append("数值")
+        return "命中：" + "、".join(hits) if hits else ""
+
     def _preview(self, x, y, u, b, ed, row):
-        self.box(x, y, u, b, CARD)
+        self.box(x, y, u, b, CARD, DIM)
         pad = 18 if u-x < 370 else 25
         left, right = x+pad, u-pad
         width = right-left
-        self.label(left, y+24, "选中预览", 13, CORAL, bold=True)
-        self.label(right, y+24, ed.label, 12, MUTE, anchor="e", limit=width-105)
+        self.label(left, y+24, f"预览   {self.visit.index+1:,} / {len(self.results):,}",
+                   13, CORAL, bold=True, limit=width-95)
+        self.label(right, y+24, ed.label, 12, BLUE_NOTE if ed.kind == "news" else MUTE,
+                   anchor="e", limit=92)
         self.box(left, y+46, right, y+47, HAIRLINE)
         self._lines(left, y+71, width, row.title, 2, size=16, ink=WHITE, bold=True)
-        self.label(left, y+120, row.date or "时间未注明", 13, MUTE, limit=width)
+        date = row.date or "时间未注明"
+        self.label(left, y+120, date, 13, MUTE, limit=width)
+        hits = self._hits(row)
+        if hits:
+            self.label(right, y+120, hits, 12, CORAL, anchor="e",
+                       limit=width-self.shell._font(13).measure(date)-14)
         body_end = b - 111
         if row.value is not None:
             metric = _format(row.value)
@@ -543,15 +620,18 @@ class StartPage(tk.Canvas):
                 self.label(left, y+181, f"同一指标   ·   所选附近 {len(shown)}/{len(series)} 期", 12, QUIET,
                            limit=width)
         else:
-            self._lines(left, y+158, width, row.summary or "此条没有摘要，可打开原记录查看出处。",
-                        max(1, int((body_end-y-143)//25)), spacing=25)
+            text = row.summary or "此条没有摘要，可打开原记录查看出处。"
+            # 关键词落在长文末尾时，预览要看到原句，而不只展示开头。
+            match = next((m for word in self.terms if (m := word.search(text))), None)
+            count = max(1, int((body_end-y-143)//25))
+            if (match and match.start() > 20
+                    and (match.end() > 1024 or self.shell._font(14).measure(text[:match.end()]) > width*count)):
+                text = "…" + text[match.start()-15:]
+            self._lines(left, y+158, width, text, count, spacing=25)
         self.box(left, body_end, right, body_end+1, HAIRLINE)
         self.label(left, body_end+21, "来源    " + (row.source or "未注明"), 13, LIGHT, limit=width)
         self.label(left, body_end+44, "资料    " + ed.name, 12, MUTE, limit=width)
-        filled = self.shell.bench.position(ed, row)
-        action = "加入对读" if len(self.shell.bench) < 2 else "选择替换"
-        if filled is not None:
-            action = "查看对读 " + "AB"[filled]
+        action = self.pin_label(ed, row, compact=False)
         btn = int((width-9)/2)
         self.command(-11, left, b-52, btn, 37, action, lambda _: self.shell.pin(), size=13)
         self.command(-12, left+btn+9, b-52, width-btn-9, 37, "打开原记录",
@@ -560,53 +640,100 @@ class StartPage(tk.Canvas):
 
     def _filters(self, x, right, u):
         v = self.visit
-        self.label(x, 35, "检索结果", 19, bold=True)
-        self.label(x+107, 35, v.query, 16, LIGHT, limit=u-x-536)
+        self.label(x, 35, "检索结果" if v.query else "浏览资料", 19, bold=True)
+        self.label(x+107, 35, v.query or "所有记录", 16, LIGHT, limit=u-x-536)
         for i, (scope, name) in enumerate(zip(SCOPES, ("全部来源", "已载资料", "演示"))):
             a = u - 408 + i*138
             key = -6-i
             self.actions[key] = (a, 17, a+132, 54, lambda _, k=scope: self.choose_audience(k))
             active = v.audience == scope
             self.box(a, 17, a+132, 54, H if key == self.hovered else SELECT if active else PANEL,
-                     "#8C4746" if active else "")
+                     CORAL if active else DIM)
             self.label(a+66, 35, f"{name}  {self.totals[scope]:,}", 13,
                        CORAL if active else LIGHT, bold=active, anchor="center")
         self.box(x, 104, right, 105, DIM)
-        for i, (key, name) in enumerate((("all", "全部类型"), ("data", "数据"), ("news", "新闻"))):
-            a = x + i*103
+        offset = x
+        for i, (key, name, minimum) in enumerate((("all", "全部类型", 104), ("data", "数据", 84),
+                                                 ("news", "新闻 / 文摘", 127))):
             active = key == v.category
             hot = self.hovered == -3-i
+            text = f"{name}  {self.counts[key]:,}"
+            width = max(minimum, self.shell._font(13, True).measure(text)+24)
             if self.counts[key]:
-                self.actions[-3-i] = (a, 64, a+98, 106, lambda _, k=key: self.category(k))
+                self.actions[-3-i] = (offset, 64, offset+width, 106, lambda _, k=key: self.category(k))
                 if hot:
-                    self.box(a, 64, a+98, 102, H)
-            self.label(a+49, 83, f"{name}  {self.counts[key]:,}", 13,
-                       WHITE if active or hot else MUTE if self.counts[key] else "#888084",
+                    self.box(offset, 64, offset+width, 102, H)
+            self.label(offset+width/2, 83, text, 13,
+                       WHITE if active or hot else MUTE if self.counts[key] else QUIET,
                        bold=active, anchor="center")
             if active:
-                self.box(a+5, 102, a+93, 105, SIGNAL)
-        self.label(right-5, 83, f"来自 {self.edition_count} 份资料", 12, MUTE, anchor="e")
-        self.label(u, 83, "Ctrl + E   加入对读", 12, MUTE, anchor="e")
+                self.box(offset+5, 102, offset+width-5, 105, SIGNAL)
+            offset += width + 3
+        self.label(right-5, 83, f"来自 {self.edition_count} 份资料", 12, MUTE, anchor="e", limit=right-offset-8)
+        if self.results:
+            self._bench_status(right+18, 65, u)
+
+    def _bench_status(self, x, y, u):
+        """对读槽位随 A/B 的清空与交换同步，位置不从已选条数推断。"""
+        bench = self.shell.bench
+        self.actions[-13] = (x, y, u, y+38, lambda _: self.shell.show_bench())
+        if self.hovered == -13:
+            self.box(x, y, u, y+38, H)
+        self.label(x+7, y+18, "对读", 13, LIGHT, bold=True)
+        if not len(bench):
+            self.label(u-8, y+18, "Ctrl + E   加入当前记录", 12, MUTE, anchor="e")
+            return
+        size = (u-x-52)/2
+        for i, slot in enumerate(bench.slots):
+            left = x+52+i*size
+            self.label(left, y+18, "AB"[i], 13, CORAL if slot else QUIET, bold=True)
+            if slot:
+                row = slot.row
+                note = f"{row.date} · {row.title}" if row.value is not None else row.title
+            else:
+                note = "选另一条"
+            self.label(left+20, y+18, note, 12, LIGHT if slot else QUIET, limit=size-30)
 
     def _empty(self, x, u, h):
         s = self.shell
         y = max(162, min(264, (h-150)//2))
         loaded = any(not is_demo(ed) for ed in self.visit.editions)
         if self.visit.audience == "loaded" and not loaded:
-            title, hint = "还没有载入自己的资料", "导入本机表格或新闻订阅，再搜索其中的记录。"
+            title, hint = "还没有载入自己的资料", "打开采集结果、表格或新闻订阅，再查找其中的记录。"
         elif self.matches:
-            title, hint = "这个范围没有匹配项", "其他范围有匹配项。换到全部资料查看，或尝试另一个关键词。"
+            title, hint = "这个范围没有匹配项", "可切换为全部来源，或从本机文件补充资料。"
         else:
-            title, hint = "没有匹配的本地记录", "试试更短的关键词，或导入表格与新闻订阅。没有把你的输入发送到网上。"
+            title = "没有匹配的本地记录"
+            hint = "试试更短的关键词，或在已采集文件中全文查找。检索词不会发送到网上。"
         self._sheets(x+61, y+48, .78)
         self.label(x+145, y, title, 18, bold=True)
         self.label(x+145, y+40, hint, 14, LIGHT, limit=u-x-168)
-        items = [("修改关键词", s.focus_bar), ("导入资料", s.browse)]
+        items = [("修改关键词", s.focus_bar), ("打开采集结果", s.browse), ("全文查找", s.on_search)]
         if self.matches:
             items.insert(0, ("查看全部", lambda: self.choose_audience("all")))
         for i, (label, action) in enumerate(items):
             self.command(i, x+145+i*147, y+76, 136, 40, label,
                          lambda _, f=action: f(), primary=i == 0)
+
+    @staticmethod
+    def pin_key(index):
+        # 预览键为 -50-index，单个窗口的十份文件与演示总量低于 100,000 条。
+        return -100_000-index
+
+    def pin_label(self, ed, row, *, compact):
+        bench = self.shell.bench
+        slot = bench.position(ed, row)
+        if slot is not None:
+            return "查看 " + "AB"[slot]
+        if len(bench) == 2:
+            return "替换…" if compact else "选择替换"
+        side = "AB"[bench.slots.index(None)]
+        return ("加入 " if compact else "加入对读 ") + side
+
+    def pin_result(self, i):
+        if 0 <= i < len(self.results):
+            self.preview(i)
+            self.shell.pin()
 
     def preview(self, i):
         if 0 <= i < len(self.results):
@@ -616,15 +743,16 @@ class StartPage(tk.Canvas):
     def _result_row(self, i, x, y, u, b, ed, row):
         v = self.visit
         active, button = v.index == i, -50-i
-        self.actions[i] = (x, y, u-43, b, lambda bg, e=ed, r=row:
+        pin = self.pin_key(i)
+        self.actions[i] = (x, y, u-112, b, lambda bg, e=ed, r=row:
                            self.shell.open(e.kind, edition=e, row=r, background=bg))
-        self.actions[button] = (u-43, y, u, b, lambda _bg, n=i: self.preview(n))
-        if active or self.hovered in (i, button):
-            self.box(x, y, u, b, SELECT if active else H)
+        self.actions[button] = (u-112, y, u-68, b, lambda _bg, n=i: self.preview(n))
+        self.actions[pin] = (u-68, y, u, b, lambda _bg, n=i: self.pin_result(n))
+        self.box(x, y, u, b, SELECT if active else H if self.hovered in (i, button, pin) else CARD)
         if active:
             self.box(x, y, x+3, b, SIGNAL)
         upper, lower = (y+b)/2-12, (y+b)/2+12
-        left, right = x+15, u-49
+        left, right = x+15, u-122
         if row.value is not None:
             metric = (_format(row.value)+" "+row.unit).strip()
             font = 14
@@ -636,15 +764,22 @@ class StartPage(tk.Canvas):
             reserve = 0
         self.matched(left, upper, row.title, 14, right-left-reserve-12, bold=True, ink=WHITE, excerpt=True)
         date = row.date or "时间未注明"
-        tag = ("数据" if ed.kind == "data" else "新闻") + "  ·  " + ed.label
+        tag = ed.label if ed.is_digest else ("数据" if ed.kind == "data" else "新闻") + " · " + ed.label
         self.matched(left, lower, date, 12, 146, ink=LIGHT)
-        offset = min(self.shell._font(12).measure(date), 146) + 17
-        note = "   /   ".join(part for part in (tag, row.source, row.summary) if part)
+        offset = min(self.shell._font(12).measure(date), 146) + 15
+        self.label(left+offset, lower, tag, 12, MUTE)
+        offset += self.shell._font(12).measure(tag) + 14
+        note = "   /   ".join(part for part in (row.source, row.summary) if part)
         self.matched(left+offset, lower, note, 12, right-left-offset, ink=MUTE, excerpt=True)
+        center = (y+b)/2
         if self.hovered == button:
-            self.box(u-41, y+5, u-3, b-5, H)
-        self.label(u-22, (y+b)/2, "预览", 12, CORAL if active or self.hovered == button else QUIET,
-                   anchor="center")
+            self.box(u-112, center-16, u-68, center+16, SOFT, CORAL)
+        self.label(u-90, center, "预览", 12, CORAL if active or self.hovered == button else MUTE, anchor="center")
+        mark = self.pin_label(ed, row, compact=True)
+        filled = self.shell.bench.position(ed, row) is not None
+        self.box(u-64, center-16, u-4, center+16, SOFT if self.hovered == pin else CARD,
+                 CORAL if self.hovered == pin or filled else BORDER_STRONG)
+        self.label(u-34, center, mark, 12, CORAL if filled else LIGHT, anchor="center")
         self.box(x, b, u, b+1, HAIRLINE)
 
     def search(self, x, u, h, narrow):
@@ -671,7 +806,7 @@ class StartPage(tk.Canvas):
             if enabled:
                 self.command(-j-1, a, y-17, 86, 34, title, lambda _, d=delta: self.page_by(d), size=13)
             else:
-                self.label(a+43, y, title, 13, "#827B7D", anchor="center")
+                self.label(a+43, y, title, 13, QUIET, anchor="center")
 
     def page_by(self, direction):
         v = self.visit

@@ -1,16 +1,11 @@
-"""在普通不透明画布上绘制雾面底色，不改变窗口合成方式。"""
+"""流水线底板的实心浅色纸面，不启用窗口透明或模糊。"""
 from __future__ import annotations
 
-import math
 import tkinter as tk
 
-from .motion import color
-from .theme import BG
+from .theme import ACCENT_SOFT
 
 
 def paint_matte(canvas: tk.Canvas, width: int, height: int) -> None:
-    """低对比石墨渐变，按实际高度绘制至多 48 层。"""
-    step = max(1, math.ceil(height / 48))
-    for y in range(0, height, step):
-        shade = color(BG, "#24272A", .34 + .66 * (1 - y / height) ** 2)
-        canvas.create_rectangle(0, y, width, y + step, fill=shade, outline="", tags="matte")
+    """保留已保存的底色偏好，用单个不透明矩形渲染。"""
+    canvas.create_rectangle(0, 0, width, height, fill=ACCENT_SOFT, outline="", tags="matte")

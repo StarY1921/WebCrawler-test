@@ -7,19 +7,19 @@ from datetime import date
 from decimal import Decimal, ROUND_FLOOR
 from tkinter import font, ttk
 
+from .. import window_titles
 from .discovery import _format, _short
-from .theme import FAMILY, apply_dark_titlebar
+from .theme import (
+    ACCENT, ACCENT_SOFT_2, BG, BORDER, BORDER_STRONG, CARD, CARD_2, CARD_HOVER,
+    FAMILY, FAINT, INPUT_BG, MUTED, TEXT, apply_dark_titlebar,
+)
+from .text_flow import insert_readable
 from .widgets import scrollbar
 
-K = "#080808"
-P = "#101010"
-S = "#191919"
-H = "#292929"
-R = "#484848"
-EDGE = "#797979"
-MUTE = "#B7B7B7"
-LIGHT = "#DEDEDE"
-WHITE = "#F6F6F6"
+# 保留基础绘制器标识供子类使用，颜色来自同一套晴册语义。
+K, P, S, H = BG, CARD, CARD_2, CARD_HOVER
+R, EDGE = BORDER, BORDER_STRONG
+MUTE, LIGHT, WHITE = FAINT, MUTED, TEXT
 
 
 class Station(tk.Canvas):
@@ -56,14 +56,14 @@ class Station(tk.Canvas):
             self.root.iconphoto(False, icon)
         self.filter_text = page.desk.query if page else host.address
         self.filter_entry = tk.Entry(self, font=self.face(15), textvariable=self.filter_text, insertbackground=WHITE,
-                             fg=WHITE, bg=K, bd=0, highlightthickness=0, width=4,
-                             selectforeground=K, selectbackground=WHITE, selectborderwidth=0)
+                             fg=WHITE, bg=INPUT_BG, bd=0, highlightthickness=0, width=4,
+                             selectforeground=WHITE, selectbackground=ACCENT_SOFT_2, selectborderwidth=0)
         self.hint = tk.Label(self, text="筛选年份、指标或新闻标题", bg=K, fg=MUTE, font=self.face(14),
                              cursor="xterm", padx=2, anchor="w")
         self.hint.bind("<Button-1>", self.focus_filter)
         self.story = tk.Text(self, wrap="char", font=self.face(17), fg=LIGHT, bg=P, bd=0,
-                             spacing2=7, spacing3=12, highlightthickness=0, selectbackground=WHITE,
-                             selectforeground=K, state="disabled", padx=2, pady=0)
+                             spacing2=7, spacing3=12, highlightthickness=0, selectbackground=ACCENT_SOFT_2,
+                             selectforeground=WHITE, state="disabled", padx=2, pady=0)
         self.story.tag_configure("head", font=self.face(23, bold=True), spacing3=20, foreground=WHITE)
         self.story.tag_configure("meta", font=self.face(13), spacing1=18, foreground=MUTE)
         self._story_at = None
@@ -75,8 +75,8 @@ class Station(tk.Canvas):
             style = ttk.Style(self)
             name = "Reader.Dark.Vertical.TScrollbar"
             if not style.configure(name):
-                style.configure(name, background="#746A6C")
-                style.map(name, background=[("pressed", WHITE), ("active", LIGHT)])
+                style.configure(name, background=BORDER_STRONG)
+                style.map(name, background=[("pressed", ACCENT), ("active", MUTED)])
             self.story_bar.configure(style=name)
         self.story.configure(yscrollcommand=self._scroll_feedback)
         self.story.bind("<Map>",self._story_mapped,add="+")
@@ -164,7 +164,7 @@ class Station(tk.Canvas):
 
     def original(self):
         self.destroy()
-        self.root.title("寻据 · 资料浏览器 | 工程终端")
+        self.root.title(window_titles.BROWSER)
         self.host.focus_bar()
 
     def request(self, *_):
@@ -507,7 +507,7 @@ class Station(tk.Canvas):
                 self.label(xx, v-4, rows[i].date, 13, LIGHT, "e" if i==n-1 and n>1 else "center", mono=True)
                 previous=xx
             if n < 28:
-                self.rule(xx, y, xx, h, ink="#272727")
+                self.rule(xx, y, xx, h, ink=BORDER)
             value = deltas[i]
             if show_bars and value is not None and n<=168:
                 self.box(xx-width, zero, xx+width, zero-half*float(value/peak), WHITE if value>0 else P, LIGHT)
@@ -565,7 +565,7 @@ class Station(tk.Canvas):
             bg = WHITE if lit else H if self.hot==f"row{i}" else P
             ink = K if lit else WHITE
             self.box(x+1,b,u-1,b+dh,bg)
-            self.rule(x+12,b+dh,u-11,b+dh,ink="#343434")
+            self.rule(x+12,b+dh,u-11,b+dh,ink=BORDER)
             self.label(x+16,b+dh/2,item.date,14,ink,bold=lit,mono=True)
             a = self.face(14,lit,True).measure(item.date)+33
             self.label(u-16,b+dh/2,_format(item.value),15,ink,"e",lit,True,u-x-a-12)
@@ -668,7 +668,7 @@ class Station(tk.Canvas):
         self.request()
 
     def reader(self,x,y,u,v,d,row):
-        self.panel(x,y,u,v,"订阅摘要","02  /  BRIEF")
+        self.panel(x,y,u,v,"文摘详情" if d.edition.is_digest else "订阅摘要","02  /  BRIEF")
         if not row:
             self.story.place_forget()
             self.story_bar.place_forget()
@@ -699,18 +699,20 @@ class Station(tk.Canvas):
                                      spacing2=3 if compact else 7,spacing3=12 if compact else 20)
             self.story.configure(state="normal")
             self.story.delete("1.0","end")
-            self.story.insert("end",row.title+"\n","head")
-            self.story.insert("end",row.summary or "来源未提供摘要。")
+            insert_readable(self.story, row.title+"\n","head")
+            insert_readable(self.story, row.summary or "来源未提供摘要。")
             if row.credit and "演示" not in d.edition.label:
-                self.story.insert("end","\n"+row.credit,"meta")
+                insert_readable(self.story, "\n"+row.credit,"meta")
             self.story.configure(state="disabled")
             self.story.yview_moveto(0)
             self._story_at=row
             self._queue_metrics()
         self.rule(x+18,v-80,u-18,v-80,ink=R)
         self.label(x+18,v-56,row.source,14,LIGHT,bold=True,limit=u-x-137)
-        self.label(x+18,v-28,"虚构演示，非实时新闻" if "演示" in d.edition.label else "北京时间   /   只读订阅摘要",
-                   13,MUTE,limit=u-x-137)
+        origin = "虚构演示，非实时新闻" if "演示" in d.edition.label else "北京时间   /   只读订阅摘要"
+        if d.edition.is_digest:
+            origin = "本机采集结果   /   来源未经核实"
+        self.label(x+18,v-28,origin,13,MUTE,limit=u-x-137)
         if row.link and d.source_allowed(row.link):
             self.button("link",(u-112,v-61,u-15,v-19),"打开原文",d._open_source,size=13)
         else:
@@ -734,11 +736,11 @@ class Station(tk.Canvas):
         used = 40+42*slots
         top = y+height-used
         self.rule(x,top,u,top,ink=R)
-        self.label(x,top+18,"同一订阅",14,LIGHT,bold=True)
+        self.label(x,top+18,"同一文件" if d.edition.is_digest else "同一订阅",14,LIGHT,bold=True)
         self.label(u,top+18,f"显示 {slots} / {len(d.rows)-1} 条",
                    12,MUTE,"e")
         other = [(i,item) for i,item in enumerate(d.rows[:slots+1]) if item is not row][:slots]
-        same_day = all(item.date and item.date[:10]==row.date[:10] for _,item in other)
+        same_day = all(len(item.date) == 16 and item.date[:10]==row.date[:10] for _,item in other)
         stamp_width = 75 if same_day else 163
         for j,(i,item) in enumerate(other):
             top_row = top+38+j*42
@@ -785,21 +787,25 @@ class Station(tk.Canvas):
     def commands(self,w,y,d):
         busy = bool(d.busy or d._filter_job is not None)
         count = len(d.rows)
+        status = d.status.get()
         if busy:
-            msg = "正在载入，当前仍为上一份结果。" if d.busy else "筛选中…"
+            msg = (status if status.startswith("正在联网") else "正在载入，当前仍为上一份结果。") if d.busy else "筛选中…"
         elif self._notice:
             msg = self._notice
+        elif status.startswith(("读取失败", "无法", "仅支持", "请先", "已", "停止", "导出", "保留",
+                                "上次在线读取", "在线核对")):
+            msg = status
         elif not count:
             msg = "[ ! ]   没有匹配记录。按 Esc 清空筛选。"
-        elif d.status.get().startswith(("读取失败","无法","仅支持","请先","已","停止","没有","导出","保留")):
-            msg = d.status.get()
         elif d.kind == "data":
             msg = "点击曲线选期   /   较上期：实心柱为增，空心柱为减" if self._has_bars else "点击曲线或用方向键选择记录"
+        elif d.edition.is_digest:
+            msg = "按 ↑ ↓ 阅读文摘，导出仅含筛选结果"
         else:
             msg = f"北京时间   /   已合并 {d.edition.removed} 条重复新闻"
         tasks = [
             ("import","导入文件",self.host.browse if self.bound_page else d.browse,not busy),
-            ("fetch","停止等待" if d.busy else "采集世行数据" if d.kind=="data" else "采集香港公报",d.fetch,True),
+            ("fetch","停止等待" if d.busy else "在线读世行" if d.kind=="data" else "在线读公报",d.fetch,True),
             ("restore","恢复示例" if "演示" not in d.edition.label else "资料浏览器" if d.kind=="data" else "复制记录",
                 d.reset if "演示" not in d.edition.label else self.original if d.kind=="data" else d.copy,
                 not busy and (bool(count) or "演示" not in d.edition.label)),

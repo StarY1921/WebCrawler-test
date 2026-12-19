@@ -59,7 +59,7 @@ class SearchDialog(tk.Toplevel):
         self._query_var = tk.StringVar(self)
         self._limit_var = tk.StringVar(self, value="10")
         self._status_var = tk.StringVar(self)
-        self.title("寻据 · 本地检索 | 工程终端")
+        self.title("寻据 · 本地检索")
         self.configure(bg=BG)
         self.geometry(f"{min(1080, self.winfo_screenwidth()-56)}x{min(720, self.winfo_screenheight()-100)}")
         self.minsize(760, 480)

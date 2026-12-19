@@ -6,8 +6,9 @@ import tkinter as tk
 
 from ..navigation import destination
 from .discovery import _format, _short
-from .phase import CORAL, DIM, SELECT
+from .phase import CORAL, SELECT
 from .station import H, LIGHT, MUTE, WHITE
+from .theme import BORDER_STRONG, CARD, DIVIDER
 
 
 def suggestion_stream(sources, query, limit=4):
@@ -42,7 +43,7 @@ class AddressSuggestions(tk.Canvas):
     _top = 36
 
     def __init__(self, shell):
-        super().__init__(shell.content, bg="#1D1B1E", highlightbackground=DIM,
+        super().__init__(shell.content, bg=CARD, highlightbackground=BORDER_STRONG,
                          highlightthickness=1, bd=0, takefocus=0)
         self.shell = shell
         self.job = self.stream = self.owner = None
@@ -128,8 +129,8 @@ class AddressSuggestions(tk.Canvas):
             current = self.index == i
             if current or self.hot == i:
                 self.create_rectangle(4, top, w-5, top+self._row, fill=SELECT if current else H, outline="")
-            self.create_line(14, top, w-15, top, fill="#342F33")
-            kind = "新闻" if row.value is None else "数据"
+            self.create_line(14, top, w-15, top, fill=DIVIDER)
+            kind = "文摘" if ed.is_digest else "新闻" if row.value is None else "数据"
             label(17, top+23, kind, 58, ink=CORAL if current else MUTE)
             label(80, top+14, row.title, w-310, size=14, ink=WHITE, bold=True)
             label(80, top+34, ed.label+"   ·   "+row.source, w-310, size=12, ink=MUTE)

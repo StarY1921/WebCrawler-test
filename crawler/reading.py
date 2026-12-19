@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import localcontext
 from pathlib import Path
 
 from .discovery import Edition, Record
@@ -42,6 +42,10 @@ def contrast(left: Evidence, right: Evidence) -> Reading:
     a, b = left.row, right.row
     if is_demo(left.edition) != is_demo(right.edition):
         return Reading("含演示资料", "演示与已载资料仅供并读，不计算差值")
+    if left.edition.is_digest or right.edition.is_digest:
+        if a.value is None and b.value is None:
+            return Reading("文本并读", "核对标题、出处和原文；未标日期的记录按文件顺序展示")
+        return Reading("数据与文摘", "并排核对时间和出处，不推断因果关系")
     if a.value is None or b.value is None:
         if a.value is None and b.value is None:
             return Reading("两则新闻", "核对发布时间、来源和摘要；时间为北京时间")
@@ -109,7 +113,7 @@ class ReadingBench:
     def reading(self):
         a, b = self.slots
         if not (a and b):
-            return Reading("选择两条记录", "选中数据或新闻，按 Ctrl + E 放入空栏；可以跨标签选择")
+            return Reading("选择两条记录", "选中记录，按 Ctrl + E 放入空栏；可以跨标签选择")
         return contrast(a, b)
 
     def export(self, path: Path) -> int:

@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import stat
 import sys
 import tempfile
 import threading
@@ -30,6 +31,7 @@ import time
 import tkinter as tk
 import webbrowser
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Optional
@@ -107,6 +109,7 @@ from .theme import (
     FAINT,
     FAMILY,
     FONT,
+    DARK_UI,
     FONT_CAPTION,
     FONT_CODE,
     FONT_KICKER,
@@ -138,6 +141,7 @@ from .widgets import (
     section_label,
     shorten_path,
 )
+from .visual import photo_index
 from .workers import start_worker
 
 logger = logging.getLogger("crawler")
@@ -173,6 +177,39 @@ _PAGE_HEADS = {
     "log": ("LOG", "运行日志", "按级别筛选、搜索与失败诊断"),
     "result": ("RESULTS", "结果预览", "实时写入的条目与导出"),
 }
+
+
+@dataclass(frozen=True)
+class _OutputStamp:
+    size: int
+    modified: int
+    device: int
+    inode: int
+
+
+def _local_output_stamp(path: Path) -> Optional[_OutputStamp]:
+    """只看本地普通文件的元数据，拒绝网络盘、设备路径和重解析点。"""
+    if not path.is_absolute() or str(path).startswith(("\\\\", "//")) or ".." in path.parts:
+        return None
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            if len(path.drive) != 2 or ":" in str(path)[2:]:
+                return None
+            # 可移动盘、本地固定盘或 RAM 盘；在访问任何目录前排除映射盘。
+            if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in (2, 3, 6):
+                return None
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return None
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return None
+        return _OutputStamp(info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino)
+    except (OSError, ValueError):
+        return None
 
 
 class _QueueHandler(logging.Handler):
@@ -400,6 +437,8 @@ class CrawlerApp(
         self.left.columnconfigure(0, weight=1)
 
         self._build_task_card(self.left)
+        self._collected: Optional[tuple[str, Path, _OutputStamp]] = None
+        self._read_collected_btn = soft_button(self._task_actions, "在寻据中读", self._read_collected)
         self._build_log_card(self.left)
         self._build_sash(self.left)
         self._build_preview_card(self.left)
@@ -746,9 +785,10 @@ class CrawlerApp(
         self.browser = self.discovery = Navigator(
             self.root, workspace=self.base_dir, still=still, research_dir=self.base_dir / "ResearchData",
             on_search=self._open_search_dialog, on_collect=lambda: self._switch_view("collect"),
+            on_settings=self._open_settings,
         )
 
-    def show_discovery(self, _event=None):
+    def show_discovery(self, _event=None, *, focus_address=True):
         """发布入口打开数据首页；来回切换不重建已有视图或丢失结果。"""
         if self._in_discovery:
             return "break"
@@ -762,6 +802,14 @@ class CrawlerApp(
                 self.root, on_search=self._open_search_dialog, on_collect=lambda: self._switch_view("collect"),
                 research_dir=self.base_dir / "ResearchData",
             )
+        # 采集提示不跨工作区盖住地址栏和结果分组。
+        if self._toast_job is not None:
+            self.root.after_cancel(self._toast_job)
+            self._toast_job = None
+        if self._toast_tween is not None:
+            self._toast_tween.cancel()
+            self._toast_tween = None
+        self._toast_frame.place_forget()
         self._in_discovery = True
         self._stop_fx_loop()
         for part in (self.header, self._system_bar, self._shell_canvas):
@@ -769,8 +817,65 @@ class CrawlerApp(
         self.root.title(window_titles.BROWSER)
         self.root.minsize(960, 640)
         self.discovery.pack(fill="both", expand=True)
-        self.discovery.focus_bar()
+        if focus_address:
+            self.discovery.focus_bar()
         return "break"
+
+    def _clear_collected(self) -> None:
+        self._collected = None
+        self._read_collected_btn.pack_forget()
+
+    def _offer_collected(self, stats, out_base: Path, outputs: dict[Path, Optional[_OutputStamp]]) -> None:
+        """只向新版资料页交接本次单站采集；不扫描目录，也不读取或恢复历史。"""
+        from ..discovery import MAX_BYTES, MAX_ROWS
+
+        ctx = self._retry_ctx or {}
+        key = self._selected_key()
+        if (not key or key != ctx.get("site") or str(out_base) != ctx.get("out_base")
+                or self._queue_active or self._queue_keys or self._failure_count
+                or stats.aborted or stats.download_errors or not 0 < stats.items <= MAX_ROWS
+                or not callable(getattr(self.browser, "import_paths", None))):
+            return
+        # 与 Pipeline._path_for 一致：扩展名已知才去掉，保留例如“早报.v2”中的“.v2”。
+        if out_base.suffix.lower() in (".csv", ".jsonl", ".sqlite3", ".db", ".xlsx"):
+            out_base = out_base.with_suffix("")
+        for suffix in (".jsonl", ".csv"):
+            path = out_base.with_name(out_base.name + suffix)
+            stamp = outputs.get(path)
+            if stamp and 0 < stamp.size <= MAX_BYTES:
+                self._collected = key, path, stamp
+                self._read_collected_btn.pack(side="left", after=self._view_results_btn, padx=(8, 0))
+                break
+
+    def _read_collected(self) -> None:
+        """点击后才进行单文件异步读取，沿用工作台原有的解析、校验和取消流程。"""
+        if not self._collected or self._in_discovery:
+            return
+        key, path, stamp = self._collected
+        if (self.stop_event.is_set() or self._queue_active or key != self._selected_key()
+                or _local_output_stamp(path) != stamp):
+            self._clear_collected()
+            self._toast("本轮结果已变更或移走，请重新采集或在资料页按 Ctrl+O 选文件。", WARN)
+            return
+        browser = self.browser
+        page = browser._current
+        if page.pending or (page.desk and page.desk.busy):
+            self._toast("资料页正在读取，请稍后重试。", WARN)
+            return
+        # 只复用全新的空白标签，不能丢草稿、选择区或“前进”分支。
+        new_tab = page.editing or page.address or page.trail.current.kind != "home" or len(page.trail.nodes) > 1
+        if new_tab and len(browser.tabs) >= browser._limit:
+            self._toast("资料标签已满，请在资料页关闭一个标签再试。", WARN)
+            return
+        self.show_discovery(focus_address=False)
+        if not self._in_discovery:
+            return
+        if new_tab:
+            browser.new_tab()
+            if browser._current is page:
+                return
+        if browser.import_paths([path]):
+            self._clear_collected()
 
     def _show_classic(self):
         if not self._in_discovery:
@@ -1302,6 +1407,7 @@ class CrawlerApp(
         BatchQueueDialog(self.root, sites, self._start_queue)
 
     def _start_queue(self, keys: list[str]) -> None:
+        self._clear_collected()
         self._queue_keys = list(keys)
         self._queue_active = True
         self._append(f"批量队列：共 {len(keys)} 个站点，按顺序执行。")
@@ -1973,6 +2079,14 @@ class CrawlerApp(
 
     def _set_window_icon(self) -> None:
         self._index_icon = False
+        if DARK_UI:
+            try:
+                self._window_icon = photo_index(self.root)
+                self.root.iconphoto(True, self._window_icon)
+                self._index_icon = True
+                return
+            except tk.TclError:
+                self._window_icon = None
         if sys.platform == "win32":
             # 冻结版从可执行文件读取多尺寸图标；源码入口使用同源 ICO。
             icon = (Path(sys.executable) if getattr(sys, "frozen", False)
@@ -2096,6 +2210,7 @@ class CrawlerApp(
             f"{key} — {self.config.sites[key].name}" for key in keys
         ]
         if not keys:
+            self._clear_collected()
             self.site_var.set("")
             self._overview_site = None
             self._set_quality_review(None)
@@ -2349,6 +2464,7 @@ class CrawlerApp(
         self._login_event.wait(timeout=600)
 
     def _on_site_selected(self) -> None:
+        self._clear_collected()
         site = self._current_site()
         if site is None:
             return
@@ -2911,15 +3027,19 @@ class CrawlerApp(
             self.db_total_var.set("未启用")
         else:
             self.db_total_var.set(f"{db_total} 条")
-        size = sum(Path(path).stat().st_size for path in paths if Path(path).is_file())
-        self.output_size_var.set(self._format_size(size))
+        outputs = {path: _local_output_stamp(path) for path in map(Path, paths)}
+        size = sum(stamp.size for stamp in outputs.values() if stamp is not None)
+        self.output_size_var.set("—" if paths and not any(outputs.values()) else self._format_size(size))
         self._update_derived(final=True)
         self.header.set_telemetry(
             False, False, self._metric_value("pages"), self._metric_value("items")
         )
         self._record_history(stats, out_base, stopped=stopped)
+        self._clear_collected()
         if stats.items:
             self._view_results_btn.pack(side="left", after=self.start_btn, padx=(12, 0))
+            if not attention and not db_target:
+                self._offer_collected(stats, out_base, outputs)
         self._refresh_monitor()
         self._save_settings()
         toast = f"{title} · 写入 {stats.items} 条 · {stats.elapsed:.1f}s"
@@ -2943,6 +3063,7 @@ class CrawlerApp(
             self._toast("批量队列已全部完成", OK)
 
     def _on_error(self, message: str) -> None:
+        self._clear_collected()
         self._live_flow.set_state("error")
         self._set_running(False)
         self._refresh_monitor()
@@ -3079,6 +3200,7 @@ class CrawlerApp(
 
     def _set_running(self, running: bool) -> None:
         if running:
+            self._clear_collected()
             self._live_flow.reset(self._current_site(), running=True)
             self._show_live(True)
             self._set_quality_review(None)

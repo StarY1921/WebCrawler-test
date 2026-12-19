@@ -181,7 +181,7 @@ class BrowserShell(tk.Frame):
         Chassis(frame)
         body = tk.Frame(frame, bg=BED)
         body.place(relx=.5, rely=.47, anchor="center", relwidth=.87)
-        housing = tk.Frame(body, bg=ALLOY, highlightbackground="#E2E7E8", highlightthickness=1)
+        housing = tk.Frame(body, bg=ALLOY, highlightbackground=LINE, highlightthickness=1)
         housing.pack(fill="x")
         self.plate = InstrumentPlate(housing, self._font, self._limit)
         self.plate.pack(fill="x")
@@ -203,7 +203,7 @@ class BrowserShell(tk.Frame):
         self.notice = tk.Label(housing, textvariable=self.message, anchor="w", width=1, bd=0,
                                fg=ENGRAVE, bg=ALLOY, font=self._font(13), padx=1, pady=0)
         self.notice.pack(fill="x", padx=22, pady=(9, 12))
-        tk.Frame(housing, bg="#879191", height=3).pack(fill="x")
+        tk.Frame(housing, bg=LINE, height=3).pack(fill="x")
         actions = tk.Frame(body, bg=BED)
         actions.pack(fill="x", pady=(15, 0))
         actions.columnconfigure((0, 1), weight=1, uniform="sides")

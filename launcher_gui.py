@@ -92,10 +92,11 @@ def _cli_main(base_dir: Path, argv: list[str]) -> int:
 
 
 def _apply_saved_preferences(base_dir: Path) -> None:
-    """在导入界面模块前把主题 / 动效偏好写进环境变量。
+    """在载入 Tk 界面前应用磁盘偏好；不改写本机设置文件。"""
+    from crawler.appearance import THEME_ENV, active_theme
 
-    theme 与 motion 的取值在模块导入时就定稿，晚于这里再改不会影响已导入的常量。
-    """
+    # GUI 只跟随本安装目录的设置，调试进程留下的环境值不能代替用户选择。
+    os.environ.pop(THEME_ENV, None)
     try:
         raw = json.loads((base_dir / "settings.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -109,9 +110,7 @@ def _apply_saved_preferences(base_dir: Path) -> None:
     elif motion == "on":
         os.environ.setdefault("CRAWLER_FORCE_MOTION", "1")
 
-    theme = str(raw.get("theme", "") or "")
-    if theme in ("orbital", "steel"):
-        os.environ.setdefault("CRAWLER_THEME", theme)
+    os.environ[THEME_ENV] = active_theme(raw.get("theme"))
 
     weight = str(raw.get("font_weight", "") or "").lower()
     if weight == "bold":
@@ -129,12 +128,15 @@ def _single_instance() -> bool:
 
         kernel32 = ctypes.windll.kernel32
         # 句柄不显式关闭，随进程退出释放；ERROR_ALREADY_EXISTS = 183
-        _handle = kernel32.CreateMutexW(None, False, "Local\\Xunju_Glass")
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        _handle = kernel32.CreateMutexW(None, False, window_titles.MUTEX)
         if kernel32.GetLastError() != 183:
             return True
-        hwnd = (ctypes.windll.user32.FindWindowW(None, window_titles.BROWSER) or
-                ctypes.windll.user32.FindWindowW(None, window_titles.COLLECTOR))
+        find_window = ctypes.windll.user32.FindWindowW
+        find_window.restype = ctypes.c_void_p
+        hwnd = find_window(None, window_titles.BROWSER) or find_window(None, window_titles.COLLECTOR)
         if hwnd:
+            hwnd = ctypes.c_void_p(hwnd)
             ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
             ctypes.windll.user32.SetForegroundWindow(hwnd)
         return False
@@ -151,6 +153,11 @@ def main() -> int:
     # 命令行模式：去掉 --cli，剩余参数原样交给 crawler.cli
     if "--cli" in raw_args:
         return _cli_main(base_dir, [arg for arg in raw_args if arg != "--cli"])
+
+    # 只改变打包版 GUI 自身的工作目录；从其它安装处或任意 cwd 启动时，
+    # 配置、.env、缓存和相对输出路径均留在这份工作区。CLI 保留调用方 cwd。
+    if getattr(sys, "frozen", False):
+        os.chdir(base_dir)
 
     # 图形模式：argparse 只解析内部参数，windowed 构建下不打印帮助
     parser = argparse.ArgumentParser(add_help=False)

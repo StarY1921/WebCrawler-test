@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Optional
 
 from .motion import Tween, clamp, color, ease_in_out
+from .theme import ACTION, BG, BORDER, CARD_2, DARK_UI, TEXT
+from .visual import icon_tone
 
 WIDTH, HEIGHT = 760, 412
 # 沿用资料终端信号色，不受界面字号缩放影响。
-_INK = "#191a1b"
-_WHITE = "#f2f2ef"
-_SIGNAL = "#ff8745"
+_INK = TEXT if DARK_UI else "#191a1b"
+_WHITE = BG if DARK_UI else "#f2f2ef"
+_SIGNAL = ACTION if DARK_UI else "#ff8745"
 _MONO = ("Consolas", -12)
 _DISPLAY = ("Arial Black", -55)
 _STEPS = ("启动采集工作台", "准备界面", "即将就绪", "工作台已就绪")
@@ -67,29 +69,29 @@ class StartupScreen(tk.Toplevel):
             return c.create_text(x, y, text=text, fill=fill, font=font, anchor=anchor)
 
         # 图版底层。斜切色带穿过整张图，地形和标尺压在它上面。
-        c.create_polygon(546, 0, 680, 0, 505, 348, 371, 348, fill=_SIGNAL)
-        c.create_polygon(686, 0, 692, 0, 517, 348, 511, 348, fill=_SIGNAL)
+        c.create_polygon(546, 0, 680, 0, 505, 348, 371, 348, fill=CARD_2 if DARK_UI else _SIGNAL)
+        c.create_polygon(686, 0, 692, 0, 517, 348, 511, 348, fill=CARD_2 if DARK_UI else _SIGNAL)
         self._glints = [
             c.create_polygon(0, 0, 1, 1, 1, 0, fill=fill)
-            for fill in ("#ffd0ad", _WHITE)
+            for fill in (BORDER if DARK_UI else "#ffd0ad", _WHITE)
         ]
         for x in range(366, 724, 16):
             for y in range(24, 331, 16):
                 if not 545 < x + y * .503 < 692:
-                    c.create_line(x, y, x + 1, y, fill="#babbb8")
+                    c.create_line(x, y, x + 1, y, fill=icon_tone("#babbb8"))
         for x, y in ((366, 40), (718, 40), (366, 320), (718, 320)):
             c.create_line(x - 5, y, x + 5, y, fill=_INK)
             c.create_line(x, y - 5, x, y + 5, fill=_INK)
         for i in range(31):
             y = 60 + i * 8
-            c.create_line(727 if i % 5 else 721, y, 731, y, fill="#949492")
+            c.create_line(727 if i % 5 else 721, y, 731, y, fill=icon_tone("#949492"))
 
         # 左侧字标、索引与套印线。
         for i in range(3):
             x = 33 + i * 10
             c.create_polygon(x, 45, x + 8, 27, x + 15, 27, x + 7, 45, fill=_INK)
         label(81, 36, "DATA COLLECTION", font=("Consolas", -14, "bold"))
-        c.create_line(32, 61, 325, 61, fill="#b7b8b5")
+        c.create_line(32, 61, 325, 61, fill=icon_tone("#b7b8b5"))
         label(325, 36, "[ 01 ]", anchor="e")
         label(27, 121, "WEB", font=_DISPLAY)
         label(27, 179, "CRAWLER", font=_DISPLAY)
@@ -98,17 +100,17 @@ class StartupScreen(tk.Toplevel):
         for i in range(16):
             x = 33 + i * 5
             c.create_line(x, 321, x + 5, 312, fill=_INK, width=2)
-        label(129, 316, "LOCAL  /  WORKSTATION", "#60615e")
+        label(129, 316, "LOCAL  /  WORKSTATION", icon_tone("#60615e"))
 
         # 两层投影底座，斜向扫线沿数据切片行进。前侧切片自然遮挡后侧。
         for d in (15, 8):
-            c.create_line(366, 235 + d, 544, 316 + d, 722, 235 + d, fill="#777872")
+            c.create_line(366, 235 + d, 544, 316 + d, 722, 235 + d, fill=icon_tone("#777872"))
         c.create_polygon(366, 235, 544, 154, 722, 235, 544, 316, fill=_INK)
         self._slices = []
         terrain = _terrain()
         for i, line in enumerate(terrain):
-            shade = color("#454648", "#141516", i / 48)
-            edge = color("#626367", "#d7d7d4", math.sin(i / 48 * math.pi))
+            shade = color(icon_tone("#454648"), icon_tone("#141516"), i / 48)
+            edge = color(icon_tone("#626367"), icon_tone("#d7d7d4"), math.sin(i / 48 * math.pi))
             face = c.create_polygon(0, 0, 0, 0, 0, 0, fill=shade, outline="")
             ridge = c.create_line(0, 0, 0, 0, fill=edge, tags="scan")
             self._slices.append((line, face, ridge, edge))
@@ -125,11 +127,11 @@ class StartupScreen(tk.Toplevel):
         self._target = c.create_polygon(0, 0, 1, 1, 1, 0, fill=_SIGNAL, outline=_INK, width=2)
 
         # 读数是启动过渡时间，和采集任务的实际进度分开。
-        c.create_rectangle(0, 348, WIDTH, HEIGHT, fill=_INK, outline="")
-        self._status = label(33, 379, _STEPS[0], _WHITE, ("Microsoft YaHei UI", -14, "bold"))
+        c.create_rectangle(0, 348, WIDTH, HEIGHT, fill=CARD_2 if DARK_UI else _INK, outline="")
+        self._status = label(33, 379, _STEPS[0], _INK if DARK_UI else _WHITE, ("Microsoft YaHei UI", -14, "bold"))
         for x in range(176, 637, 10):
-            c.create_line(x, 389, x, 394 if (x - 176) % 50 == 0 else 391, fill="#777878")
-        c.create_rectangle(176, 377, 636, 381, fill="#4a4b4b", outline="")
+            c.create_line(x, 389, x, 394 if (x - 176) % 50 == 0 else 391, fill=icon_tone("#777878"))
+        c.create_rectangle(176, 377, 636, 381, fill=icon_tone("#4a4b4b"), outline="")
         self._bar = c.create_rectangle(0, 0, 1, 1, fill=_SIGNAL, outline="")
         self._cursor = c.create_polygon(0, 0, 1, 1, 1, 0, fill=_SIGNAL)
         self._reading = label(728, 379, "000%", _SIGNAL, ("Consolas", -24, "bold"), "e")

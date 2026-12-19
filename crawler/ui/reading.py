@@ -8,13 +8,14 @@ from tkinter import filedialog
 from ..research import number
 from .discovery import _short
 from .phase import CORAL, DIM, SIGNAL, trend_geometry
-from .station import H, K, LIGHT, MUTE, WHITE
+from .station import H, LIGHT, MUTE, WHITE
+from .theme import ACTION_HOVER, ACTION_TEXT, CARD, CARD_2, ERROR, GRAPH
 from .visual import BED
+from .text_flow import insert_readable
 from .widgets import scrollbar
 
 
-_SURFACE = "#1B1A1D"
-_BAR = "#272529"
+_SURFACE, _BAR = CARD, CARD_2
 
 
 class SeriesContext(tk.Canvas):
@@ -50,7 +51,7 @@ class SeriesContext(tk.Canvas):
                          anchor="w", font=font)
         self.create_text(w-6, 13, text="独立刻度", fill=MUTE, anchor="e", font=font)
         self.create_line(7, h-27, w-7, h-27, fill=DIM)
-        self.create_line(*[c for p in view for c in p], fill="#EFB2A7", width=2)
+        self.create_line(*[c for p in view for c in p], fill=GRAPH, width=2)
         x, y = pts[self.selected-start]
         self.create_line(x, y, x, h-27, fill=CORAL, dash=(3, 3))
         self.create_oval(x-4, y-4, x+4, y+4, fill=SIGNAL, outline=WHITE)
@@ -103,13 +104,13 @@ class ReadingSheet(tk.Frame):
             self._card(i, item)
         foot = tk.Frame(self._stage, bg=BED)
         foot.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(15, 0))
-        self.export_button = s._button(foot, "导出两条…", self.export, bg=SIGNAL, fg=K)
+        self.export_button = s._button(foot, "导出两条…", self.export, bg=SIGNAL, fg=ACTION_TEXT)
         if len(self.bench) != 2:
             self.export_button.configure(bg=_BAR, highlightbackground=_BAR, disabledforeground=MUTE,
                                          state="disabled", cursor="arrow")
         else:
-            self.export_button.configure(activeforeground=K, activebackground=CORAL)
-            self.export_button.bind("<Enter>", lambda _: self.export_button.configure(bg=CORAL))
+            self.export_button.configure(activeforeground=ACTION_TEXT, activebackground=ACTION_HOVER)
+            self.export_button.bind("<Enter>", lambda _: self.export_button.configure(bg=ACTION_HOVER))
         self.export_button.pack(side="right", ipady=7, ipadx=7)
         self.feedback = self._label(foot, "", 13, MUTE)
         self.feedback.pack(side="left", expand=True, fill="x", padx=(0, 16))
@@ -130,7 +131,7 @@ class ReadingSheet(tk.Frame):
     def _notice(self, message, *, error=False):
         face = self.shell._font(13)
         shown = _short(" ".join(message.split()), face, max(220, self.shell.winfo_width() - 250))
-        self.feedback.configure(text=shown, fg=CORAL if error else LIGHT, width=1)
+        self.feedback.configure(text=shown, fg=ERROR if error else LIGHT, width=1)
 
     def _card(self, i, item):
         s, stage = self.shell, self._stage
@@ -144,7 +145,8 @@ class ReadingSheet(tk.Frame):
         self._label(header, "AB"[i], 19, CORAL, bold=True).pack(side="left")
         kind = "空栏"
         if item:
-            kind = ("数据" if item.row.value is not None else "新闻") + "   /   " + item.edition.label
+            medium = "文摘" if item.edition.is_digest else "新闻"
+            kind = ("数据" if item.row.value is not None else medium) + "   /   " + item.edition.label
             s._button(header, "移除", lambda: self.remove(i), fg=MUTE).pack(side="right")
         self._label(header, kind, 13, LIGHT).pack(side="left", padx=14)
 
@@ -174,22 +176,22 @@ class ReadingSheet(tk.Frame):
                                        ("date", 13, MUTE, False), ("meta", 12, MUTE, False)):
             text.tag_configure(tag, font=s._font(size, bold), foreground=color)
         row = item.row
-        text.insert("end", row.title + "\n", "title")
+        insert_readable(text, row.title + "\n", "title")
         stamp = row.date or "时间未标明"
-        if row.value is None and row.date:
+        if row.value is None and len(row.date) == 16:
             stamp += "   /   北京时间"
         text.insert("end", stamp + "\n", "date")
         if row.value is not None:
             text.insert("end", number(row.value) + " " + row.unit + "\n", "metric")
         else:
-            text.insert("end", (row.summary or "此条没有摘要。") + "\n")
-        text.insert("end", "来源   " + (row.source or "未注明") + "\n", "meta")
+            insert_readable(text, (row.summary or "此条没有摘要。") + "\n")
+        insert_readable(text, "来源   " + (row.source or "未注明") + "\n", "meta")
         text.insert("end", "资料   " + item.edition.name, "meta")
         if row.credit:
             credit = row.credit
             if item.edition.world_bank_population(row):
                 credit = credit.replace(" · 仅排序与格式化", "\n说明   仅排序与格式化")
-            text.insert("end", "\n署名   " + credit, "meta")
+            insert_readable(text, "\n署名   " + credit, "meta")
         if row.value is not None:
             SeriesContext(card, s, item)
         text.configure(state="disabled")

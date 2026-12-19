@@ -213,7 +213,7 @@ class LiveFlow(tk.Canvas):
         self._lift = [0] * 4
         # 顺着底盘投影画浅色轴测网格，保留底部的文字留白。
         if effects.background() != "plain" and self.floor >= 96:
-            grid = "#25282A" if self.frosted else color(LIGHT_BG, LIGHT_LINE, .39)
+            grid = color(LIGHT_BG, LIGHT_LINE, .53 if self.frosted else .39)
             floor = self.floor - 1 if self.frosted else self.floor - (37 if self.compact else 48)
             span = floor / .47
             for x in range(-int(span), self.split, 84 if self.below else 56):
@@ -264,7 +264,7 @@ class LiveFlow(tk.Canvas):
         plate(0, 0, -.21, 1, .1, PAPER_HEAD)
         if index == 0:
             for i in range(3):
-                plate(0, 0, -.08 + i * .25, .79, .08, TEXT if i != 1 else ACCENT)
+                plate(0, 0, -.08 + i * .25, .79, .08, LIGHT_BG if i != 1 else ACCENT)
             for v in (-.4, -.12, .16, .44):
                 self.create_line(project(-.5, v, .43), project(.47 if v < .4 else .1, v, .43),
                                  fill=LIGHT_INK, width=2, tags=f"unit{index}")
@@ -272,9 +272,9 @@ class LiveFlow(tk.Canvas):
             for a in (-.54, 0, .54):
                 for b in (-.54, 0, .54):
                     z = .56 if a == b == 0 else (.18 if a == 0 or b == 0 else .02)
-                    plate(a, b, z, .23, z + .21, ACCENT if z > .1 else TEXT)
+                    plate(a, b, z, .23, z + .21, ACCENT if z > .1 else LIGHT_BG)
         elif index == 2:
-            for z, size, fill in ((.02, .32, ACCENT), (.24, .58, PAPER_HEAD), (.48, .86, TEXT)):
+            for z, size, fill in ((.02, .32, ACCENT), (.24, .58, PAPER_HEAD), (.48, .86, LIGHT_BG)):
                 plate(0, 0, z, size, .16, fill)
             plate(0, 0, .49, .47, .01, LIGHT_INK)
             plate(0, 0, .50, .25, .01, ACCENT)

@@ -9,11 +9,12 @@ from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
 from tkinter import filedialog, font, ttk
 
-from ..discovery import Edition, Record, export_csv, fetch_official, read_file, sample
+from ..discovery import Edition, Record, export_csv, fetch_official, official_label, read_file, sample
 from .sunset import (ACCENT, APRICOT, DARK, GOLD, LIGHT, PEACH, PLUM, SELECT, STAMP)
 from .sunset import (INK, LINE, PAGE, PAPER, QUIET, SIGNAL as ACTION,
                      SIGNAL_HOVER as ACTION_HOVER, SIGNAL_TEXT as ACTION_TEXT)
 from .theme import ERROR as DANGER, FAMILY
+from .text_flow import insert_readable
 from .widgets import scrollbar
 from .workers import start_worker
 
@@ -24,7 +25,7 @@ def _format(n: Decimal) -> str:
 
 
 def _short(text: str, face: font.Font, width: int) -> str:
-    if face.measure(text) <= width:
+    if len(text) <= 512 and face.measure(text) <= width:
         return text
     lo, hi = 0, min(len(text), 200)
     while lo < hi:
@@ -59,8 +60,8 @@ class _Action(tk.Label):
         if self["state"] == "disabled":
             color = PAGE
         elif self.normal == ACTION and self._focused:
-            # 主键有焦点时翻成银白读数，不单靠暗槽上的一像素边框。
-            color = INK
+            # 聚焦的主要入口仍保留白字，靠实心色阶与描边强调。
+            color = ACTION_HOVER
         else:
             color = self.hover if self._hot else self.normal
         self.configure(bg=color)
@@ -242,14 +243,14 @@ class DiscoveryDesk(tk.Frame):
                       bordercolor=PAPER, lightcolor=PAPER, darkcolor=PAPER, font=self._body)
         style.configure("Desk.Treeview", rowheight=self._row_height, **common)
         style.map("Desk.Treeview", background=[("selected", SELECT)], foreground=[("selected", INK)])
-        style.configure("Desk.Treeview.Heading", background="#2B353C", foreground=LIGHT, relief="flat",
+        style.configure("Desk.Treeview.Heading", background=PAPER, foreground=LIGHT, relief="flat",
                         borderwidth=0, padding=(6, 7), font=self._small)
-        style.map("Desk.Treeview.Heading", background=[("active", "#374650")])
+        style.map("Desk.Treeview.Heading", background=[("active", PEACH)])
         style.configure("Desk.TCombobox", arrowcolor=ACCENT, padding=6, **common)
         style.map("Desk.TCombobox", fieldbackground=[("readonly", PAGE)], foreground=[("readonly", INK)])
         self.tree = ttk.Treeview(self.listbox, columns=("date", "item", "delta"), show="headings", height=1,
                                  selectmode="browse", style="Desk.Treeview")
-        self.tree.tag_configure("odd", background="#202930")
+        self.tree.tag_configure("odd", background=PAPER)
         self.tree.tag_configure("even", background=PAPER)
         self.tree.bind("<<TreeviewSelect>>", self._select_record)
         self.tree.bind("<Configure>", self._fit_columns)
@@ -303,7 +304,7 @@ class DiscoveryDesk(tk.Frame):
         for k, (tab, rule) in self.tabs.items():
             tab.configure(fg=ACCENT if k == kind else QUIET)
             rule.configure(bg=ACCENT if k == kind else PAPER)
-        self.fetch_btn.configure(text="采集世行数据" if numeric else "采集香港公报")
+        self.fetch_btn.configure(text="在线读世行" if numeric else "在线读公报")
         self.open_btn.configure(text="导入 CSV / JSON" if numeric else "导入 RSS / Atom")
         demo = "演示" in ed.label
         self.stamp.configure(text=ed.label, fg=GOLD if demo else ACCENT, bg=STAMP if demo else SELECT)
@@ -380,6 +381,8 @@ class DiscoveryDesk(tk.Frame):
         if not self.busy:
             if not self.rows:
                 self._tell("没有匹配记录。清空筛选或换个关键词。", error=True)
+            elif ed.fetch_receipt:
+                self._tell(ed.fetch_receipt)
             elif numeric:
                 self._tell("点曲线选期。导出仅含所见；版本对比按完整指标。")
             else:
@@ -445,12 +448,12 @@ class DiscoveryDesk(tk.Frame):
             self.story.insert("end", "没有匹配的新闻", "title")
         else:
             self.story.insert("end", (row.date or "未注明日期") + "\n", "stamp")
-            self.story.insert("end", row.title + "\n", "title")
-            self.story.insert("end", row.summary or "来源未提供摘要。")
+            insert_readable(self.story, row.title + "\n", "title")
+            insert_readable(self.story, row.summary or "来源未提供摘要。")
             if row.link:
-                self.story.insert("end", "\n来源链接\n" + row.link, "note")
+                insert_readable(self.story, "\n来源链接\n" + row.link, "note")
             if row.credit:
-                self.story.insert("end", "\n" + row.credit, "note")
+                insert_readable(self.story, "\n" + row.credit, "note")
         self.story.configure(state="disabled")
         self.story.yview_moveto(0)
 
@@ -570,11 +573,11 @@ class DiscoveryDesk(tk.Frame):
             if 0 < i < ticks and (bottom-top)/ticks < line + 2:
                 continue
             c.create_text(left-14, y, text=label, fill=LIGHT, font=self._small, anchor="e")
-            c.create_line(left, y, right, y, fill="#4A4B4F", dash=(3, 5))
+            c.create_line(left, y, right, y, fill=LINE, dash=(3, 5))
         if last:
             for index, (x, _) in enumerate(pts):
                 if last < 20 or index % max(1, last//8) == 0:
-                    c.create_line(x, bottom, x, bottom+4, width=1, fill="#777B83")
+                    c.create_line(x, bottom, x, bottom+4, width=1, fill=LINE)
             c.create_line(*pts, width=3, fill=APRICOT, joinstyle="round")
         for i, (x, y) in enumerate(pts):
             if self.rows[i] == row:
@@ -644,7 +647,8 @@ class DiscoveryDesk(tk.Frame):
         self._token += 1
         token = self._token
         self._busy(True)
-        self._tell("正在读取，当前画面仍为上一份结果。")
+        self._tell(f"正在联网读取{official_label(self.kind)}，仍显示上一份内容。"
+                   if operation is fetch_official else "正在读取，当前画面仍为上一份结果。")
         mailbox = self._pending
 
         def work():
@@ -655,13 +659,18 @@ class DiscoveryDesk(tk.Frame):
             except Exception:
                 mailbox.put((token, None, "无法读取，请检查格式或访问权限。"))
 
-        start_worker(threading.Thread(target=work, daemon=True))
+        try:
+            start_worker(threading.Thread(target=work, daemon=True))
+        except RuntimeError:
+            self._busy(False)
+            self._tell("读取失败，暂时无法启动。已保留原结果，请稍后再试。", error=True)
+            return
         self._poll_job = self.after(45, self._poll)
 
     def _busy(self, state):
         self.busy = state
         self._enable_research()
-        self.fetch_btn.configure(text="停止等待" if state else "采集世行数据" if self.kind == "data" else "采集香港公报")
+        self.fetch_btn.configure(text="停止等待" if state else "在线读世行" if self.kind == "data" else "在线读公报")
         for button in [self.open_btn, self.reset_btn, *(t[0] for t in self.tabs.values())]:
             button.enable(not state)
         self.export_btn.enable(not state and bool(self.rows) and self._filter_job is None)
@@ -676,9 +685,16 @@ class DiscoveryDesk(tk.Frame):
             if error:
                 self._tell("读取失败，保留原结果。" + error[:160], error=True)
             else:
+                unchanged = bool(result.fetched_at and result == self.edition)
                 self._editions[self.kind] = result
-                self.select(self.kind)
-                self._tell(f"已读取 {len(result.rows)} 条。" + self.status.get())
+                if unchanged:
+                    if self.on_load:
+                        self.on_load(result)
+                    self._tell("在线核对无变化。 " + result.fetch_receipt)
+                else:
+                    self.select(self.kind)
+                    if not result.fetched_at:
+                        self._tell(f"已读取 {len(result.rows)} 条。" + self.status.get())
             return
         if self.busy:
             self._poll_job = self.after(45, self._poll)
@@ -709,7 +725,8 @@ class DiscoveryDesk(tk.Frame):
         if not self.rows:
             return
         name = filedialog.asksaveasfilename(parent=self, title="导出筛选结果 · 仅新文件", defaultextension=".csv",
-                                            initialfile="数据趋势.csv" if self.kind == "data" else "新闻简报.csv",
+                                            initialfile=("数据趋势.csv" if self.kind == "data" else
+                                                         "采集文摘.csv" if self.edition.is_digest else "新闻简报.csv"),
                                             filetypes=[("CSV", "*.csv")], confirmoverwrite=False)
         if not name:
             return

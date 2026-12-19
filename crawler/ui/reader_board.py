@@ -9,11 +9,10 @@ from types import SimpleNamespace
 from .discovery import _format
 from .phase import ARC, CORAL, DIM, SELECT, SIGNAL, PhaseStation, point, trend_geometry
 from .station import H, LIGHT, MUTE, P, WHITE
+from .theme import BORDER_STRONG, CARD_2, DIVIDER, FAINT, GRAPH, TREND_FILL
 
 
-_SURFACE = "#1B1A1D"
-_HAIRLINE = "#373339"
-_MUTED = "#A5A2A6"
+_SURFACE, _HAIRLINE, _MUTED = CARD_2, DIVIDER, FAINT
 
 
 class ReaderBoard(PhaseStation):
@@ -44,7 +43,8 @@ class ReaderBoard(PhaseStation):
         self.box(x, y, u, v, P)
         self.box(x, y, u, y+38, _SURFACE)
         self.label(x+16, y+19, "记录明细" if title == "记录源" else title, 14, WHITE, bold=True)
-        self.label(u-14, y+19, "按时间倒序" if title == "记录源" else "北京时间", 12, _MUTED, "e")
+        legend = "本地文件" if title == "文摘详情" else "北京时间"
+        self.label(u-14, y+19, "按时间倒序" if title == "记录源" else legend, 12, _MUTED, "e")
 
     def button(self, key, rect, text, action, *, primary=False, size=14, enabled=True):
         if key == "clip":
@@ -53,8 +53,8 @@ class ReaderBoard(PhaseStation):
         if enabled:
             self.target(key, rect, action)
         hot = enabled and key in (self.held, self.hot)
-        self.box(x, y, u, v, H if hot else SELECT if primary else "#222124" if enabled else P)
-        ink = CORAL if primary else WHITE if hot else LIGHT if enabled else "#898489"
+        self.box(x, y, u, v, H if hot else SELECT if primary else CARD_2 if enabled else P)
+        ink = CORAL if primary else WHITE if hot else LIGHT if enabled else FAINT
         self.label((x+u)/2, (y+v)/2, text, size, ink, "center", primary, limit=u-x-9)
 
     def nearest(self, x, y, drag=False):
@@ -69,12 +69,12 @@ class ReaderBoard(PhaseStation):
         self.dial, self._targets = (cx, cy, radius), slots
         angle = self._mark = slots[index][1]
         start, extent = (0, 360) if self._clock else (-ARC, 2*ARC)
-        self.arc(cx, cy, radius, start, extent, "#61595E")
+        self.arc(cx, cy, radius, start, extent, BORDER_STRONG)
         divisions = 24 if self._clock else 20
         for i in range(divisions + int(not self._clock)):
             a = start + extent*i/divisions
             length = 9 if i % 4 == 0 else 5
-            self.rule(*point(cx, cy, radius-length, a), *point(cx, cy, radius-2, a), ink="#776F74")
+            self.rule(*point(cx, cy, radius-length, a), *point(cx, cy, radius-2, a), ink=BORDER_STRONG)
         if len(slots) < 28:
             for pos, a in slots:
                 if pos != index:
@@ -174,14 +174,14 @@ class ReaderBoard(PhaseStation):
             hint = "悬停预览    /    点击定位"
         self.label(u, y+23, hint, 12, MUTE, "e")
         for tick in (0, .5, 1):
-            self.rule(left, t+(b-t)*tick, right, t+(b-t)*tick, ink="#2B282C")
+            self.rule(left, t+(b-t)*tick, right, t+(b-t)*tick, ink=DIVIDER)
         if band:
-            self.create_polygon(*[q for p in band for q in p], fill="#482B2D", outline="", tags="ink")
+            self.create_polygon(*[q for p in band for q in p], fill=TREND_FILL, outline="", tags="ink")
         if len(series) > 1:
-            self.rule(*[q for p in series for q in p], ink="#EFB2A7", width=2, joinstyle="round")
+            self.rule(*[q for p in series for q in p], ink=GRAPH, width=2, joinstyle="round")
         if len(rows) <= 36:
             for px, py in pts:
-                self.dot(px, py, 2.5, P, "#ECD7CF")
+                self.dot(px, py, 2.5, P, GRAPH)
         px, py = pts[current]
         self.rule(px, t-3, px, b+3, ink=CORAL, dash=(3, 4))
         self.dot(px, py, 6, SIGNAL, WHITE, 1)
@@ -250,14 +250,14 @@ class ReaderBoard(PhaseStation):
     def news(self, x, y, u, v, d, row):
         self.box(x, y, u, v, P)
         if not row:
-            self.label((x+u)/2, (y+v)/2, "没有匹配新闻，按 Esc 清空筛选", 15, LIGHT, "center")
+            self.label((x+u)/2, (y+v)/2, "没有匹配记录，按 Esc 清空筛选", 15, LIGHT, "center")
             return
         n, index = len(d.rows), d.rows.index(row)
         height = 146 if self.narrow else 172
         cy = y + height/2
         self.box(x, y, u, y+height, _SURFACE)
         self._tuner(x+80, cy, 53 if self.narrow else 63, d, index)
-        self.label(x+164, cy-32, "新闻索引", 17, WHITE, bold=True)
+        self.label(x+164, cy-32, "文摘索引" if d.edition.is_digest else "新闻索引", 17, WHITE, bold=True)
         self.label(x+164, cy, f"第 {index+1} 条   /   共 {n} 条", 13, LIGHT, limit=u-x-296)
         self.label(x+164, cy+32, "按北京时间" if self._clock else "按记录顺序", 12, MUTE)
         self._pin(u-17, cy, d, row)

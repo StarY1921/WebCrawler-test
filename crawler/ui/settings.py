@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..appearance import DEFAULT_THEME, THEMES
 from ..llm import DEFAULT_BASE_URL, DEFAULT_MODEL
 from ..secret_store import protect, unprotect
 
@@ -26,7 +27,6 @@ SETTINGS_NAME = "settings.json"
 FORMATS = ("both", "csv", "jsonl", "sqlite", "mysql", "xlsx", "all")
 MAX_SCHEDULED_TASKS = 20
 SCHEDULE_FREQUENCIES = ("daily", "weekly", "monthly", "hourly")
-THEMES = ("orbital", "steel")
 MOTIONS = ("auto", "on", "off")
 # 新增动效的强度与页面底板样式（界面本地偏好，改完立即生效）
 EFFECT_LEVELS = ("off", "simple", "rich")
@@ -66,7 +66,7 @@ class Settings:
     # 预览列宽：字段名 -> 像素；用户拖动过表头后记住
     preview_widths: Dict[str, int] = field(default_factory=dict)
     # 界面偏好：下次启动生效
-    theme: str = "orbital"
+    theme: str = DEFAULT_THEME
     motion: str = "auto"
     effects: str = "simple"
     background: str = "grid"
@@ -207,7 +207,7 @@ class Settings:
             auto_dedupe=bool(raw.get("auto_dedupe", True)),
             log_height=_clamp_int(raw.get("log_height"), default=168, low=80, high=1200),
             preview_widths=_clean_widths(raw.get("preview_widths")),
-            theme=theme if theme in THEMES else "orbital",
+            theme=theme if theme in THEMES else DEFAULT_THEME,
             motion=motion if motion in MOTIONS else "auto",
             effects=effects if effects in EFFECT_LEVELS else "simple",
             background=background if background in BACKGROUND_STYLES else "grid",

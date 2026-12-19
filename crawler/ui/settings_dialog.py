@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Optional
 
 from .. import __version__
+from ..appearance import THEME_CHOICES, active_theme
 from ..api import (
     embedded_api,
     load_or_create_token,
@@ -38,6 +39,7 @@ from .theme import (
     TEXT,
     DIALOG_X,
     DIALOG_Y,
+    DARK_UI,
     style_window,
 )
 from .widgets import (
@@ -52,15 +54,12 @@ from .widgets import (
 )
 from .workers import start_worker
 
-_THEME_LABELS = (
-    ("石墨信号红 ORBITAL", "orbital"),
-    ("冷钢灰 STEEL", "steel"),
-)
+_THEME_LABELS = THEME_CHOICES
 _SCALE_LABELS = (("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25))
 _WEIGHT_LABELS = (("常规", "normal"), ("加粗", "bold"))
 _MOTION_LABELS = (("跟随系统", "auto"), ("始终开启", "on"), ("关闭", "off"))
 _EFFECT_LABELS = (("关闭", "off"), ("简洁（默认）", "simple"), ("丰富", "rich"))
-_FROSTED_LABELS = (("深色雾面（默认）", True), ("实色", False))
+_FROSTED_LABELS = ((("深灰纸面" if DARK_UI else "薄荷纸面"), True), ("实色", False))
 _BACKGROUND_LABELS = (("纯色", "plain"), ("点阵（默认）", "grid"), ("星轨", "orbit"))
 _LLM_PROFILE_LABELS = (
     ("自动（读 .env / 环境变量）", ""),
@@ -196,7 +195,7 @@ class SettingsDialog(tk.Toplevel):
         inner = page("外观与采集", "GENERAL")
         tk.Label(
             inner,
-            text="重启后应用主题、字体和系统动画。动效、背景和窗口材质在保存后立即更新。",
+            text="晴册是浅色，夜航是纯黑灰白。主题与字号保存后，下次打开才生效；不会关闭当前标签。",
             font=FONT_SMALL,
             fg=MUTED,
             bg=CARD,
@@ -207,7 +206,7 @@ class SettingsDialog(tk.Toplevel):
         hairline(inner).pack(fill="x", pady=(0, 12))
 
         self._theme_var = tk.StringVar(
-            value=_label_of(_THEME_LABELS, self._base.theme)
+            value=_label_of(_THEME_LABELS, active_theme(self._base.theme))
         )
         self._scale_var = tk.StringVar(value=_closest_scale(self._base.ui_scale))
         self._weight_var = tk.StringVar(
@@ -229,10 +228,10 @@ class SettingsDialog(tk.Toplevel):
         self._build_row(inner, "动效强度", self._effects_var, _EFFECT_LABELS)
         self._build_row(inner, "背景图案", self._background_var, _BACKGROUND_LABELS)
         self._frosted_var = tk.StringVar(value=_label_of(_FROSTED_LABELS, self._base.frosted))
-        self._build_row(inner, "窗口材质", self._frosted_var, _FROSTED_LABELS)
+        self._build_row(inner, "流水线底色", self._frosted_var, _FROSTED_LABELS)
         tk.Label(
             inner,
-            text="采集页 Ctrl+Shift+T 切换雾面；资料浏览器中该键恢复标签。"
+            text="采集页 Ctrl+Shift+T 切换流水线底色；资料浏览器中该键恢复标签。"
             "关闭系统动画或启用 Windows 减少动画后，所有动效都会关闭。",
             font=FONT_SMALL, fg=MUTED, bg=CARD, anchor="w", justify="left",
             wraplength=430,
@@ -619,6 +618,10 @@ class SettingsDialog(tk.Toplevel):
             row, text=label, font=FONT_SMALL, fg=MUTED, bg=CARD, width=10,
             anchor="w",
         ).pack(side="left")
+        if len(labels) == 1:
+            tk.Label(row, textvariable=var, font=FONT_SMALL, fg=TEXT,
+                     bg=CARD, padx=5, pady=5, anchor="w").pack(side="left", fill="x", expand=True)
+            return
         combo = ttk.Combobox(
             row,
             textvariable=var,

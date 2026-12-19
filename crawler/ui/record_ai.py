@@ -18,7 +18,7 @@ from .workers import start_worker
 class RecordAI(tk.Toplevel):
     def __init__(self, desk, record, preferences):
         super().__init__(desk)
-        self.title("寻据 · AI 读一条 | 工程终端")
+        self.title("寻据 · AI 读一条")
         self.configure(bg=PAPER)
         self.transient(desk.winfo_toplevel())
         dress_caption(self)
@@ -94,7 +94,8 @@ class RecordAI(tk.Toplevel):
                          "local": "仅访问本机回环地址。请先启动服务并填写实际模型名；密钥可留空。",
                          "cloud": "仅支持 HTTPS。每次请求发送前须确认，密钥在关闭窗口或更改地址时清空。"}[mode])
         if self.record is None:
-            self._display("可以在这里测试连接。要分析资料，请先在数据或新闻标签页中选择一条记录。")
+            self._display("AI 目前已关闭。选择本机或外部 API 后可以测试连接。"
+                          if mode == "off" else "要分析资料，请先在数据或新闻标签页中选择一条记录。")
         else:
             row = self.record
             snippet = row.summary[:360] if row.value is None else f"{row.value} {row.unit}"

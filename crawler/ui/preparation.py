@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 import tkinter as tk
 
+from .theme import BORDER_STRONG, CARD, MUTED, TEXT
 from .visual import SIGNAL, draw_index
 
 
@@ -29,17 +30,17 @@ class Preparation:
             box.title("寻据")
             x, y = (box.winfo_screenwidth()-360)//2, (box.winfo_screenheight()-92)//2
             box.geometry(f"360x92+{max(0,x)}+{max(0,y)}")
-            self.card = c = tk.Canvas(box, bg="#171516", bd=0, highlightthickness=0)
+            self.card = c = tk.Canvas(box, bg=CARD, bd=0, highlightthickness=0)
             c.pack(fill="both", expand=True)
-            c.create_rectangle(1, 1, 359, 91, outline="#514649")
-            c.create_oval(24, 25, 66, 67, outline="#685C5C", width=2)
+            c.create_rectangle(1, 1, 359, 91, outline=BORDER_STRONG)
+            c.create_oval(24, 25, 66, 67, outline=BORDER_STRONG, width=2)
             self.mark = c.create_arc(24, 25, 66, 67, start=90, extent=-72,
                                      outline=SIGNAL, width=3, style="arc")
             draw_index(c, 31, 32, 28)
             c.create_text(89, 30, text="寻据", font=("Microsoft YaHei UI",-19,"bold"),
-                          fill="#F6F6F6", anchor="w")
+                          fill=TEXT, anchor="w")
             self.line = c.create_text(89, 62, font=("Microsoft YaHei UI",-15),
-                                      fill="#DEDEDE", anchor="w")
+                                      fill=MUTED, anchor="w")
             box.deiconify()
         self.card.itemconfigure(self.line, text=message)
         if not self.still:

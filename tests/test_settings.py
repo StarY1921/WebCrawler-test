@@ -361,7 +361,7 @@ class SettingsLoadTest(unittest.TestCase):
                 "history": [{"site": ""}, "nope"],
             }
         )
-        self.assertEqual(settings.theme, "orbital")
+        self.assertEqual(settings.theme, "qingce")
         self.assertEqual(settings.motion, "auto")
         self.assertEqual(settings.ui_scale, 1.6)
         self.assertEqual(settings.log_height, 168)
