@@ -273,7 +273,6 @@ class BrowserUiTests(unittest.TestCase):
         check()
         if not done.get():
             self.root.wait_variable(done)
-        del check
         self.root.update()
         self.assertTrue(test(),self.errors)
 

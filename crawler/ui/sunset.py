@@ -7,7 +7,7 @@ from .theme import (
     ACTION_HOVER, ACTION_TEXT, BG, BORDER, BORDER_STRONG, CARD, CARD_2, CARD_HOVER,
     ERROR, ERROR_BG, FAINT, GRAPH, HEADER, MUTED, PRESS_BG, TEXT, apply_dark_titlebar,
 )
-from .visual import CORAL, SIGNAL, SELECT, draw_index, icon_tone
+from .visual import CORAL, SIGNAL, SELECT as SELECT, draw_index, icon_tone
 
 # 这组别名仍由阅读、研究夹、记录助手共用。
 PAGE, PAPER, INK, QUIET, LINE = BG, CARD, TEXT, FAINT, BORDER
