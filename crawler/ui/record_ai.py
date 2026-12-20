@@ -16,9 +16,11 @@ from .workers import start_worker
 
 
 class RecordAI(tk.Toplevel):
-    def __init__(self, desk, record, preferences):
+    def __init__(self, desk, record, preferences, *, hits=(), on_answer=None):
         super().__init__(desk)
-        self.title("寻据 · AI 读一条")
+        self.hits, self.on_answer = tuple(hits), on_answer
+        title = "专题问答" if hits else "AI 读一条"
+        self.title("寻据 · " + title)
         self.configure(bg=PAPER)
         self.transient(desk.winfo_toplevel())
         dress_caption(self)
@@ -33,7 +35,7 @@ class RecordAI(tk.Toplevel):
         self.endpoint = tk.StringVar(self)
         self.model = tk.StringVar(self)
         self.key = tk.StringVar(self)
-        self.question = tk.StringVar(self, value="简述这条记录，哪些结论还不能确定？")
+        self.question = tk.StringVar(self, value="逐条比较各来源，注明分歧与证据编号。" if hits else "简述这条记录，哪些结论还不能确定？")
         self.status = tk.StringVar(self)
         self.job = None
         self._closed = False
@@ -42,7 +44,7 @@ class RecordAI(tk.Toplevel):
         self._modes = []
         top = tk.Frame(self, bg=PAPER)
         top.grid(row=0, column=0, columnspan=2, sticky="ew", padx=18, pady=(14, 8))
-        tk.Label(top, text="AI 读一条", font=desk._font(18, True), fg=INK, bg=PAPER).pack(side="left", padx=(0, 22))
+        tk.Label(top, text=title, font=desk._font(18, True), fg=INK, bg=PAPER).pack(side="left", padx=(0, 22))
         for title, value in (("关闭", "off"), ("本机", "local"), ("外部 API", "cloud")):
             btn = tk.Radiobutton(top, text=title, variable=self.mode, value=value, font=self._body,
                                  fg=INK, bg=PAPER, activebackground=PAPER, activeforeground=ACCENT,
@@ -93,7 +95,12 @@ class RecordAI(tk.Toplevel):
         self.status.set({"off": "默认关闭。选择本机或外部的 OpenAI 兼容聊天接口，普通搜索不依赖 AI。",
                          "local": "仅访问本机回环地址。请先启动服务并填写实际模型名；密钥可留空。",
                          "cloud": "仅支持 HTTPS。每次请求发送前须确认，密钥在关闭窗口或更改地址时清空。"}[mode])
-        if self.record is None:
+        if self.hits:
+            from ..missions import describe
+            self._display("逐行标注证据编号。发送前请核对以下片段。\n\n" + "\n\n".join(
+                f"[{i}] {h.source}\n{h.row.date} {h.row.title[:100]}  {describe(h.row)[:260]}"
+                for i, h in enumerate(self.hits, 1)))
+        elif self.record is None:
             self._display("AI 目前已关闭。选择本机或外部 API 后可以测试连接。"
                           if mode == "off" else "要分析资料，请先在数据或新闻标签页中选择一条记录。")
         else:
@@ -121,8 +128,13 @@ class RecordAI(tk.Toplevel):
         if self.job is not None:
             return
         try:
-            req = make_request(self.mode.get(), self.endpoint.get(), self.model.get(), self.key.get(),
-                               question=self.question.get(), record=self.record, test=test)
+            args = self.mode.get(), self.endpoint.get(), self.model.get(), self.key.get()
+            self.sent_question, self.testing = self.question.get(), test
+            if self.hits and not test:
+                from ..missions import research_request
+                req = research_request(*args, self.sent_question, self.hits)
+            else:
+                req = make_request(*args, question=self.sent_question, record=self.record, test=test)
         except ValueError as e:
             self.status.set(str(e))
             return
@@ -134,7 +146,7 @@ class RecordAI(tk.Toplevel):
                 return
         self.preferences[req.profile] = (req.endpoint, req.model)
         self._enable(False)
-        self.status.set("正在测试连接…" if test else "正在分析这一条记录…")
+        self.status.set("正在测试连接…" if test else "正在分析所选证据…")
         mailbox = self._events
 
         def worker():
@@ -159,6 +171,13 @@ class RecordAI(tk.Toplevel):
         self.job = None
         self._enable(True)
         self.status.set("已收到回复。模型可能出错，请核对原记录。" if success else "请求失败，原资料保留。")
+        if success and self.hits and not self.testing:
+            from ..missions import valid_answer
+            body = result.rsplit("\n\n本次依据\n", 1)[0]
+            if not valid_answer(body, len(self.hits)):
+                self.status.set("引用缺失或越界，本次回答未加入简报。请要求每行附 [编号]。")
+            elif self.on_answer:
+                self.on_answer(body, self.sent_question)
         self._display(result)
 
     def close(self):

@@ -27,6 +27,7 @@ class DeskRequest:
     text: str = field(repr=False)
     citation: str
     test: bool
+    multi: bool = False
 
     @property
     def destination(self):
@@ -115,7 +116,10 @@ def run_request(req: DeskRequest, *, approved: bool = False, session_factory=Non
                     cache="off", log_usage=False, autostart=False)
     messages = [{"role": "user", "content": req.text}]
     if not req.test:
-        messages.insert(0, {"role": "system", "content": _SYSTEM})
+        system = _SYSTEM
+        if req.multi:
+            system = system.replace("资料[1]", "所列编号资料") + "每行一个结论并引用对应编号如[1]。不要使用未提供的编号。"
+        messages.insert(0, {"role": "system", "content": system})
     session = (session_factory or _DirectSession)()
     # 服务返回的错误原文可能含凭证或输入；不写日志、不展示、不重试。
     with LlmClient(cfg, session_factory=lambda: session) as client:

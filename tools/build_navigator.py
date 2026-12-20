@@ -28,7 +28,7 @@ PUBLIC = (
     "assets/templates/quotes.yaml", "assets/templates/quotes_xpath.yaml", "assets/templates/stackoverflow_search.yaml",
 )
 CONFIG_DIGEST = {
-    "config/sites.yaml": "a9d5942552aae686694a253e318bf8467f0363e58a3bc51500f26819ba364432",
+    "config/sites.yaml": "8d76021d70bd1b97cc773fb58528bf3b60d0ad923d527b59236ada809fa9d7a8",
     "examples/sites.demo.yaml": "6219a8986202f1b66aab410f7689647507447bfdcd7438021f411336a5442782",
 }
 EXCLUDE = (

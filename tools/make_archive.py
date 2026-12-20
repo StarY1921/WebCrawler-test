@@ -76,7 +76,7 @@ SKIP_DIR_NAMES = {
     "node_modules",
     "__pycache__",
     # 运行数据：换机器重来更干净，也不该把本机产出带走
-    "data",
+    "data", "ResearchData",
 }
 SKIP_FILE_NAMES = {"settings.json", "Thumbs.db", "desktop.ini", ".DS_Store"}
 SKIP_SUFFIXES = {".log", ".zip", ".7z", ".rar", ".tmp", ".pyc", ".pyo", ".part"}
@@ -138,12 +138,14 @@ def collect_files(root: Path, *, include_git: bool, include_extras: bool,
             skip_dirs.add(".git")
         if not include_extras:
             skip_dirs.update(EXTRAS)
+    skip_dirs = {name.casefold() for name in skip_dirs}
+    skip_files = {name.casefold() for name in SKIP_FILE_NAMES}
     files: list[Path] = []
     for path in root.rglob("*"):
         if path.is_dir():
             continue
         rel = path.relative_to(root)
-        if any(part in skip_dirs for part in rel.parts):
+        if any(part.casefold() in skip_dirs for part in rel.parts):
             continue
         if rel in SAMPLE_PACK_PATHS:
             files.append(rel)
@@ -155,7 +157,7 @@ def collect_files(root: Path, *, include_git: bool, include_extras: bool,
             name = path.name.lower()
             is_local_env = name != ".env.example" and (name == ".env" or name.startswith(".env."))
             if (
-                path.name in SKIP_FILE_NAMES
+                name in skip_files
                 or path.suffix.lower() in SKIP_SUFFIXES
                 or is_local_env
             ):
@@ -256,6 +258,7 @@ python -m venv .venv
 | `settings.json`（根目录与 `WebCrawler\\` 里都有） | 含 MySQL 密码、代理池、默认 Webhook、界面偏好 | 首次启动自动生成默认值，需要自己重填 |
 | `__pycache__\\`、`.ruff_cache\\`、`.tmp\\` | 缓存与临时文件 | 无影响 |
 | `*.log` | 调试日志 | 无影响 |
+| ResearchData/ | 专题资料与研究夹 | 仅在本机保留 |
 | .env / .env.*（保留 .env.example） | 本机模型设置与 API Key | 按模板重新配置 |
 | 已生成的 `*.zip` | 避免把上一次的存档套进这一次 | 无影响 |
 

@@ -57,6 +57,8 @@ class Draft:
     warning: str
     fill: dict[str, int]
     origin: str
+    listing: Optional[dict] = None
+    records: tuple = ()
 
 
 def split_request(address: str, request: str) -> tuple[str, str]:
@@ -210,4 +212,5 @@ def discover(address: str, demand: str, existing: set[str], *, client=None,
         warnings.append(f"{len(rows) - len(nonempty)} 行全空")
     plan = CollectionPlan(site, "", site.page_limit, limits.get("条数", 0), fmt)
     sample = Sample(nonempty[:min(plan.limit or 3, 3)], 0, "")
-    return Draft(plan, sample, len(rows), missing, "，".join(warnings), fill, origin)
+    return Draft(plan, sample, len(rows), missing, "，".join(warnings), fill, origin,
+                 rule["list"], tuple(nonempty[:plan.limit or None]))

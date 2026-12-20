@@ -26,6 +26,7 @@ pip-*/
 # PyInstaller 产物（成品目录用显眼的 WebCrawler/）
 build/
 WebCrawler/
+/Xunju-research-preview.zip
 *.spec
 runtime-tmp/
 

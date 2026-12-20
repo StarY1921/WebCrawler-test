@@ -129,6 +129,7 @@ class Navigator(BrowserShell):
     desk_type=ReaderDesk
 
     def __init__(self, parent, *, workspace, still=False, on_settings=None, **kwargs):
+        self.hub = None
         self.workspace, self.still = workspace, still
         self.on_settings = on_settings
         self.motion_choice = MotionChoice(workspace)
@@ -239,6 +240,8 @@ class Navigator(BrowserShell):
         self.collect_btn.pack(side="right", fill="y", padx=(0, 12), pady=7)
         self.bench_btn = self._button(nav, "对读  0/2", self.show_bench, bg=CARD)
         self.bench_btn.pack(side="right", fill="y", pady=7)
+        self.mission_btn = self._button(nav, "研究专题", self.missions, bg=CARD, fg=CORAL)
+        self.mission_btn.pack(side="right", fill="y", pady=7)
         field = self._field = tk.Frame(nav,bg=INPUT_BG,highlightthickness=1,
                                        highlightbackground=BORDER_STRONG,highlightcolor=SIGNAL)
         field.pack(side="left",padx=(8, 4),pady=7,expand=True,fill="both")
@@ -382,6 +385,27 @@ class Navigator(BrowserShell):
         for child in w.winfo_children():
             self._tag_children(child)
 
+    def missions(self, action=None):
+        from .missions import MissionHub
+        if self.hub is None or not self.hub.winfo_exists():
+            self.hub = MissionHub(self)
+        self.hub.deiconify()
+        self.hub.lift()
+        self.mission_btn.configure(text="研究专题")
+        if action:
+            self.hub.invoke(action)
+
+    def commands(self):
+        from .palette import Command, CommandPalette
+        CommandPalette(self, [
+            Command("研究专题", "资料库、跨来源问答与简报", self.missions),
+            Command("网址试跑", "描述需求，预览首屏规则", lambda: self.missions("trial")),
+            Command("存当前资料", "保存到专题并记住阅读位置", lambda: self.missions("save")),
+            Command("恢复标签组", "打开专题资料", lambda: self.missions("restore_all")),
+            Command("通用采集", "完整规则与批量采集", self.on_collect),
+            Command("对读", "并排核对两条记录", self.show_bench),
+            Command("地址栏", "搜索已载资料", self.focus_bar, "Ctrl+L")])
+
     def current_evidence(self):
         p = self._current
         if p.desk and p.desk._selected and p.desk._filter_job is None:
@@ -476,7 +500,7 @@ class Navigator(BrowserShell):
                     return "break"
             return invoke
         keys = {"<Alt-Left>":self.back,"<Alt-Right>":self.forward,"<Alt-Home>":self.home,
-                "<Control-l>":self.focus_bar,"<Control-k>":self.focus_bar,
+                "<Control-l>":self.focus_bar,"<Control-k>":self.commands,
                 "<Control-t>":self.new_tab,"<Control-w>":self.close_tab,"<Control-Shift-T>":self.restore,
                 "<Control-r>":self.reload,"<F5>":self.reload,"<Control-f>":self.find,
                 "<Control-Tab>":lambda:self.cycle(1),"<Control-Shift-Tab>":lambda:self.cycle(-1),

@@ -30,7 +30,7 @@ class ShortcutSheet(tk.Frame):
             tk.Label(self,bg=PANEL,fg=ink,text=text,font=shell._font(size,bold),bd=0,padx=0,pady=0).place(
                 x=x,y=y,anchor="w")
         label(22,30,"浏览器快捷键",18,WHITE,True)
-        label(194,31,"资料工作台   /   2026.12.15",12,MUTE)
+        label(194,31,"资料工作台   /   Ctrl + K   命令面板",12,MUTE)
         close=shell._button(self,"关闭  Esc",shell.dismiss_help,bg=SOFT)
         close.place(x=542,y=15,width=94,height=31)
         columns=(

@@ -2,7 +2,7 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1206-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1217-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -10,9 +10,19 @@
 
 > **第一次使用？先看 [使用说明（docs/使用说明.md）](docs/使用说明.md)**，网页版见 [docs/快速上手.html](docs/快速上手.html)。里面按顺序讲了：从源码启动寻据、切换晴册 / 夜航主题、打开本机 CSV / JSON / JSONL / RSS、检索、对读两条记录、离线试跑采集并读回结果、主动在线读取官方来源，以及哪些内容不会上传。
 
+## 从采集到研究简报
+
+1. 进入 **研究专题**，用「新专题」命名研究目标。点「网址试跑」，输入公开列表页和需求（如「提取标题、链接、价格，最多 10 条」）。核对规则、缺失字段与前三条样例，确认后保存首屏和规则。需要翻页、动态渲染或详情字段时，打开「通用采集」，读回本轮 CSV 或 JSONL 后点「存当前资料」。
+2. 用「保存标签组」保存已打开的真实资料和阅读位置。双击左侧资料继续阅读，或点「恢复标签组」按可用标签数恢复。每个专题最多 12 份，每份最多 5,000 条，整理后不超过 4 MiB。相同类型、标签和名称的导入资料共用历史，同网址试跑也会更新原快照。
+3. 选中网址来源，点「立即复查」或开启每 15 分钟复查。隐藏窗口仍会复查，退出程序即停止。左侧圆点表示正在监控。「变更」比较当前与上次不同的快照，移出仅表示记录离开结果集。内容为空或读取失败时保留原快照。
+4. 输入关键词并回车，从多份来源中取最多 8 条匹配记录。关系图的实线连接来源与证据，虚线连接同标题记录。双击列表或点「阅读所选」查看内容。点「导出简报」生成离线 HTML，含证据分布和来源变化数。
+5. 需要模型分析时点「专题问答」。默认关闭，可选择本机模型或逐次确认外部 API。逐行带有效编号的回答可随本轮简报导出，编号只能检查范围，仍需自行核对原文。重新检索、切换专题或刷新资料库前先导出草稿。
+
+按 **Ctrl+K** 打开命令面板，**Ctrl+L** 定位地址栏。专题保存在本机的 `ResearchData/missions.sqlite3`，分享请使用标准包。完整快照含个人数据，不能公开发送。
+
 ## 在 Windows 上打开寻据
 
-从源码启动：在项目根目录执行 `.\.venv\Scripts\python.exe launcher_gui.py`，详见[使用说明](docs/使用说明.md)。本机已打包时，也可以双击 **`WebCrawler\00 启动寻据（最新版）.lnk`**。打开右上角的 **?**，确认显示「资料工作台 / 2026.12.15」。产品版本沿用 1.38.5。
+从源码启动：在项目根目录执行 `.\.venv\Scripts\python.exe launcher_gui.py`，详见[使用说明](docs/使用说明.md)。本机已打包时，也可以双击 **`WebCrawler\00 启动寻据（最新版）.lnk`**。打开右上角的 **?**，确认显示「资料工作台 / Ctrl + K」。产品版本沿用 1.38.5。
 
 ![首次打开：左侧导入个人资料，右侧是本地检索、采集和对读；下方为独立演示区](docs/images/navigator-home.png)
 
@@ -164,7 +174,7 @@
 - 账号密码自动登录：配置 `login` 选择器后，无验证码的普通表单会自动填表并保存登录态；验证码 / 2FA 一律停下交给人，不破解；需要时可用「人工接管」在可见浏览器里完成后保存
 - 账号文件与登录态都用 Windows DPAPI 加密，密码不回显、不进日志；支持 Cookie 头、storage_state、CSV / JSON 批量导入
 - 界面：保留石墨信号红 / 冷钢灰配色，卡片改为圆角面板、按钮改为胶囊形，中文用微软雅黑、数字用 Segoe UI，整体更接近网页仪表盘
-- 本机隔离测试 1,150 项（启用 Tk 界面测试），含本地 HTTP 端到端流程
+- 本机隔离测试 1,217 项（启用 Tk 界面测试），含本地 HTTP 端到端流程
 
 ## 文档地图
 

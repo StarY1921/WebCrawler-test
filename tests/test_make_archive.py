@@ -14,7 +14,8 @@ class ArchiveCollectionTest(unittest.TestCase):
                 ".env", ".env.local", ".env.production", ".env.example",
                 "WebCrawler/.env", "WebCrawler/.ENV.LOCAL", "WebCrawler/.env.example",
                 "examples/packs/quotes-offline.zip", "WebCrawler/examples/packs/quotes-offline.zip",
-                "backup.zip",
+                "backup.zip", "ResearchData/missions.sqlite3", "WebCrawler/Glass/researchdata/journal.sqlite3",
+                "WebCrawler/Glass/SETTINGS.JSON",
             ):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)

@@ -117,6 +117,105 @@ class WorkbenchTests(unittest.TestCase):
         if wait:
             self.until(lambda: self.b._current.pending is None)
 
+    def test_mission_palette_opens_hub(self):
+        from crawler.ui.palette import CommandPalette
+        self.b.entry.event_generate("<Control-k>")
+        self.root.update()
+        palette = next(c for c in self.b.winfo_children() if isinstance(c, CommandPalette))
+        palette._execute(0)
+        self.until(lambda: self.b.hub is not None)
+        self.assertFalse((self.home / "shelf").exists())
+
+    def test_mission_library_resume_graph_and_watch(self):
+        from crawler.discovery import Edition, Record
+        rows = (Record("2025", "样本甲", "示例"), Record("2026", "样本乙", "示例"))
+        ed = Edition("news", "采集文摘", "采集一", rows)
+        self.b.open("news", edition=ed, row=rows[1])
+        self.root.update()
+        self.b.missions()
+        hub = self.b.hub
+        hub.save()
+        self.assertEqual(hub.docs[0].position["index"], 1)
+        hub.query.set("样本甲")
+        hub.search()
+        self.assertEqual(len(hub.hits), 1)
+        hub.graph()
+        self.root.update()
+        self.assertTrue(hub.canvas.find_all())
+        hub.restore()
+        self.root.update()
+        self.assertEqual(self.b.active._selected.title, "样本乙")
+        self.b.missions()
+        key = hub.lib.save(hub.topic.get(), ed, {"url":"https://example.org/"})
+        hub.reload(key)
+        hub.toggle()
+        self.assertIn(key, hub.watches)
+        hub.toggle()
+        self.assertNotIn(key, hub.watches)
+
+    def test_mission_check_updates_and_pause_discards_pending_result(self):
+        from crawler.discovery import Edition, Record
+        self.b.missions()
+        h = self.b.hub
+        def version(t):
+            return Edition("news", "采集文摘", "首屏", (Record("2026", t, "示例"),))
+        key = h.lib.save(h.topic.get(), version("旧"), {"url":"https://example.org/"})
+        h.reload(key)
+        with patch("crawler.missions.refresh", return_value=version("新")):
+            h.check()
+            self.until(lambda: not h.jobs)
+        self.assertEqual(h.lib.get(key).previous, version("旧"))
+        self.assertEqual(h.mode, 1)
+        with patch("crawler.missions.refresh", return_value=version("过期")):
+            h.toggle()
+            h.check()
+            h.toggle()
+            self.root.after(160)
+            self.root.update()
+        self.assertEqual(h.lib.get(key).edition, version("新"))
+
+    def test_mission_import_to_cited_brief(self):
+        from crawler.ui.record_ai import RecordAI
+        raw = self.home / "采集.jsonl"
+        raw.write_text('{"title":"展览","price":"30","link":"https://example.org/expo"}\n', encoding="utf8")
+        self.b.import_paths([raw])
+        self.until(lambda: self.b._current.pending is None)
+        self.b.missions("save")
+        h = self.b.hub
+        self.assertEqual(h.hits[0].row.title, "展览")
+        h.ask()
+        dlg = next(c for c in h.winfo_children() if isinstance(c, RecordAI))
+        dlg.mode.set("local")
+        dlg._switch()
+        with patch("crawler.ui.record_ai.run_request", return_value="价格为 30 [1]\n\n本次依据\n[1] 展览"):
+            dlg.send(False)
+            self.until(lambda: bool(h.answer))
+        dlg.close()
+        target = self.home / "简报.html"
+        with patch("crawler.ui.missions.filedialog.asksaveasfilename", return_value=str(target)):
+            h.export()
+        html = target.read_text("utf8")
+        self.assertIn('href="#ref1"', html)
+        self.assertIn("https://example.org/expo", html)
+        self.assertIn("价格为 30", html)
+
+    def test_mission_ai_external_decline(self):
+        from crawler.ui.record_ai import RecordAI
+        from crawler.discovery import Edition, Record
+        self.b.missions()
+        hub = self.b.hub
+        hub.lib.save(hub.topic.get(), Edition("news", "采集文摘", "一", (Record("2026","测试","示例"),)))
+        hub.reload()
+        dlg = RecordAI(hub, hub.hits[0].row, {"mode":"cloud"}, hits=hub.hits)
+        dlg.endpoint.set("https://example.org/v1")
+        dlg.model.set("mock")
+        dlg.key.set("secret")
+        with patch("crawler.ui.record_ai.messagebox.askyesno", return_value=False) as confirm:
+            dlg.send(False)
+            confirm.assert_called_once()
+            self.assertIsNone(dlg.job)
+        dlg.close()
+
     def test_address_suggestions_never_leave_the_loaded_corpus(self):
         text = self.b.entry
         with patch("crawler.ui.navigator.webbrowser.open") as outside:
