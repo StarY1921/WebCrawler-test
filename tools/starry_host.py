@@ -42,7 +42,7 @@ def build(target):
     shutil.copyfile(three / "LICENSE", target / "THREE-LICENSE.txt")
     for name in ("three.module.js", "three.core.js"):
         shutil.copyfile(three / "build" / name, web / name)
-    for file in ("Michroma-Regular.ttf", "OFL-Michroma.txt"):
+    for file in ("Michroma-Regular.ttf", "OFL-Michroma.txt", "ChakraPetch-SemiBold.ttf", "OFL-ChakraPetch.txt"):
         shutil.copyfile(ROOT / "assets/fonts" / file, web / file)
     for file in ("index.html", "style.css", "main.js", "scene.js"):
         shutil.copyfile(src / "web" / file, web / file)

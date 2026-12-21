@@ -49,13 +49,49 @@ function quality(){
   $('perf').textContent=['3D　/　AUTO','3D　/　ECO','静态模式'][mode]
 }
 $('motion').onclick=()=>{mode=(mode+1)%3;localStorage.quality=mode;quality();notify($('motion').title)}
-$('reset').onclick=()=>{scene?.reset();dirty=45}
+const view={site:0,light:'day',cutAt:0}
+const lights=['day','dusk','night']
+function illuminate(light){
+  view.light=document.body.dataset.light=light
+  $('light').textContent=['白昼','日暮','夜航'][lights.indexOf(light)]
+  dirty=40
+}
+$('light').onclick=()=>{
+  illuminate(lights[(lights.indexOf(view.light)+1)%3])
+  localStorage.light=view.light
+}
+function switchSite(i){
+  view.site=i;document.body.dataset.site=i
+  all('#rail button').forEach((button,j)=>button.setAttribute('aria-pressed',i===j))
+  const label=$('locator').lastElementChild
+  label.firstChild.data=['01 / RX–07','02 / DP–12','03 / OR–21'][i]
+  label.lastElementChild.textContent=['信号接收阵列','海上数据吊运平台','轨道通信中继'][i]
+  resetView();tone(490+i*75)
+}
+function syncView(){
+  all('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',!!view[b.dataset.tool]))
+  document.body.classList.toggle('clean',!!view.clean)
+  $('cutAt').hidden=!view.cut;dirty=50
+}
+function resetView(){
+  for(const b of all('[data-tool]'))view[b.dataset.tool]=false
+  view.cutAt=0;$('cutAt').value=0
+  scene?.reset();syncView()
+}
+$('reset').onclick=$('restore').onclick=resetView
+$('cutAt').oninput=e=>{view.cutAt=Number(e.target.value);dirty=8}
+all('[data-tool]').forEach(b=>b.onclick=()=>{
+  view[b.dataset.tool]=!view[b.dataset.tool];syncView();tone(540)
+})
+all('#rail button').forEach((b,i)=>b.onclick=()=>switchSite(i))
+switchSite(0)
+illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
 function go(next){
   page=next;document.body.dataset.page=next
   for(const id of ['home','factory','archive'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
-  scene?.reset();dirty=40;selected=-1;tone()
-  if(next==='archive')library()
+  resetView();selected=-1;tone()
+  if(next==='archive')library($('topic').value)
 }
 async function open(panel){
   try{await request('open',{panel,topic:page==='archive'?$('topic').value:'',query:page==='archive'?$('query').value:''});notify('已请求打开桌面工作台')}catch(e){notify(e.message)}
@@ -112,12 +148,28 @@ function network(rows){
     label.onkeydown=e=>{if(e.key==='Enter')label.onclick()}
   })
 }
+let historyRows=[],matched=[],scope
+function showChanges(active){
+  list('records',active?historyRows:matched)
+  $('map').hidden=active||!matched.length
+  $('shelf').classList.toggle('history',active)
+  $('changes').textContent=active?'返回记录':'来源变化'
+}
+$('changes').onclick=()=>showChanges(!$('shelf').classList.contains('history'))
 async function search(){
+  $('changes').disabled=$('ask').disabled=true
+  historyRows=[];matched=[];showChanges(false)
   const topic=$('topic').value
   if(!topic){$('summary').textContent='当前资料库为空。试跑公开网址并收录，或从资料工作台导入文件。';list('records',[]);return}
-  const data=await request('search',{topic,query:$('query').value})
+  const query=$('query').value
+  const data=await request('search',{topic,query})
+  if(topic!==$('topic').value)return
+  scope={topic,query}
+  matched=data.rows;historyRows=data.history
+  $('changes').disabled=!data.sources
+  $('ask').disabled=!matched.length
   $('summary').textContent=data.sources+' 份资料　 /　 '+data.count+' 条记录　 /　 展示 '+data.rows.length+' 条匹配记录（最多 48 条）'
-  list('records',data.rows)
+  showChanges(false)
 }
 async function library(preferred){
   try{
@@ -127,12 +179,72 @@ async function library(preferred){
       const option=new Option('暂无专题','')
       $('topic').add(option);$('topic').disabled=true
     }else $('topic').disabled=false
-    if(preferred)$('topic').value=preferred
+    if(data.topics.includes(preferred))$('topic').value=preferred
     await search()
   }catch(e){notify(e.message)}
 }
 $('find').onsubmit=e=>{e.preventDefault();search().catch(e=>notify(e.message))}
 $('topic').onchange=()=>search().catch(e=>notify(e.message))
+const box=$('researchBox')
+let token='',session=0
+function editQuestion(){
+  session++;token=''
+  $('review').hidden=false
+  $('sendOnce').hidden=$('revise').hidden=true
+  $('evidence').textContent=''
+  $('apiKey').value=''
+  $('question').focus()
+}
+$('ask').onclick=()=>{
+  $('scope').textContent=scope.topic+'　/　'+(scope.query||'全部记录')+'　/　取当前匹配的前 '+Math.min(8,matched.length)+' 条'
+  $('question').value=''
+  box.showModal();editQuestion()
+}
+$('profile').onchange=()=>{
+  const cloud=$('profile').value==='cloud'
+  $('endpoint').value=cloud?'':'http://127.0.0.1:11434/v1'
+  $('apiKey').value=$('model').value=''
+  $('apiKey').required=cloud
+  $('apiKey').placeholder=cloud?'本次密钥':'密钥（本机可留空）'
+}
+function discard(){
+  if(token)request('discard',{token}).catch(()=>{})
+  editQuestion()
+}
+box.onclose=discard
+$('revise').onclick=discard
+$('review').onsubmit=async e=>{
+  e.preventDefault()
+  const id=++session
+  $('review').hidden=true
+  $('evidence').textContent='正在整理证据…'
+  const fields={...scope,key:$('apiKey').value}
+  for(const k of ['question','model','profile','endpoint'])fields[k]=$(k).value
+  $('apiKey').value=''
+  try{
+    const data=await request('prepare',fields)
+    if(id!==session||!box.open){request('discard',{token:data.token}).catch(()=>{});return}
+    token=data.token
+    $('evidence').textContent=data.preview
+    $('sendOnce').hidden=$('revise').hidden=false
+    $('evidence').focus()
+  }catch(err){
+    if(id===session){editQuestion();$('evidence').textContent=err.message}
+  }
+}
+$('sendOnce').onclick=async()=>{
+  const id=session
+  $('sendOnce').hidden=$('revise').hidden=true
+  $('evidence').textContent='已发送，正在等待模型回答…'
+  try{
+    const data=await request('answer',{token,approved:true})
+    if(id===session)$('evidence').textContent=data.text
+  }catch(err){
+    if(id===session)$('evidence').textContent=err.message
+  }finally{
+    if(id===session){token='';$('revise').hidden=false;$('evidence').scrollTop=0}
+  }
+}
 steps.forEach((title,i)=>{
   const btn=document.createElement('button')
   btn.innerHTML='<b>0'+(i+1)+'</b>'+title+'<span>待命</span>'
@@ -297,9 +409,16 @@ $('ring').onpointermove=e=>{
 $('ring').onlostpointercapture=()=>{drag=null;pick(Math.round(target))}
 dial.onwheel=e=>pick(Math.round(target)+Math.sign(e.deltaY))
 document.addEventListener('keydown',e=>{
-  if(['INPUT','SELECT'].includes(e.target.tagName)||$('drawer').open||e.ctrlKey||e.altKey)return
+  if(e.target.matches?.('input:not([type=range]),select,textarea')||$('drawer').open||$('researchBox').open||e.ctrlKey||e.altKey)return
   if(e.key.toLowerCase()==='t'){showDial();return}
-  if(!dial.open)return
+  if(!dial.open){
+    if(page!=='archive'&&!e.repeat){
+      if(['r','Escape'].includes(e.key))resetView()
+      const index='l c v g x'.split(' ').indexOf(e.key.toLowerCase())
+      if(index>=0)all('[data-tool]')[index].click()
+    }
+    return
+  }
   if(e.key==='Enter'){e.preventDefault();enter()}
   if(e.key==='ArrowRight')pick(Math.round(target)+1)
   if(e.key==='ArrowLeft')pick(Math.round(target)-1)
@@ -324,7 +443,7 @@ function frame(t){
   if(dial.open){spin(dt);frames=0;period=t;return}
   if(mode!==2)time+=dt
   if(!scene||mode===2&&dirty--<=0)return
-  scene.draw(time,mode===2?.6:dt,page)
+  scene.draw(time,mode===2?.6:dt,page,view)
   if(page!=='archive'&&mode!==2){
     frames++
     if(t-period>=1000){
@@ -336,7 +455,24 @@ function frame(t){
 }
 window.verify=async name=>{
   if(dial.open)dial.close()
-  if(name==='dial')showDial()
+  if(name==='home'){
+    for(let i=0;!scene&&i<24;i++)await new Promise(resolve=>setTimeout(resolve,50))
+    if(!scene)return
+  }
+  else if(name==='cut'){view.cut=view.overview=true;view.split=view.line=false;syncView()}
+  else if(name==='port'){switchSite(1);illuminate('dusk')}
+  else if(name==='space'){switchSite(2);illuminate('night')}
+  else if(name==='line'){switchSite(0);illuminate('day');view.line=view.split=true;syncView()}
+  else if(name==='dial')showDial()
+  else if(name==='review'){
+    illuminate('night')
+    $('ask').click()
+    if(!box.open)return
+    $('model').value='offline-check'
+    $('question').value='哪些记录涉及深空观测？'
+    await $('review').onsubmit({preventDefault(){}})
+    if(!token)return
+  }
   else if(name==='sample') {await run(true);if(result?.count!==5)return;preview()}
   else {if($('drawer').open)$('drawer').close();go(name)}
   if(name==='archive'&&!scene)return
@@ -346,6 +482,7 @@ go('home');controls();quality()
 bridge.postMessage('ready')
 import('./scene.js').then(module=>{
   scene=module.build($('stage'));scene.step(phase);quality()
+  if(mode!==2&&page==='home')document.body.classList.add('bootScan')
 }).catch(e=>{
   $('viewTools').hidden=$('locator').hidden=true
   $('perf').textContent='2D　/　兼容模式'

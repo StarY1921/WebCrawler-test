@@ -3,17 +3,20 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from . import missions as m
+from .desk_ai import run_request
 from .discovery import Edition, Record
 
 
 class Station:
     def __init__(self, home, bundle):
+        self.analysis = None
         self.lib = m.Library(home / "ResearchData" / "missions.sqlite3")
         self.sample = bundle / "assets" / "demo" / "quotes.html"
         self.pending = None
@@ -27,10 +30,43 @@ class Station:
         op = msg["op"]
         if op == "topics":
             return {"topics": list(dict.fromkeys(t for _, t, _, _ in self.lib.list()))}
+        if op == "discard":
+            if self.analysis and msg.get("token") == self.analysis[0]:
+                self.analysis = None
+            return {}
+        if op == "prepare":
+            self.analysis = None
+            docs = self.lib.documents(m.topic_name(msg["topic"]))
+            hits = m.retrieve(docs, msg.get("query", "")[:256], 8)
+            req = m.research_request(msg["profile"], msg["endpoint"], msg["model"],
+                                     msg["key"], msg["question"], hits)
+            token = secrets.token_hex(16)
+            self.analysis = token, req, len(hits)
+            preview = req.confirm_text if req.profile == "cloud" else (
+                f"本机服务　{req.destination}\n模型　{req.model}\n\n{req.text}")
+            return {"token": token, "preview": preview}
+        if op == "answer":
+            if not self.analysis or msg.get("approved") is not True or msg.get("token") != self.analysis[0]:
+                raise ValueError("请重新预览并确认本次发送。")
+            _, req, count = self.analysis
+            self.analysis = None
+            try:
+                text = run_request(req, approved=True)
+            except Exception:
+                raise ValueError("模型请求失败，请检查服务地址、模型名和认证信息。") from None
+            if not m.valid_answer(text.split("\n\n本次依据\n")[0], count):
+                raise ValueError("回答缺少有效的逐行引用，请调整问题后重新预览。")
+            return {"text": text}
         if op == "search":
             docs = self.lib.documents(m.topic_name(msg["topic"]))
             hits = m.retrieve(docs, msg.get("query", "")[:256], 48)
-            return {"rows": [self.row(h.row, h.doc.edition.name) for h in hits],
+            history = []
+            for d in docs:
+                delta = m.changes(d.previous, d.edition)
+                history.append({"source": d.checked or "未检查", "date": d.edition.name,
+                                "title": f"{len(delta)} 项变化" if d.previous else "首次收录",
+                                "detail": "\n".join(delta[:12]) or "暂无变化记录", "link": ""})
+            return {"history": history, "rows": [self.row(h.row, h.doc.edition.name) for h in hits],
                     "count": sum(len(d.edition.rows) for d in docs), "sources": len(docs)}
         if op == "save" and self.pending:
             ed, recipe = self.pending

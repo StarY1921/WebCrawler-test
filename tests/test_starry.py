@@ -37,8 +37,35 @@ class StationTests(unittest.TestCase):
         self.assertEqual(self.station.handle({"op": "topics"})["topics"], ["样本"])
         hits = self.station.handle({"op": "search", "topic": "样本", "query": "条目1"})
         self.assertEqual(len(hits["rows"]), 1)
+        self.assertIn("首次", hits["history"][0]["title"])
         with self.assertRaises(ValueError):
             self.station.handle({"op": "save", "topic": "样本"})
+
+    def test_review_before_one_time_send(self):
+        from crawler.discovery import Edition, Record
+        self.station.lib.save("观测", Edition("news", "来源", "台站", (Record("", "天线", "台站"),)))
+        msg = dict(op="prepare", topic="观测", profile="cloud", endpoint="https://example.org/v1",
+                   model="test", key="demo-secret", question="有什么？")
+        with patch("crawler.starry.run_request", return_value="天线 [1]") as send:
+            preview = self.station.handle(msg)
+            self.assertIn("天线", preview["preview"])
+            self.assertNotIn("demo-secret", str(preview))
+            answer = dict(op="answer", token=preview["token"])
+            with self.assertRaises(ValueError):
+                self.station.handle(answer)
+            self.station.handle(dict(op="discard", token=preview["token"]))
+            with self.assertRaises(ValueError):
+                self.station.handle(dict(answer, approved=True))
+            send.assert_not_called()
+            answer.update(token=self.station.handle(msg)["token"], approved=True)
+            self.assertEqual(self.station.handle(answer)["text"], "天线 [1]")
+            with self.assertRaises(ValueError):
+                self.station.handle(answer)
+            send.assert_called_once()
+            send.return_value = "天线 [2]"
+            answer.update(token=self.station.handle(msg)["token"])
+            with self.assertRaises(ValueError):
+                self.station.handle(answer)
 
     def test_native_routing_allows_known_panels_only(self):
         from crawler.starry import panel_message

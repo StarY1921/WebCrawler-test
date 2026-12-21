@@ -2,7 +2,7 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1221-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1222-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -10,8 +10,9 @@
 
 1. **观测站**　拖动阵列，滚轮缩放。点「离线演示」读取内置的五条样例。输入公开列表网址和需求，点「开始试跑」会访问该网页。
 2. **采集工厂**　查看读取、提取、去重、预览和保存状态。点击设备或左侧步骤查看部件。首屏结果确认后才写入专题。演示不会写入资料库。
-3. **资料库**　按专题检索，点击来源图节点定位记录。调查与问答复用经典工作台，按次确认外部 API。需要翻页、渲染和详细配置时打开「通用采集」。
+3. **资料库**　按专题检索，点击来源图节点定位记录。「来源变化」展示专题各来源与前次快照的差别。AI 专题问答取前八条匹配记录，先核对服务地址与证据，再确认发送一次。监控与简报仍在经典工作台。需要翻页、渲染和详细配置时打开「通用采集」。
 4. **功能导航**　按 T 打开转盘，拖动、滚轮或方向键选择，Enter 进入，Esc 返回。右上角切换动效和音效。图形异常时可用 STARRY.exe --classic 打开经典界面。
+5. **场景与视图**　首页可切换雪岭、港口和轨道站。右上角切换白昼、日暮、夜航。L 线稿、C 拆解、V 剖面、G 俯视、X 净览、R 复位。剖面可拖动滑块，输入文字时快捷键暂停。
 
 源码运行需要 Python 依赖、Node.js 和 Windows x64 的 .NET Framework 编译器。首次构建需下载锁定的 npm 和 NuGet 包。
 

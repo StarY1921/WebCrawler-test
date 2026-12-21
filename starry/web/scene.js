@@ -159,7 +159,7 @@ function terrain(world){
       '#include <opaque_fragment>\ngl_FragColor.a*=1.-smoothstep(19.,27.,vViewPosition.z);').replace('#include <color_fragment>',
       '#include <color_fragment>\nfloat h=height*6.; float d=abs(fract(h)-.5)/max(fwidth(h),.001);diffuseColor.rgb*=.77+.23*smoothstep(.0,.8,d);')
   }
-  const ground=new T.Mesh(grid,mat);ground.receiveShadow=true;world.add(ground)
+  const ground=new T.Mesh(grid,mat);ground.receiveShadow=true;world.add(ground);return ground
 }
 function factory(world){
   const units=[],heads=[]
@@ -210,6 +210,91 @@ function factory(world){
   deck.castShadow=false
   return {units,packet,heads}
 }
+// Modular facilities use the same steel profiles, handrails and warning paint.
+function harbour(world){
+  const water=new T.PlaneGeometry(46,36,135,105)
+  water.rotateX(-pi/2)
+  const p=water.attributes.position
+  for(let i=0;i<p.count;i++) p.setY(i,.08*Math.sin(3*p.getX(i)+p.getZ(i))+.045*Math.sin(p.getZ(i)*8))
+  water.computeVertexNormals()
+  const sea=part(world,water,0x91b0bb,0,-1.78,0)
+  world.userData.water=sea
+  sea.material=new T.MeshStandardMaterial({color:0x89a7af,flatShading:true,transparent:true,opacity:.76})
+  const dock=group(world)
+  for(const x of [-3,0,3]) for(const z of [-2,2]){
+    tube(dock,x,-1.2,z,.42,3,dark)
+    for(let j=0;j<4;j++) tube(dock,x,-.54-j*.23,z,.44,.12,j%2?yellow:ink)
+    if(x<3)beam(dock,[x,-1.7,z],[x+3,-.1,z],.09,steel)
+  }
+  box(dock,0,-.16,0,8,.5,5.3,ink)
+  box(dock,0,.14,0,8.3,.19,5.6,grey)
+  for(let i=0;i<32;i++)box(dock,i*.25-3.9,.47,2.68,.026,.5,.026,dark)
+  box(dock,0,.7,2.68,8,.036,.045,yellow)
+  for(let i=0;i<3;i++){
+    const x=-2.65+i*2.4
+    for(let j=0;j<3+i%2;j++){
+      box(dock,x,.61+j*.78,1,2.23,.73,1.18,[snow,dark,grey,yellow][(i+j)%4])
+      for(let k=0;k<16;k++)box(dock,x-1+k*.13,.61+j*.78,1.6,.042,.61,.045,steel)
+      box(dock,x+.73,.77+j*.78,1.63,.43,.14,.03,ink)
+    }
+  }
+  for(const x of [-2.8,2.8]){
+    box(dock,x,2.33,-1.65,.44,4.26,.54,snow)
+    beam(dock,[x,.4,0],[x,3.5,-1.65],.12,steel)
+    box(dock,x,4.6,-1.2,.89,.38,2.45,dark)
+  }
+  box(dock,0,4.98,-1.4,9.3,.56,.65,yellow)
+  for(let i=0;i<28;i++)box(dock,i*.32-4.35,5.44,-1.3,.03,.38,.03,dark)
+  box(dock,0,5.63,-1.3,9,.025,.04,ink)
+  mast(dock,2.83,4.89,-2,1.45)
+  box(dock,3.32,1.65,0,1.18,2.85,1.25,grey)
+  box(dock,3.32,3.19,0,1.6,.55,1.45,ink)
+  box(dock,3.32,3.52,0,1.86,.14,1.54,snow)
+  const lift=group(world,0,4.69,-1.4)
+  box(lift,0,0,0,1.32,.43,.99,dark)
+  for(const x of [-.57,.57])tube(lift,x,-.73,0,.019,1.48,ink)
+  box(lift,0,-1.66,0,1.84,.71,1.02,yellow)
+  for(let i=0;i<13;i++)box(lift,-.81+i*.135,-1.66,.53,.034,.58,.04,ink)
+  batch(lift);batch(dock)
+  return (t,split)=>{lift.position.x=1.68*Math.sin(t*.44);sea.position.y=-1.78+.05*Math.sin(t);dock.position.y=split*.55;lift.position.y=4.69+split*1.34}
+}
+
+function orbital(world){
+  const frame=group(world,0,1.2)
+  frame.rotation.z=.39
+  const wings=[]
+  for(const s of [-1,1]){
+    const arm=group(frame)
+    wings.push(arm)
+    box(arm,s*2.84,0,0,4.9,.19,.18,steel)
+    for(let i=0;i<3;i++){
+      const x=s*(1.69+i*1.17)
+      box(arm,x,0,0,1.09,3.6,.09,dark)
+      for(let j=-9;j<=9;j++)box(arm,x,j*.19,.062,1.09,.016,.02,grey)
+      for(let j=-2;j<=2;j++)box(arm,x+.24*j,0,.07,.012,3.56,.02,steel)
+      box(arm,x,0,.1,1.15,.14,.13,yellow)
+    }
+    batch(arm)
+  }
+  for(let i=-3;i<=3;i++){
+    tube(frame,0,i*.74,0,i===0?1.15:.78,.7,i%2?snow:grey)
+    tube(frame,0,i*.74+.31,0,.85,.105,i%2?ink:yellow)
+  }
+  for(let k=0;k<24;k++){
+    const a=k*pi/12
+    box(frame,Math.cos(a)*2.27,0,Math.sin(a)*2.27,.43,.47,.55,k%4?snow:yellow).rotation.y=-a
+    if(k%3===0)beam(frame,[0,0,0],[2.29*Math.cos(a),0,2.29*Math.sin(a)],.095,dark)
+  }
+  for(let s of [-1,1])ring(frame,0,s*.25,0,2.27,.064,dark)
+  const receiver=antenna(frame);receiver.scale.setScalar(.42)
+  receiver.position.y=3.14
+  tube(frame,0,2.74,0,.39,.68,dark)
+  mast(frame,0,-3.9,0,1.36)
+  batch(frame)
+  return (t,split)=>{frame.position.y=1.2+.12*Math.sin(t*.84);receiver.rotation.y=t*.22;receiver.position.y=3.14+split*.82
+    wings.forEach((arm,i)=>{arm.rotation.x=.29*Math.sin(t*.46);arm.position.x=(i?1:-1)*split*.8})}
+}
+
 export function build(node){
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
   node.append(renderer.domElement)
@@ -219,11 +304,19 @@ export function build(node){
   sun.position.set(-6,12,7);sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10})
   sun.shadow.mapSize.set(1536,1536);sun.shadow.bias=-.0005;sun.shadow.normalBias=.02
-  scene.add(sun,new T.HemisphereLight(0xf9fcff,0x9daabb,1.85))
+  const ambient=new T.HemisphereLight(0xf9fcff,0x9daabb,1.85)
+  scene.add(sun,ambient)
   const station=group(scene), plant=group(scene)
-  terrain(station)
+  const ground=terrain(station)
   const {yaw,train}=observatory(station), {units,packet,heads}=factory(plant)
   let angle=0,zoom=1,target=0,tilt=0,drag=null,focus=-1,flow=-1,mode=0,entrance=0,prior=""
+  const sea=group(scene),orbit=group(scene)
+  const harbourTick=harbour(sea),orbitTick=orbital(orbit)
+  const worlds=[station,sea,orbit]
+  const lines=new T.MeshBasicMaterial({color:ink,wireframe:true,transparent:true,opacity:.32})
+  const section=new T.Plane(V(-1,0,0),0)
+  const clip=[section]
+  let split=0,active=-1,lighting=''
   const update=()=>{
     renderer.setPixelRatio(Math.min(devicePixelRatio,mode===1?.8:1.55))
     renderer.setSize(innerWidth,innerHeight)
@@ -252,32 +345,55 @@ export function build(node){
     step(i,error=false){flow=i;packet.material=paints.get(yellow)
       if(error)packet.material=new T.MeshBasicMaterial({color:0xff5721})
     },
-    draw(time,dt,page){
+    draw(time,dt,page,view){
       const work=page==='factory', still=mode===2
       renderer.domElement.hidden=page==='archive'
       if(page==='archive')return
-      station.visible=!work;plant.visible=work
+      worlds.forEach((g,i)=>g.visible=!work&&view.site===i)
+      plant.visible=work
+      if(lighting!==view.light){
+        lighting=view.light
+        const night=lighting==='night',dusk=lighting==='dusk'
+        ambient.intensity=night?.88:1.85
+        ambient.color.set(night?0x88a7c9:0xf9fcff)
+        sun.color.set(night?0xcbe2ff:dusk?0xffc381:0xfff7e9)
+        sun.position.set(dusk?10:-6,dusk?5:12,7)
+        sun.intensity=night?1.95:2.7
+        scene.fog.color.set(night?0x172029:dusk?0xf5ddc4:0xf0f2f0)
+        lines.color.set(night?snow:ink)
+      }
+      split=still?Number(view.split):T.MathUtils.damp(split,Number(view.split),7,dt)
+      yaw.position.y=2.7+split*1.05
+      yaw.children[0].position.y=split*.54
+      if(sea.visible)harbourTick(time,split)
+      if(orbit.visible)orbitTick(time,split)
+      section.constant=view.cutAt
+      renderer.clippingPlanes=view.cut?clip:[]
+      if(active!==view.site){active=view.site;prior=''}
+      if(view.overview)target=.1
       angle=T.MathUtils.damp(angle,target+(still?0:tilt*.17),8,dt)
       if(prior!==page){entrance=1;prior=page}
       entrance=still?0:T.MathUtils.damp(entrance,0,5,dt)
       const aspect=innerWidth/innerHeight
-      const half=(work?Math.max(5,10/aspect):Math.max(5.8,8.9/aspect))*(1+.16*entrance)/zoom
-      const shift=half*aspect*(work?.35:.34)
+      const half=(work?Math.max(5,10/aspect):Math.max(5.8,8.9/aspect)*(view.site===1?1.16:1))*(1+.16*entrance+.16*split+(view.overview?.35:0))/zoom
+      const shift=half*aspect*(view.clean?0:work?.35:.34)
       Object.assign(camera,{left:-half*aspect-shift,right:half*aspect-shift,top:half,bottom:-half})
       camera.updateProjectionMatrix()
       const az=angle+entrance*.42+(work?.31:.52)
-      camera.position.set(17*Math.sin(az),work?10:6.7,17*Math.cos(az))
-      camera.lookAt(0,work?.28:1.12,0)
+      camera.position.set(17*Math.sin(az),view.overview?33:work?10:6.7,17*Math.cos(az))
+      camera.lookAt(0,work?.28:view.site===1?2.12:1.12,0)
       scene.fog.density=work?.01:.018
       yaw.rotation.y=-.38+.19*Math.sin(time*.32)
       train.position.x=-8+(time*.84+2)%10-4
       units.forEach((u,i)=>{
-        heads[i].position.y=T.MathUtils.damp(heads[i].position.y,(focus===i?.92:0)+(flow===i?.24:0),10,dt)
+        heads[i].position.y=T.MathUtils.damp(heads[i].position.y,(focus===i?.92:split*.69)+(flow===i?.24:0),10,dt)
         u.rotation.y=T.MathUtils.damp(u.rotation.y,focus===i?.52:0,8,dt)
       })
       packet.visible=flow>=0
       packet.position.x=T.MathUtils.damp(packet.position.x,(flow-2)*2.22,10,dt)
       packet.position.y=2.6+.13*Math.sin(time*3);packet.rotation.set(time,time,.5)
+      scene.overrideMaterial=view.line||entrance>.57?lines:null
+      ground.visible=sea.userData.water.visible=!scene.overrideMaterial
       renderer.render(scene,camera)
     }
   }

@@ -83,7 +83,7 @@ class Station : Form {
     }
 
     async Task Verify() {
-        foreach(string name in new[]{"home","dial","factory","sample","archive"}) {
+        foreach(string name in new[]{"home","port","space","line","cut","dial","factory","sample","archive","review"}) {
             await view.ExecuteScriptAsync("window.verify('"+name+"')");
             await Task.Delay(1650);
             string state = await view.ExecuteScriptAsync("document.body.dataset.proof");
