@@ -1,0 +1,53 @@
+﻿import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from crawler.starry import Station
+
+
+class StationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.station = Station(self.home, Path(__file__).resolve().parents[1])
+
+    def test_demo_is_offline_and_never_persisted(self):
+        stages = []
+        with patch("crawler.url_plan.fetch_page", side_effect=AssertionError):
+            result = self.station.handle({"op": "demo"}, stages.append)
+        self.assertEqual(stages, ["request", "extract", "dedup", "preview"])
+        self.assertEqual(result["count"], 5)
+        with self.assertRaises(ValueError):
+            self.station.handle({"op": "save", "topic": "demo"})
+        self.assertFalse(list(self.home.iterdir()))
+
+    def test_trial_and_explicit_save(self):
+        url = "https://example.org/feed"
+        page = "<html><body><main>" + "".join(
+            f'<article><h2><a href="/{i}">条目{i}</a></h2></article>' for i in (1, 2, 3, 3, 4, 5)
+        ) + "</main></body></html>"
+        with patch("crawler.url_plan.fetch_page", return_value=(page, url)) as fetch:
+            result = self.station.handle({"op": "trial", "url": url, "demand": "标题 链接"})
+            fetch.assert_called_once()
+        self.assertEqual(result["duplicates"], 1)
+        self.assertFalse(list(self.home.iterdir()))
+        self.station.handle({"op": "save", "topic": "样本"})
+        self.assertEqual(self.station.handle({"op": "topics"})["topics"], ["样本"])
+        hits = self.station.handle({"op": "search", "topic": "样本", "query": "条目1"})
+        self.assertEqual(len(hits["rows"]), 1)
+        with self.assertRaises(ValueError):
+            self.station.handle({"op": "save", "topic": "样本"})
+
+    def test_native_routing_allows_known_panels_only(self):
+        from crawler.starry import panel_message
+        with self.assertRaises(ValueError):
+            panel_message({"panel": "powershell"})
+        self.assertEqual(panel_message({"panel": "research", "topic": "星", "query": "信号"}),
+                         {"panel": "research", "topic": "星", "query": "信号"})
+
+    def test_reject_arbitrary_actions_and_private_addresses(self):
+        for cmd in ({"op": "run"}, {"op": "trial", "url": "http://localhost/"}):
+            with self.assertRaises(ValueError):
+                self.station.handle(cmd)

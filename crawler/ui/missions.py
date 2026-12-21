@@ -29,7 +29,7 @@ class MissionHub(tk.Toplevel):
         self.topic = tk.StringVar(self, "我的研究")
         self.query = tk.StringVar(self)
         self.notice = tk.StringVar(self)
-        self.title("寻据  /  研究专题")
+        self.title("星 STARRY  /  研究专题")
         self.geometry("1080x700")
         self.minsize(890, 560)
         self.configure(bg=PAGE)

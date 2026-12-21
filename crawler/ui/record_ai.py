@@ -20,7 +20,7 @@ class RecordAI(tk.Toplevel):
         super().__init__(desk)
         self.hits, self.on_answer = tuple(hits), on_answer
         title = "专题问答" if hits else "AI 读一条"
-        self.title("寻据 · " + title)
+        self.title("星 STARRY · " + title)
         self.configure(bg=PAPER)
         self.transient(desk.winfo_toplevel())
         dress_caption(self)

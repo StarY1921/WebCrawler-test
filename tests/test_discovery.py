@@ -222,9 +222,9 @@ class DiscoveryUiTest(unittest.TestCase):
         self.assertNotIn(first, browser.tabs)
         self.assertFalse(self.root.overrideredirect())
         self.app._switch_view("collect")
-        self.assertEqual(self.root.title(), "寻据 · 通用采集 | 晴册")
+        self.assertEqual(self.root.title(), "星 STARRY · 通用采集 | 晴册")
         self.app.show_discovery()
-        self.assertEqual(self.root.title(), "寻据 · 资料浏览器 | 晴册")
+        self.assertEqual(self.root.title(), "星 STARRY · 资料浏览器 | 晴册")
 
     def test_panel_counter_follows_nonactive_tab_close(self):
         b = self.b

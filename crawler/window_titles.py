@@ -17,7 +17,7 @@ def workspace_names(executable: str | None = None) -> tuple[str, str, str]:
         mutex = rf"Local\Xunju_Glass_{key}"
         prefix = " · 试用 " if Path(home).name == "寻据试用" else " · "
         suffix = prefix + key[:10]
-    return mutex, "寻据 · 资料浏览器 | 晴册" + suffix, "寻据 · 通用采集 | 晴册" + suffix
+    return mutex, "星 STARRY · 资料浏览器 | 晴册" + suffix, "星 STARRY · 通用采集 | 晴册" + suffix
 
 
 MUTEX, BROWSER, COLLECTOR = workspace_names(sys.executable if getattr(sys, "frozen", False) else None)

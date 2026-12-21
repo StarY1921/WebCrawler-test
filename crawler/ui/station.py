@@ -1,4 +1,4 @@
-"""寻据 · 黑白分析工位。为相位浏览提供基础绘制；独立黑白工位仍供开发回放。"""
+"""星 STARRY · 黑白分析工位。为相位浏览提供基础绘制；独立黑白工位仍供开发回放。"""
 from __future__ import annotations
 
 import math
@@ -45,7 +45,7 @@ class Station(tk.Canvas):
         self._notice = ""
         self.root.caption_palette = (K, R, WHITE)
         if not self.bound_page:
-            self.root.title("寻据   /   数据分析工位")
+            self.root.title("星 STARRY   /   数据分析工位")
         apply_dark_titlebar(self.root)
         icon = tk.PhotoImage(master=self.root, width=24, height=24)
         icon.put(K, to=(0, 0, 24, 24))
@@ -131,7 +131,7 @@ class Station(tk.Canvas):
         return self.bound_page.desk if self.bound_page else self.host.active
 
     def _mapped(self, *_):
-        self.root.title("寻据   /   数据分析工位")
+        self.root.title("星 STARRY   /   数据分析工位")
         self.focus_set()
         self.request()
 
@@ -362,8 +362,8 @@ class Station(tk.Canvas):
         self.rule(0, top, w, top, ink=EDGE)
         for i, n in enumerate((12, 24, 30, 19)):
             self.box(20+i*8, cy+13-n, 24+i*8, cy+13, WHITE)
-        self.label(65, cy-8, "寻据", 22, bold=True)
-        self.label(65, cy+15, "XUNJU", 12, LIGHT, bold=True, mono=True)
+        self.label(65, cy-8, "星", 22, bold=True)
+        self.label(65, cy+15, "STARRY", 12, LIGHT, bold=True, mono=True)
         self.rule(143, 14, 143, top-15, ink=EDGE)
         self.label(163, cy-8, "数据分析工位", 19, bold=True)
         self.label(164, cy+15, "ANALYSIS  /  STATION", 12, MUTE, mono=True)

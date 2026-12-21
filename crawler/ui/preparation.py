@@ -27,7 +27,7 @@ class Preparation:
             self.window = box = tk.Toplevel(self.root)
             box.withdraw()
             box.overrideredirect(True)
-            box.title("寻据")
+            box.title("星 STARRY")
             x, y = (box.winfo_screenwidth()-360)//2, (box.winfo_screenheight()-92)//2
             box.geometry(f"360x92+{max(0,x)}+{max(0,y)}")
             self.card = c = tk.Canvas(box, bg=CARD, bd=0, highlightthickness=0)
@@ -37,7 +37,7 @@ class Preparation:
             self.mark = c.create_arc(24, 25, 66, 67, start=90, extent=-72,
                                      outline=SIGNAL, width=3, style="arc")
             draw_index(c, 31, 32, 28)
-            c.create_text(89, 30, text="寻据", font=("Microsoft YaHei UI",-19,"bold"),
+            c.create_text(89, 30, text="星 STARRY", font=("Microsoft YaHei UI",-19,"bold"),
                           fill=TEXT, anchor="w")
             self.line = c.create_text(89, 62, font=("Microsoft YaHei UI",-15),
                                       fill=MUTED, anchor="w")

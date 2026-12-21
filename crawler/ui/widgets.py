@@ -825,7 +825,7 @@ class AppHeader(tk.Frame):
         )
         mark.pack(side="left", padx=(0, 12))
         self._draw_mark(mark)
-        tk.Label(brand, text="寻据", font=FONT_BRAND, fg=TEXT, bg=HEADER).pack(side="left")
+        tk.Label(brand, text="星 STARRY", font=FONT_BRAND, fg=TEXT, bg=HEADER).pack(side="left")
 
         # 先为可操作入口留位置；窄窗或放大字体时让纯状态读数先让位。
         self.action_area = tk.Frame(self, bg=HEADER)

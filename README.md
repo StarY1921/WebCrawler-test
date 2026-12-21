@@ -1,14 +1,25 @@
-# 寻据 · 数据、新闻与配置化采集
+# 星 STARRY · 数据、新闻与配置化采集
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1217-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1221-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-本机试用版可以把本轮采集的结果直接送回资料工作台。表格、采集文摘和订阅新闻可一起搜，也能选两条对读、回到原记录并导出。原有 YAML 采集、全文检索、研究夹和单条 AI 问答仍在。关键词只检索手头的资料，**不是全网搜索引擎**。
+**星 STARRY** 是 Windows 桌面采集与研究工具，原名寻据。完整解压 STARRY-Windows.zip，在可写目录双击 STARRY.exe。保留同级的 StarryUI 和 _internal。三维界面使用系统 WebView2 Runtime，随包提供 Three.js、字体与模型代码。
 
-> **第一次使用？先看 [使用说明（docs/使用说明.md）](docs/使用说明.md)**，网页版见 [docs/快速上手.html](docs/快速上手.html)。里面按顺序讲了：从源码启动寻据、切换晴册 / 夜航主题、打开本机 CSV / JSON / JSONL / RSS、检索、对读两条记录、离线试跑采集并读回结果、主动在线读取官方来源，以及哪些内容不会上传。
+1. **观测站**　拖动阵列，滚轮缩放。点「离线演示」读取内置的五条样例。输入公开列表网址和需求，点「开始试跑」会访问该网页。
+2. **采集工厂**　查看读取、提取、去重、预览和保存状态。点击设备或左侧步骤查看部件。首屏结果确认后才写入专题。演示不会写入资料库。
+3. **资料库**　按专题检索，点击来源图节点定位记录。调查与问答复用经典工作台，按次确认外部 API。需要翻页、渲染和详细配置时打开「通用采集」。
+4. **功能导航**　按 T 打开转盘，拖动、滚轮或方向键选择，Enter 进入，Esc 返回。右上角切换动效和音效。图形异常时可用 STARRY.exe --classic 打开经典界面。
+
+源码运行需要 Python 依赖、Node.js 和 Windows x64 的 .NET Framework 编译器。首次构建需下载锁定的 npm 和 NuGet 包。
+
+    .\.venv\Scripts\python.exe tools\starry_host.py
+    .\.venv\Scripts\python.exe launcher_gui.py --starry
+    .\.venv\Scripts\python.exe tools\build_navigator.py
+
+隔离构建目录包含 dist/STARRY。运行 STARRY.exe --smoke 自检经典功能，--proof 在临时资料库中验证新窗口并生成五张检查截图。保留未启动过的干净构建用于分享。后文旧单文件构建步骤仅供历史维护参考。
 
 ## 从采集到研究简报
 
@@ -20,15 +31,15 @@
 
 按 **Ctrl+K** 打开命令面板，**Ctrl+L** 定位地址栏。专题保存在本机的 `ResearchData/missions.sqlite3`，分享请使用标准包。完整快照含个人数据，不能公开发送。
 
-## 在 Windows 上打开寻据
+## 在 Windows 上打开星 STARRY
 
-从源码启动：在项目根目录执行 `.\.venv\Scripts\python.exe launcher_gui.py`，详见[使用说明](docs/使用说明.md)。本机已打包时，也可以双击 **`WebCrawler\00 启动寻据（最新版）.lnk`**。打开右上角的 **?**，确认显示「资料工作台 / Ctrl + K」。产品版本沿用 1.38.5。
+从源码启动经典工作台：在项目根目录执行 `.\.venv\Scripts\python.exe launcher_gui.py`，详见[使用说明](docs/使用说明.md)。本机已打包时，也可以双击 **`WebCrawler\00 启动星 STARRY.lnk`**。打开右上角的 **?**，确认显示「资料工作台 / Ctrl + K」。产品版本沿用 1.38.5。
 
 ![首次打开：左侧导入个人资料，右侧是本地检索、采集和对读；下方为独立演示区](docs/images/navigator-home.png)
 
 ### 在线读取官方来源
 
-在寻据首页的「演示资料」标题旁点「在线读世行」或「在线读公报」。两张演示卡仍可离线打开。启动、演示和关键词检索不会访问这两个网站。
+在经典工作台首页的「演示资料」标题旁点「在线读世行」或「在线读公报」。两张演示卡仍可离线打开。启动、演示和关键词检索不会访问这两个网站。
 
 只有主动点击才从两个固定官方地址读取。成功回执标出北京时间、条数和读取量，资料默认留在当前会话、不写磁盘；如需长期保留，主动导出或收入研究夹。重复读取发现内容不变时，保留原筛选和选中位置。
 
@@ -40,7 +51,7 @@
 2. **找差异**：在空白会话中检索“人口”，点击「演示」。选中 **2025** 按 **Ctrl+E**，再选 **2024** 按一次。对读页点「交换两栏」，会看到 2024 → 2025 变化为 **−2,390,000 人（−0.17%）**。这是世界银行历史快照，并非实时人口。
 3. **查出处**：点「查看原记录」。悬停折线先看数值，单击才改变选择；「最低 / 最高」定位当前筛选范围内的实际记录。**Ctrl+Shift+E** 能回到两栏，点「导出两条…」另存带说明和来源的 Markdown 或 CSV。
 4. **换成自己的资料**：按 **Ctrl+O** 打开 CSV、JSON、JSONL 或 RSS / Atom。按 **Ctrl+Shift+O** 一次选 1–5 份。在首页点「浏览全部」，或在检索结果中点「已载资料」，再按数据和文摘筛选。点记录旁的「加入 A」「加入 B」即可对读。两栏已满时，先选要替换哪一栏。
-5. **采集后继续看**：按 **Ctrl+Shift+G** 切到通用采集，点右侧「离线试跑」（详细模式叫「试跑示例」），完成后点「在寻据中读」。也可按 **Ctrl+0** 回到原来的标签。详见[使用说明 · 试一下采集与对读](docs/使用说明.md)。
+5. **采集后继续看**：按 **Ctrl+Shift+G** 切到通用采集，点右侧「离线试跑」（详细模式叫「试跑示例」），完成后点「在星中阅读」。也可按 **Ctrl+0** 回到原来的标签。详见[使用说明 · 试一下采集与对读](docs/使用说明.md)。
 
 ![检索“试模”：左侧筛出已载资料，在结果行选择 A 或 B；右侧预览原值、命中字段与来源](docs/images/navigator-results.png)
 
@@ -120,7 +131,7 @@
 
 ## 现有功能
 
-- 两种用法：双击「00 启动寻据（最新版）」打开图形界面；命令行可用同一程序的 `--cli` 模式。下文旧命令示例沿用历史构建名称，不是本机的双击入口。
+- 两种用法：双击「00 启动星 STARRY」打开图形界面；命令行可用同一程序的 `--cli` 模式。下文旧命令示例沿用历史构建名称，不是本机的双击入口。
 - 两种界面模式：默认「简单模式」只留站点 + 关键词 + 开始，适合直接抓取；也可以在「智能搜索」里写一句话（如「B站 猫」「帮我在 B 站搜一下猫的视频」「B站 GPT 只要标题和链接」），回车自动选站点、填关键词并开始；B 站搜索旁边还能选「视频信息 / 只要标题与链接」。点任务卡右上角切到「详细模式」，可调页数、条数、间隔、详情并发、输出格式并查看阶段轨，选择会记住
 - 通用采集默认采用石墨底色和信号红强调，采集首页展示任务、快捷入口、写入量、失败数、去重数、采集现场和运行趋势。点「采集助手」可从一句话生成方案并预览样本。流水线默认展示六个处理环节，切到「规则布局」可编辑原有的四张规则卡，拖动位置按站点保留。站点库支持搜索和分类，设置窗口按功能分组。
 - 交互反馈：默认主题的主按钮使用信号红底，点击后由一道斜光从文字下层扫过，普通按钮改用纸白描边；只有真正可操作的卡片 / 行 / 按钮才做悬停与按下反馈，静态面板不再给出“点了会打开”的假示能性。运行中任务卡折叠参数区，换成站点、阶段、条数与耗时的紧凑状态带，日志和结果获得更多空间；页面级失败不弹模态，而是展开一条诊断条，列出失败阶段、URL、原因，并提供“打开失败页 / 重跑本轮 / 收起”。复制日志、导出、保存设置、队列完成等轻量结果用右下角 Toast 滑入提示
@@ -174,7 +185,7 @@
 - 账号密码自动登录：配置 `login` 选择器后，无验证码的普通表单会自动填表并保存登录态；验证码 / 2FA 一律停下交给人，不破解；需要时可用「人工接管」在可见浏览器里完成后保存
 - 账号文件与登录态都用 Windows DPAPI 加密，密码不回显、不进日志；支持 Cookie 头、storage_state、CSV / JSON 批量导入
 - 界面：保留石墨信号红 / 冷钢灰配色，卡片改为圆角面板、按钮改为胶囊形，中文用微软雅黑、数字用 Segoe UI，整体更接近网页仪表盘
-- 本机隔离测试 1,217 项（启用 Tk 界面测试），含本地 HTTP 端到端流程
+- 本机隔离测试 1,221 项（启用 Tk 界面测试），含本地 HTTP 端到端流程
 
 ## 文档地图
 
@@ -290,7 +301,7 @@ web-crawler/
 
 ### 方式一：双击 exe（日常使用）
 
-打开项目下的 `WebCrawler\` 文件夹，双击「00 启动寻据（最新版）」。需要按站点采集时，点右上角「通用采集」：
+打开项目下的 `WebCrawler\` 文件夹，双击「00 启动星 STARRY」。需要按站点采集时，按 T 选择「通用采集」：
 
 1. 下拉选择站点
 2. 按需调整页数上限、条数上限、间隔、输出格式
@@ -507,7 +518,7 @@ python -m crawler --version
 
 ```powershell
 python -m crawler retry quotes
-WebCrawler.exe --cli retry quotes
+STARRY.exe --cli retry quotes
 ```
 
 - 详情页：只请求失败的那几条，补全后按 `unique_by` 更新原行；
@@ -527,8 +538,8 @@ WebCrawler.exe --cli retry quotes
 ### 方式一：浏览器登录助手（推荐）
 
 ```powershell
-WebCrawler.exe --cli login bilibili_comments
-WebCrawler.exe --cli login mysite --url https://mysite.com/login
+STARRY.exe --cli login bilibili_comments
+STARRY.exe --cli login mysite --url https://mysite.com/login
 ```
 
 1. 程序打开一个真实的 Edge / Chrome 窗口，并停在你给的登录页；
@@ -610,11 +621,11 @@ sites:
 
 ```powershell
 # 1. 先手动登录一次
-WebCrawler.exe --cli login mysite
+STARRY.exe --cli login mysite
 
 # 2. 定时任务每天抓取；每次 run 结束会自动续期登录态
 # 3. 如果抓取间隔很长，再加一个保活任务
-WebCrawler.exe --cli refresh mysite
+STARRY.exe --cli refresh mysite
 ```
 
 登录态文件里是账号 Cookie；即使已 DPAPI 加密，也**不要提交到 Git、不要发给别人**；过期时日志会提示重新登录。
@@ -642,23 +653,23 @@ data/accounts/<站点>/
 
 ```powershell
 # 1) 只导入 Cookie（从浏览器 F12 → Network → Cookie 请求头复制）
-WebCrawler.exe --cli accounts import mysite --name 主号 --cookie "sid=abc; uid=1"
+STARRY.exe --cli accounts import mysite --name 主号 --cookie "sid=abc; uid=1"
 
 # 2) 导入 Playwright storage_state JSON
-WebCrawler.exe --cli accounts import mysite --name 备号 --state-file state.json
+STARRY.exe --cli accounts import mysite --name 备号 --state-file state.json
 
 # 3) 导入账号密码（推荐用 stdin，避免进终端历史）
-"mypassword" | WebCrawler.exe --cli accounts import mysite --name 小号 --username alice --password-stdin
+"mypassword" | STARRY.exe --cli accounts import mysite --name 小号 --username alice --password-stdin
 
 # 4) 批量导入 CSV / JSON（表头 name,username,password,cookie,note）
-WebCrawler.exe --cli accounts import mysite --file accounts.csv
+STARRY.exe --cli accounts import mysite --file accounts.csv
 
 # 查看 / 设主账号 / 立即自动登录 / 删除
-WebCrawler.exe --cli accounts list mysite
-WebCrawler.exe --cli accounts use mysite 主号
-WebCrawler.exe --cli accounts login mysite 主号
-WebCrawler.exe --cli accounts login mysite 主号 --takeover   # 遇到验证码时人工接管
-WebCrawler.exe --cli accounts remove mysite 备号
+STARRY.exe --cli accounts list mysite
+STARRY.exe --cli accounts use mysite 主号
+STARRY.exe --cli accounts login mysite 主号
+STARRY.exe --cli accounts login mysite 主号 --takeover   # 遇到验证码时人工接管
+STARRY.exe --cli accounts remove mysite 备号
 ```
 
 图形界面：任务卡「登录」入口重新登录；账号窗口 →「账号」可以填 Cookie 或用户名 / 密码导入，
@@ -685,7 +696,7 @@ login:
 需要人工过验证码时，用「人工接管」把这一步接上：
 
 ```powershell
-WebCrawler.exe --cli accounts login mysite 主号 --takeover
+STARRY.exe --cli accounts login mysite 主号 --takeover
 ```
 
 程序会打开一个可见浏览器窗口停在登录页，你在窗口里完成验证码 / 短信 / 扫码，
@@ -741,7 +752,7 @@ Webhook 支持飞书机器人、企业微信机器人和自定义 JSON 端点。
 ```
 
 > 自动去重开启时，「全是重复」不会被当成失败，不会每天误发告警。
-> 命令行也可以手动触发告警：`WebCrawler.exe --cli run quotes --webhook "https://open.feishu.cn/..." --alert-on fail`
+> 命令行也可以手动触发告警：`STARRY.exe --cli run quotes --webhook "https://open.feishu.cn/..." --alert-on fail`
 
 **变更告警**：`--alert-on changed` 只在"有新条目 / 老条目内容变了"时发消息。
 每轮把看到的条目与字段值写进 `<输出前缀>.snapshot.json`；第一次运行只建基线，
@@ -767,10 +778,10 @@ Webhook 支持飞书机器人、企业微信机器人和自定义 JSON 端点。
 它不依赖日志文件，可以在任务跑完、窗口关掉之后照样查：
 
 ```powershell
-WebCrawler.exe --cli tasks                  # 任务健康表：上次运行 / 条数 / 状态
-WebCrawler.exe --cli tasks --check-system   # 顺带核对 Windows 计划任务是否还在
-WebCrawler.exe --cli tasks --json
-WebCrawler.exe --cli tasks --webhook "https://open.feishu.cn/..." --alert-on any
+STARRY.exe --cli tasks                  # 任务健康表：上次运行 / 条数 / 状态
+STARRY.exe --cli tasks --check-system   # 顺带核对 Windows 计划任务是否还在
+STARRY.exe --cli tasks --json
+STARRY.exe --cli tasks --webhook "https://open.feishu.cn/..." --alert-on any
 ```
 
 状态含义：正常 / 有错误（跑完但有条目失败）/ 上次失败 / 未运行 /
@@ -794,9 +805,9 @@ WebCrawler.exe --cli tasks --webhook "https://open.feishu.cn/..." --alert-on any
 它只用标准库实现，默认只监听 `127.0.0.1`，所有请求都要带 Bearer 令牌：
 
 ```powershell
-WebCrawler.exe --cli api                    # 前台启动，Ctrl+C 停止
-WebCrawler.exe --cli api --port 8899        # 换端口
-WebCrawler.exe --cli api --print-token      # 只看地址和令牌
+STARRY.exe --cli api                    # 前台启动，Ctrl+C 停止
+STARRY.exe --cli api --port 8899        # 换端口
+STARRY.exe --cli api --print-token      # 只看地址和令牌
 ```
 
 令牌首次启动随机生成，保存在 `data/api-token.txt`（仅当前用户可读）。
@@ -834,10 +845,10 @@ http://127.0.0.1:8799/dashboard?token=<data/api-token.txt 里的令牌>
 `defaults` 与 `sites` 可以导出成单个 YAML，换机器 / 备份 / 分享都靠它：
 
 ```powershell
-WebCrawler.exe --cli config export backup.yaml
-WebCrawler.exe --cli config import backup.yaml                 # 按 key 合并，同名覆盖
-WebCrawler.exe --cli config import backup.yaml --keep-existing # 只加新站点
-WebCrawler.exe --cli config import backup.yaml --replace       # 整体替换 sites
+STARRY.exe --cli config export backup.yaml
+STARRY.exe --cli config import backup.yaml                 # 按 key 合并，同名覆盖
+STARRY.exe --cli config import backup.yaml --keep-existing # 只加新站点
+STARRY.exe --cli config import backup.yaml --replace       # 整体替换 sites
 ```
 
 导入会先在临时目录完整解析一遍，配置不合法就报错并且不写回；
@@ -859,13 +870,13 @@ cursor 是否缺 `end_path`、多容器是否重复选择器、`unique_by` 是�
 配置解析阶段的错误（选择器语法、占位符未定义、unique_by 引用不存在字段等）
 仍会在加载时报错，`check-config` 不会绕过它们。
 
-> 本机目录版程序在 `WebCrawler\Glass\WebCrawler-Glass.exe`，日常使用请双击「00 启动寻据（最新版）」。下面的通用采集命令是旧单文件版资料，仅作历史参考。
+> 本机目录版程序在 `WebCrawler\Glass\STARRY.exe`，日常使用请双击「00 启动星 STARRY」。下面的通用采集命令是旧单文件版资料，仅作历史参考。
 
 ## Excel 输出
 
 ```powershell
 python -m crawler run quotes -f xlsx -o data/quotes
-WebCrawler.exe --cli run quotes -f xlsx
+STARRY.exe --cli run quotes -f xlsx
 ```
 
 - 输出 `<输出前缀>.xlsx`；`-f all` 现在会同时写 CSV / JSONL / SQLite / Excel；
@@ -910,7 +921,7 @@ GUI 跑完会在日志里显示「SQLite 库内累计 N 条」，方便确认增
 会自动创建：
 
 ```powershell
-WebCrawler.exe --cli run quotes -f mysql --limit 3 `
+STARRY.exe --cli run quotes -f mysql --limit 3 `
   --mysql-host 127.0.0.1 --mysql-port 3306 `
   --mysql-user root --mysql-password "你的密码" `
   --mysql-database webcrawler --mysql-table crawler_items
@@ -1295,23 +1306,23 @@ XPath 结果可以是元素，也可以是 `text()` / 属性字符串；`attr: h
 
 ```powershell
 # 先看有哪些 JSON 接口候选
-WebCrawler.exe --cli har capture.har --filter api.example.com
+STARRY.exe --cli har capture.har --filter api.example.com
 
 # 选第 1 个候选写成站点 my_api（URL 上的页码会变成 {page}，页数上限 3）
-WebCrawler.exe --cli har capture.har --write my_api --pages 3
+STARRY.exe --cli har capture.har --write my_api --pages 3
 
 # 只想先看看生成的 YAML，不写进 sites.yaml
-WebCrawler.exe --cli har capture.har --out my_api.yaml
+STARRY.exe --cli har capture.har --out my_api.yaml
 ```
 
 ### 方式二：probe 捕获（不用导 HAR）
 
 ```powershell
 # 打开页面，等 3 秒，捕获它发出的 XHR / fetch JSON 接口
-WebCrawler.exe --cli probe "https://example.com/list" --wait 3
+STARRY.exe --cli probe "https://example.com/list" --wait 3
 
 # 选中第 2 个候选写成站点
-WebCrawler.exe --cli probe "https://example.com/list" --wait 3 --index 2 --write my_api
+STARRY.exe --cli probe "https://example.com/list" --wait 3 --index 2 --write my_api
 ```
 
 界面里也有入口：站点编辑器 →「识别接口（XHR）」，捕获后会弹出候选列表，
@@ -1682,16 +1693,16 @@ Hacker News 搜索（JSON 关键词）、B 站搜索 / 热门、XPath 版名言�
 
 ```powershell
 # 看全部模板（--json 给程序读）
-WebCrawler.exe --cli templates list
-WebCrawler.exe --cli templates list --category 视频
+STARRY.exe --cli templates list
+STARRY.exe --cli templates list --category 视频
 
 # 看某个模板的完整 YAML
-WebCrawler.exe --cli templates show quotes
+STARRY.exe --cli templates show quotes
 
 # 添加到站点配置：默认 key 用模板 id，输出前缀自动改成 data/<key>
-WebCrawler.exe --cli templates add quotes
-WebCrawler.exe --cli templates add bilibili_search --key bili_cat
-WebCrawler.exe --cli templates add quotes --keep-existing   # 同名不覆盖
+STARRY.exe --cli templates add quotes
+STARRY.exe --cli templates add bilibili_search --key bili_cat
+STARRY.exe --cli templates add quotes --keep-existing   # 同名不覆盖
 ```
 
 界面入口：站点库 → 右上角「模板市场」。左侧搜索 / 分类过滤，右侧看说明和
@@ -1722,11 +1733,11 @@ site:                          # 下面是原样的站点配置
 
 ```powershell
 # 把现有站点导出成模板（带当前所有选择器 / 请求头 / 最新高级项）
-WebCrawler.exe --cli templates export quotes my_quotes.yaml
+STARRY.exe --cli templates export quotes my_quotes.yaml
 
 # 从本地文件或 URL 导入模板，存到 data/templates/<id>.yaml
-WebCrawler.exe --cli templates import my_quotes.yaml
-WebCrawler.exe --cli templates import https://example.com/templates/my_quotes.yaml
+STARRY.exe --cli templates import my_quotes.yaml
+STARRY.exe --cli templates import https://example.com/templates/my_quotes.yaml
 ```
 
 用户模板放在 `data/templates/`，同名 id 会覆盖内置模板；界面里「打开模板目录」
@@ -1748,11 +1759,11 @@ B 站的数据大多在公开 JSON 接口里，不需要浏览器渲染。项目
 | `bilibili_reply_main` | 评论主接口，`next` 游标翻页示例（匿名通常 3 条且 `is_end=true`） | 视频 BV 号或 aid（变量 oid） |
 
 ```powershell
-WebCrawler.exe --cli run bilibili_search --keyword 猫 --max-pages 1 --limit 20
-WebCrawler.exe --cli run bilibili_video --keyword BV1GJ411x7h7
-WebCrawler.exe --cli run bilibili_comments --keyword BV1GJ411x7h7 --max-pages 2
-WebCrawler.exe --cli run bilibili_comment_replies --keyword 318675704769 --var oid=BV1GJ411x7h7
-WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
+STARRY.exe --cli run bilibili_search --keyword 猫 --max-pages 1 --limit 20
+STARRY.exe --cli run bilibili_video --keyword BV1GJ411x7h7
+STARRY.exe --cli run bilibili_comments --keyword BV1GJ411x7h7 --max-pages 2
+STARRY.exe --cli run bilibili_comment_replies --keyword 318675704769 --var oid=BV1GJ411x7h7
+STARRY.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 ```
 
 `bilibili_comments` 的关键词就是视频号（BV 号或 aid），换视频只改关键词；
@@ -1804,10 +1815,10 @@ WebCrawler.exe --cli run bilibili_reply_main --var oid=BV1GJ411x7h7
 也可以单独用命令行下载：
 
 ```powershell
-WebCrawler.exe --cli download BV1GJ411x7h7
-WebCrawler.exe --cli download --from data/bilibili_search.jsonl --limit 5 --out data/videos
-WebCrawler.exe --cli download https://example.com/movie.mp4
-WebCrawler.exe --cli download https://example.com/watch --dry-run
+STARRY.exe --cli download BV1GJ411x7h7
+STARRY.exe --cli download --from data/bilibili_search.jsonl --limit 5 --out data/videos
+STARRY.exe --cli download https://example.com/movie.mp4
+STARRY.exe --cli download https://example.com/watch --dry-run
 ```
 
 能做什么：
@@ -1833,9 +1844,9 @@ WebCrawler.exe --cli download https://example.com/watch --dry-run
 
 ```powershell
 # 已安装 yt_dlp Python 模块
-WebCrawler.exe --cli download <URL> --engine ytdlp
+STARRY.exe --cli download <URL> --engine ytdlp
 # 或指定独立的 yt-dlp 可执行文件（适合便携包）
-WebCrawler.exe --cli download <URL> --engine ytdlp --ytdlp C:\tools\yt-dlp.exe
+STARRY.exe --cli download <URL> --engine ytdlp --ytdlp C:\tools\yt-dlp.exe
 ```
 
 没有安装时命令会提示缺依赖，内置下载不受影响。
@@ -1874,7 +1885,7 @@ WebCrawler.exe --cli download <URL> --engine ytdlp --ytdlp C:\tools\yt-dlp.exe
 .\.venv\Scripts\python.exe -B tools\build_navigator.py
 ```
 
-脚本将当前程序源码、索引图标和 Git 中的公开样例写入全新 `.tmp\xunju-build-…` 目录。不会自动安装、替换 Glass 或发布。若默认站点配置摘要变化，需先核实样例是否可公开。打开输出路径下完整的 `dist\WebCrawler-Glass` 目录，运行 `.\WebCrawler-Glass.exe --smoke` 可在临时资料目录自检，`.\WebCrawler-Glass.exe --cli --version` 可核对版本。源码启动用 `.\.venv\Scripts\python.exe launcher_gui.py`；`tools\preview_red.cmd` 是供开发者隔离体验用的入口，并非第二套正式安装。
+脚本将当前程序源码、索引图标和 Git 中的公开样例写入全新 `.tmp\xunju-build-…` 目录。不会自动安装、替换 Glass 或发布。若默认站点配置摘要变化，需先核实样例是否可公开。打开输出路径下完整的 `dist\WebCrawler-Glass` 目录，运行 `.\STARRY.exe --smoke` 可在临时资料目录自检，`.\STARRY.exe --cli --version` 可核对版本。源码启动用 `.\.venv\Scripts\python.exe launcher_gui.py`；`tools\preview_red.cmd` 是供开发者隔离体验用的入口，并非第二套正式安装。
 
 ## 自己打包 exe（旧版构建流程）
 
@@ -1966,7 +1977,7 @@ ISCC.exe installer.iss
 - README 里引用的界面截图由 `tools/capture_ui.py` 生成：改完界面跑一次 `python tools/capture_ui.py` 就会更新 `docs/images/gui.png`，打包时自动复制到 `WebCrawler\docs\images\`
 - 缓存与临时文件用 `tools\clean.ps1` 清理（`.tmp`、`__pycache__`、ruff / pytest 缓存）；加 `-DryRun` 只统计不删除
 - 版本资源由 `version_gui.txt` 提供。右键 exe → 属性 → 详细信息，可以看到「文件说明」「产品名称」「文件版本」
-- 版本号本身在 `crawler/__init__.py` 的 `__version__`，GUI 标题栏和 `WebCrawler.exe --cli --version` 都读它；改版本时同步 `version_gui.txt` 与 `installer.iss`
+- 版本号本身在 `crawler/__init__.py` 的 `__version__`，GUI 标题栏和 `STARRY.exe --cli --version` 都读它；改版本时同步 `version_gui.txt` 与 `installer.iss`
 
 ## 主题与素材授权
 

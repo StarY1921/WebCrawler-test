@@ -25,10 +25,10 @@ def dress_caption(window):
 
 
 def brand(parent, face):
-    width = face.measure("寻据")+36
+    width = face.measure("星 STARRY")+36
     mark = tk.Canvas(parent, width=width, height=34, highlightthickness=0, bg=DARK, bd=0)
     draw_index(mark, 1, 3, 28)
-    mark.create_text(34, 17, text="寻据", font=face, anchor="w", fill=INK)
+    mark.create_text(34, 17, text="星 STARRY", font=face, anchor="w", fill=INK)
     return mark
 
 
@@ -92,7 +92,7 @@ class InstrumentPlate(tk.Canvas):
             self.create_oval(x-4, 9, x+4, 17, fill=icon_tone("#778282"), outline=icon_tone("#5A6469"))
             self.create_line(x-2, 15, x+3, 11, fill=icon_tone("#354144"), width=2)
         left, top = 32, 17
-        self.create_text(left+1, top, text="XUNJU   /   RESEARCH TERMINAL", anchor="nw",
+        self.create_text(left+1, top, text="STARRY   /   RESEARCH TERMINAL", anchor="nw",
                          font=self.legend, fill=ENGRAVE)
         self.create_text(left, h-15, text="资料检索终端", anchor="sw", font=self.heading, fill=INK, tags="masthead")
         # 嵌入式读数窗：两项各有明确口径。边框模拟机壳内缘，不是按钮。

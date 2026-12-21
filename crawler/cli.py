@@ -224,7 +224,7 @@ def _add_llm_args(parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="crawler",
-        description="配置化网页爬虫：YAML 描述站点，支持翻页、详情页、去重、CSV/JSONL 输出。",
+        description="星 STARRY · 配置化网页爬虫：YAML 描述站点，支持翻页、详情页、去重、CSV/JSONL 输出。",
     )
     parser.add_argument(
         "-c", "--config", default=None,
@@ -1599,7 +1599,7 @@ def _cmd_tasks(args: argparse.Namespace) -> int:
         return 0
     try:
         send_text_alert(
-            webhook, "网页爬虫 · 任务健康巡检", build_task_alert(rows)
+            webhook, "星 STARRY · 任务健康巡检", build_task_alert(rows)
         )
     except AlertError as exc:
         print(f"告警发送失败：{exc}", file=sys.stderr)
@@ -2020,7 +2020,7 @@ def _cmd_templates(config: AppConfig, args: argparse.Namespace) -> int:
         return 0
     print(f"已添加模板 {template.id} → 站点 {summary['key']}")
     hint = " --keyword ..." if template.requires else ""
-    print(f"运行：WebCrawler.exe --cli run {summary['key']}{hint}")
+    print(f"运行：STARRY.exe --cli run {summary['key']}{hint}")
     return 0
 
 
@@ -2045,7 +2045,7 @@ def _cmd_list(config: AppConfig) -> int:
             + urls
         )
 
-    name = "WebCrawler.exe --cli" if getattr(sys, "frozen", False) else "python -m crawler"
+    name = "STARRY.exe --cli" if getattr(sys, "frozen", False) else "python -m crawler"
     print(f"\n用法：{name} check <KEY>   # 先验证选择器")
     print(f"      {name} run <KEY>     # 再正式抓取")
     return 0
@@ -3097,7 +3097,7 @@ def _print_summary(
             + (f"；最近：{risk['last']}" if risk.get("last") else "")
         )
     if pending_failures:
-        name = "WebCrawler.exe --cli" if getattr(sys, "frozen", False) else "python -m crawler"
+        name = "STARRY.exe --cli" if getattr(sys, "frozen", False) else "python -m crawler"
         print(
             f"失败清单     : {pending_failures} 条待重跑"
             f"（{name} retry {site.key}）"

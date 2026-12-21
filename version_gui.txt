@@ -18,12 +18,12 @@ VSVersionInfo(
         '080404B0',
         [
           StringStruct('CompanyName', 'WebCrawler'),
-          StringStruct('FileDescription', '网页爬虫 · 配置化采集工具'),
+          StringStruct('FileDescription', '星 STARRY · 配置化采集工具'),
           StringStruct('FileVersion', '1.38.5'),
           StringStruct('InternalName', 'WebCrawler'),
           StringStruct('LegalCopyright', '仅供学习与研究使用'),
           StringStruct('OriginalFilename', 'WebCrawler.exe'),
-          StringStruct('ProductName', '网页爬虫'),
+          StringStruct('ProductName', '星 STARRY'),
           StringStruct('ProductVersion', '1.38.5')
         ]
       )

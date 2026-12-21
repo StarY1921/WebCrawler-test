@@ -119,7 +119,8 @@ def _ai_candidate(client, html, demand):
 
 
 def discover(address: str, demand: str, existing: set[str], *, client=None,
-             stop: Optional[Callable[[], bool]] = None, render: bool = False) -> Draft:
+             stop: Optional[Callable[[], bool]] = None, render: bool = False,
+             on_extract: Optional[Callable[[], None]] = None) -> Draft:
     """只请求指定首屏。AI 仅提供候选字段，不能控制请求、翻页和文件路径。"""
     def check():
         if stop and stop():
@@ -135,6 +136,8 @@ def discover(address: str, demand: str, existing: set[str], *, client=None,
     check()
     if len(html) > 2_000_000:
         raise ValueError("页面超过 200 万字符，请选用更小的列表页。")
+    if on_extract:
+        on_extract()
     result = detect(html, final_url, max_candidates=10)
     soup = make_soup(html)
     host = urlsplit(url).hostname

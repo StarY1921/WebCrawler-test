@@ -417,7 +417,7 @@ def _download(host: str, route: str) -> bytes:
     # 正常 TLS 校验；不跟随 Location，不使用站点配置、Cookie、代理或自动重试。
     conn = HTTPSConnection(host, timeout=8)
     try:
-        conn.request("GET", route, headers={"User-Agent": "Xunju-Desktop/1.0", "Accept-Encoding": "identity"})
+        conn.request("GET", route, headers={"User-Agent": "STARRY-Desktop/1.0", "Accept-Encoding": "identity"})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError(_http_failure(response.status))

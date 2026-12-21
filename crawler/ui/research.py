@@ -25,7 +25,7 @@ class ResearchWindow(tk.Toplevel):
     def __init__(self, browser, mode="notes"):
         super().__init__(browser)
         self.withdraw()
-        self.title("寻据 · 研究夹")
+        self.title("星 STARRY · 研究夹")
         self.configure(bg=PAGE)
         self.transient(browser.winfo_toplevel())
         self.geometry("968x620")

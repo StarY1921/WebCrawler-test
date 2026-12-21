@@ -36,6 +36,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build STARRY host and validate scene scripts
+        run: |
+          node --check starry/web/main.js
+          node --check starry/web/scene.js
+          python tools/starry_host.py
+
       - name: Byte-compile
         run: python -m compileall -q crawler tests tools launcher_gui.py
 

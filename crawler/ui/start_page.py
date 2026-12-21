@@ -1,4 +1,4 @@
-"""寻据 · 新标签与本地结果页。画布仅绘制可见行，完整检索结果不截断。"""
+"""星 STARRY · 新标签与本地结果页。画布仅绘制可见行，完整检索结果不截断。"""
 from __future__ import annotations
 
 import re

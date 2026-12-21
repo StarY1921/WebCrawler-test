@@ -178,10 +178,12 @@ def _web_edition(rows, recipe):
     return parse_table(raw, host + ".json")
 
 
-def trial(address, request):
+def trial(address, request, *, on_extract=None, on_dedup=None):
     url, prompt = split_request(address, request)
-    draft = discover(checked_url(url), prompt, set())
+    draft = discover(checked_url(url), prompt, set(), on_extract=on_extract)
     recipe = dict(url=url, listing=draft.listing, limit=draft.plan.limit)
+    if on_dedup:
+        on_dedup()
     ed = _web_edition(draft.records, recipe)
     note = f"首屏命中 {draft.hits} 条 · {draft.listing['container']} · " + "、".join(draft.fill)
     return ed, recipe, note + (" · " + draft.warning if draft.warning else "")
@@ -292,11 +294,11 @@ def report(path, topic, hits, answer, question=""):
         raise ValueError("请先核对回答中的证据编号。")
     lines = ["""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>寻据 · 研究简报</title><style>body{font:16px/1.7 system-ui;color:#192329;max-width:840px;
+<title>星 STARRY · 研究简报</title><style>body{font:16px/1.7 system-ui;color:#192329;max-width:840px;
 padding:5%;margin:auto}header{color:#bb402c;font-weight:bold;letter-spacing:2px}
 article{padding:1em 0;border-top:1px solid #ddd;break-inside:avoid}small{color:#526170}
 div{height:7px;background:#cb4836;margin:4px 0 12px}p,article{overflow-wrap:anywhere}
-a{color:#b23924}h1{line-height:1.3}</style><header>寻据　/　研究简报</header>""",
+a{color:#b23924}h1{line-height:1.3}</style><header>星 STARRY　/　研究简报</header>""",
              "<h1>" + escape(topic) + "</h1>",
              f"<small>{Library._now()}　·　{len(groups)} 份资料　·　{len(hits)} 条入选记录</small>",
              "<h2>证据分布</h2>"]

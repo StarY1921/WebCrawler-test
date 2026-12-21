@@ -1,4 +1,4 @@
-"""寻据 · 双栏对读。浮层只读当前会话内的记录，离开时返回原控件。"""
+"""星 STARRY · 双栏对读。浮层只读当前会话内的记录，离开时返回原控件。"""
 from __future__ import annotations
 
 import tkinter as tk

@@ -1,4 +1,4 @@
-"""寻据资料浏览器。复用 BrowserShell 资料、收藏、AI 和采集，不含网页引擎。"""
+"""星 STARRY资料浏览器。复用 BrowserShell 资料、收藏、AI 和采集，不含网页引擎。"""
 from __future__ import annotations
 
 import queue
@@ -212,7 +212,7 @@ class Navigator(BrowserShell):
         logo=tk.Canvas(rail,width=33,height=34,highlightthickness=0,bg=rail["bg"])
         logo.pack(side="left",padx=(11,2))
         draw_index(logo, 2, 2, 30)
-        tk.Label(rail,text="寻据",font=self._font(14,True),bg=rail["bg"],fg=WHITE).pack(
+        tk.Label(rail,text="星 STARRY",font=self._font(14,True),bg=rail["bg"],fg=WHITE).pack(
             side="left",padx=(0,17))
         self.tabbar = tk.Frame(rail,bg=rail["bg"])
         self.tabbar.pack(side="left",fill="y",pady=(4,0))

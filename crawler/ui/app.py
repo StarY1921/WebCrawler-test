@@ -438,7 +438,7 @@ class CrawlerApp(
 
         self._build_task_card(self.left)
         self._collected: Optional[tuple[str, Path, _OutputStamp]] = None
-        self._read_collected_btn = soft_button(self._task_actions, "在寻据中读", self._read_collected)
+        self._read_collected_btn = soft_button(self._task_actions, "在星中阅读", self._read_collected)
         self._build_log_card(self.left)
         self._build_sash(self.left)
         self._build_preview_card(self.left)
@@ -3611,6 +3611,9 @@ def _run_desktop(base: Path, bundled: Optional[Path], smoke: bool, started: floa
             except tk.TclError:
                 pass
         _show_workspace(root, base, bundled, browser=app.browser)
+        if "--station-input" in sys.argv:
+            from .station_input import listen
+            listen(app)
         root.mainloop()
         return 0
     finally:

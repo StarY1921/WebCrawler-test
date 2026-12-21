@@ -36,7 +36,7 @@ EXCLUDE = (
     "test", "pytest", "pip", "wheel", "tkinter.test", "lxml.objectify", "lxml.isoschematron",
     "lxml.cssselect", "lxml.html.diff", "lxml.html._difflib", "lxml.html.clean",
 )
-NAME = "WebCrawler-Glass"
+NAME = "STARRY"
 
 
 def public_source(target: Path) -> None:
@@ -56,12 +56,12 @@ def public_source(target: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, dest)
     shutil.copyfile(ROOT / "launcher_gui.py", target / "launcher_gui.py")
-    shutil.copyfile(ROOT / "assets" / "xunju-deconstruct.ico", target / "index.ico")
+    shutil.copyfile(ROOT / "starry" / "starry.ico", target / "index.ico")
     version = (ROOT / "version_gui.txt").read_text(encoding="utf-8-sig")
     # 只改该产物的说明，沿用维护者配置的产品版本。
     for prop, value in (
-        ("FileDescription", "寻据 · 资料浏览器与采集工具"),
-        ("InternalName", NAME), ("OriginalFilename", NAME + ".exe"), ("ProductName", "寻据"),
+        ("FileDescription", "星 STARRY · 资料浏览器与采集工具"),
+        ("InternalName", NAME), ("OriginalFilename", NAME + ".exe"), ("ProductName", "星 STARRY"),
     ):
         version = re.sub(
             rf"StringStruct\('{prop}',\s*'[^']*'\)",
@@ -102,6 +102,11 @@ def build(label: str = "") -> Path:
         subprocess.run(command, cwd=target, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     folder = target / "dist" / NAME
     shutil.copyfile(target / "LICENSE", folder / "LICENSE")
+    if __package__:
+        from .starry_host import build as build_host
+    else:
+        from starry_host import build as build_host
+    build_host(folder / "StarryUI")
     exe = folder / f"{NAME}.exe"
     print("待验收：", exe)
     print("EXE SHA-256", hashlib.sha256(exe.read_bytes()).hexdigest())

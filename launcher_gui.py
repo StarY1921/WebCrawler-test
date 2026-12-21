@@ -2,7 +2,7 @@
 
 源码运行时：`python launcher_gui.py` / `python launcher_gui.py --cli list`
 打包后：     `WebCrawler.exe`（双击，无控制台窗口）
-             `WebCrawler.exe --cli list`（命令行，参数与 `python -m crawler` 一致）
+             `STARRY.exe --cli list`（命令行，参数与 `python -m crawler` 一致）
 
 打包使用 console 子系统 + `--hide-console hide-early`：双击时由 bootloader
 隐藏自己新开的控制台，从命令行启动时则保留父窗口，输出与退出码都正常。
@@ -164,7 +164,21 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true", help="自检后自动退出")
     args, _unknown = parser.parse_known_args()
 
-    if not args.smoke and not _single_instance():
+    host = base_dir / "StarryUI" / "Station.exe"
+    if not getattr(sys, "frozen", False) and "--starry" in raw_args:
+        host = base_dir / ".tmp" / "starry-preview" / "StarryUI" / "Station.exe"
+        if not host.is_file():
+            raise SystemExit("请先运行 python tools/starry_host.py")
+    if not args.smoke and "--classic" not in raw_args and host.is_file():
+        from crawler.starry import run
+        try:
+            code = run(base_dir, host, "--proof" in raw_args)
+            if code == 0 or "--proof" in raw_args:
+                return code
+        except OSError:
+            if "--proof" in raw_args:
+                raise
+    if not args.smoke and "--station-input" not in raw_args and not _single_instance():
         return 0
 
     if not args.smoke:

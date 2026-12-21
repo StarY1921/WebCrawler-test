@@ -10,5 +10,7 @@ websocket-client>=1.7,<2
 # charset-normalizer comes with requests (encoding detection for Chinese sites)
 # JS 渲染 / 页面点选走系统 Edge 或 Chrome 的 DevTools 协议（crawler/cdp.py），
 # 只依赖 websocket-client，不再打包 Playwright 自带的 node.exe。
+# STARRY 桌面版非 Python 依赖由 starry/package-lock.json 和 tools/starry_host.py 锁定。
+# three 0.187.0 / Microsoft.Web.WebView2 1.0.4402.50，离线使用系统 WebView2 Runtime。
 # Tests use stdlib unittest:
 #   python -m unittest discover -s tests -t . -v

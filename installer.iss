@@ -2,10 +2,10 @@
 ; 构建机安装 Inno Setup 6 后执行：ISCC.exe installer.iss
 ; 产物：WebCrawler\installer\WebCrawler-setup-1.38.5.exe
 
-#define MyAppName "网页爬虫"
+#define MyAppName "星 STARRY"
 #define MyAppVersion "1.38.5"
 #define MyAppPublisher "WebCrawler"
-#define MyAppExeName "WebCrawler.exe"
+#define MyAppExeName "STARRY.exe"
 
 [Setup]
 AppId={{5F0F6B7A-6F2E-4C8C-9A63-3AF5C1B2D8A7}
@@ -15,12 +15,12 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\WebCrawler
 DefaultGroupName={#MyAppName}
 OutputDir=WebCrawler\installer
-OutputBaseFilename=WebCrawler-setup-{#MyAppVersion}
+OutputBaseFilename=STARRY-setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64
-SetupIconFile=assets\theme\app.ico
+SetupIconFile=starry\starry.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -33,13 +33,11 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加图标:"; Flags: unchecked
 
 [Files]
-Source: "WebCrawler\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "WebCrawler\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "WebCrawler\config\*"; DestDir: "{app}\config"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "WebCrawler\examples\*"; DestDir: "{app}\examples"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "WebCrawler\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "WebCrawler\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
-; 用户数据（settings.json / data）不打包：安装后首次启动会生成
+; Build with tools/build_navigator.py --label starry-release in a fresh worktree.
+Source: ".tmp\starry-release\dist\STARRY\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: ".tmp\starry-release\dist\STARRY\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: ".tmp\starry-release\dist\STARRY\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs
+Source: ".tmp\starry-release\dist\STARRY\StarryUI\*"; DestDir: "{app}\StarryUI"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

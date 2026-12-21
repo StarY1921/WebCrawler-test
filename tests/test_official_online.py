@@ -42,7 +42,7 @@ class OfficialOnlineTests(unittest.TestCase):
                 ed = desk.fetch_official(kind)
                 self.con.assert_called_once_with(domain, timeout=8)
                 self.con.return_value.request.assert_called_once_with(
-                    "GET", route, headers={"User-Agent": "Xunju-Desktop/1.0", "Accept-Encoding": "identity"},
+                    "GET", route, headers={"User-Agent": "STARRY-Desktop/1.0", "Accept-Encoding": "identity"},
                 )
                 self.response.read.assert_called_once_with(desk.MAX_BYTES + 1)
                 self.con.return_value.close.assert_called_once()

@@ -1,0 +1,101 @@
+﻿@font-face{font-family:Orbit;src:url(Michroma-Regular.ttf)}
+:root{--ink:#15191c;--gold:#ffdd15;--line:#20252538;--paper:#f4f5f0;--mono:Consolas,monospace;--pad:5vw}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px "Microsoft YaHei UI",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;padding:0;font-weight:650;transition:transform .17s,background .2s,color .2s}
+button:hover{transform:translateY(-2px)}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #957400;outline-offset:3px}
+#sky,#grain,#stage{position:fixed;inset:0;pointer-events:none}
+#sky{background:radial-gradient(ellipse at 73% 40%,#d7ddde,#eff1ed 49%,#fafaf6 85%)}
+#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fafaf7 3%,#fafaf745 29%,transparent 50%),radial-gradient(#15191c30 .8px,transparent 1px) 0 0/6px 6px;mask-image:linear-gradient(20deg,#0001 38%,#000)}
+.sun{width:32vw;aspect-ratio:1;border-radius:50%;background:var(--gold);position:absolute;left:53%;top:15%;transition:all .65s}
+.orbit{width:51vw;height:23vw;border:1px solid #15191c48;border-radius:50%;position:absolute;left:43%;top:21%;transform:rotate(-25deg)}
+.orbit:before{content:"";width:11px;height:11px;position:absolute;left:49%;top:-6px;background:var(--ink);transform:rotate(45deg)}
+.orbit.small{transform:rotate(-36deg);border-style:dashed}
+#stage{pointer-events:auto;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}canvas{display:block}
+#grain{background:linear-gradient(90deg,#fafaf7 0%,#fafaf7eb 20%,#fafaf7ab 30%,transparent 49%),linear-gradient(transparent 77%,#f5f6f2 96%)}
+#grain:after{content:"";position:absolute;inset:0;opacity:.15;background:url("data:image/svg+xml,%3Csvg width='84' height='84' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M38 42h8M42 38v8' stroke='%2315191c'/%3E%3C/svg%3E")}
+header,footer,main,#viewTools,#locator{position:absolute}
+header,footer,.brand,.tools,nav,.line,.actions,.primary,#menu,#find,#commit,.eyebrow{display:flex;align-items:center}
+header,footer{left:var(--pad);right:var(--pad);justify-content:space-between}
+header{height:10vh;min-height:60px;border-bottom:1px solid var(--line);z-index:2}
+.brand{font-size:22px;gap:9px}.brand svg{width:38px;height:38px}.brand b{font:900 12px Orbit;letter-spacing:1px;-webkit-text-stroke:.6px}
+nav{gap:2.6vw;height:100%}nav button{height:100%;position:relative;white-space:nowrap}
+nav button.active:after{content:"";position:absolute;height:5px;left:0;right:0;bottom:0;background:var(--gold);border-bottom:1px solid}
+.tools{gap:8px}.tools button,#viewTools button,.close{height:36px;background:#ffffffaa;min-width:36px;display:grid;place-items:center}
+.tools button:hover,#viewTools button:hover{background:white}.tools svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+#menu{background:var(--ink);color:white;display:flex;padding:0 12px;gap:9px}i{font-style:normal}#menu i{color:var(--gold);font-size:19px}kbd{font:12px var(--mono);border:1px solid #ffffff80;padding:1px 4px}
+main{left:7vw;top:49%;transform:translateY(-50%);width:32vw;min-width:335px;animation:reveal .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes reveal{from{opacity:0;translate:0 18px;clip-path:inset(0 0 15%)}to{opacity:1;translate:0;clip-path:inset(0)}}
+.eyebrow{font:bold 12px var(--mono);letter-spacing:1.7px;gap:11px}em{width:35px;height:12px;background:repeating-linear-gradient(-60deg,var(--ink) 0 3px,transparent 3px 6px),var(--gold)}
+h1{font:900 clamp(52px,5.6vw,106px)/1 Orbit;letter-spacing:-.055em;-webkit-text-stroke:.037em;margin:3vh 0 1.8vh -.04em;transform:skew(-7deg);width:fit-content}
+h2{font-size:clamp(30px,3.5vw,61px);margin:1.5vh 0;font-weight:900;letter-spacing:.05em}
+#home h2{font-size:clamp(20px,1.6vw,29px);display:flex;align-items:center;gap:14px;letter-spacing:.12em}
+h2 span{width:1px;height:.9em;background:currentColor}
+#entry{margin-top:5vh;max-width:445px}
+label{font-size:12px;letter-spacing:1px;font-weight:bold}
+.line{border-bottom:1px solid #16191b77;margin:3px 0 2vh;height:5vh;min-height:34px}
+.line:focus-within{border-color:var(--ink);box-shadow:0 2px var(--gold)}
+input{flex:1;min-width:0;padding:8px 0;font-size:15px}.line input:focus{outline:none}input::placeholder{color:#62696b}
+.actions{gap:25px;margin-top:3.2vh;flex-wrap:wrap}
+.primary{background:var(--gold);min-height:44px;height:6vh;max-height:62px;justify-content:space-between;gap:24px;padding:0 23px;font-size:15px;clip-path:polygon(0 0,100% 0,100% 72%,92% 100%,0 100%)}
+.primary i{font:24px var(--mono)}.primary:hover{background:#ffe952;box-shadow:inset 0 -3px var(--ink)}
+.link,.advanced{border-bottom:1px solid;padding:5px 0}.advanced{margin-top:2.5vh;font-size:12px}
+#locator{right:6%;top:19%;font:11px/1.5 var(--mono);letter-spacing:1px;pointer-events:none}#locator b{font:600 13px "Microsoft YaHei UI"}
+#locator i{position:absolute;top:7px;right:110%;width:5vw;height:1px;background:#26292b}
+#locator i:before{content:"";position:absolute;left:0;top:-4px;width:8px;height:8px;background:var(--ink);transform:rotate(45deg)}
+#viewTools{bottom:12%;right:var(--pad);display:flex;align-items:center;gap:14px;flex-direction:row-reverse;font-size:12px;text-shadow:0 0 6px white}
+#viewTools button{padding:0 15px;backdrop-filter:blur(14px)}
+footer{height:8vh;bottom:0;border-top:1px solid var(--line);font:12px var(--mono);gap:24px;letter-spacing:1px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--gold);margin:0 10px 0 4px}
+.ticks{height:10px;flex:1;background:repeating-linear-gradient(90deg,#0003 0 1px,transparent 1px 10px);mask-image:linear-gradient(90deg,#000,transparent 90%)}
+body:not([data-page=home]) #locator,body:not([data-page=home]) .orbit,body[data-page=archive] #viewTools{display:none}
+body[data-page=factory] .sun{border:1px dashed #777;background:transparent;transform:scale(1.3)}
+body[data-page=archive] .sun{opacity:.25;transform:translateX(45%)}
+#factory{width:26vw}#job,#summary,#rule{font-size:13px;color:#45494b;overflow-wrap:anywhere}
+#steps button{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);height:6.5vh;width:100%;text-align:left;padding:0 13px}
+#steps b{font:14px var(--mono)}#steps span{margin-left:auto;font-size:12px}
+#steps .current{background:var(--gold)}#steps .error{background:#ff7547}
+#archive{width:84vw;top:51%}#find,#commit{gap:12px}
+#find input,select,#commit input{background:#fff;padding:13px}select{max-width:30vw}
+section{max-height:42vh;overflow:auto}details{padding:14px;border-top:1px solid var(--line);background:#ffffff9c;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:bold}summary small{float:right;color:#586065;font-weight:400;max-width:38%}
+details p{white-space:pre-line;line-height:1.7}
+dialog{border:none;color:inherit}dialog::backdrop{background:#141a2366;backdrop-filter:blur(7px)}
+#drawer{width:min(680px,80vw);padding:36px;background:#f4f5f0f7;animation:reveal .25s}
+.close{position:absolute;right:28px;top:25px;font-size:24px;color:var(--ink);z-index:4}
+#commit{margin-top:18px}
+#dial{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:white;background:radial-gradient(circle at 50% 50%,#383f46,#101417f5),#15191c80}
+#dial[open]{animation:reveal .26s}#dial .eyebrow{position:absolute;top:6%;left:5%}#dial p{text-align:center;position:absolute;bottom:2%;width:100%;font:13px var(--mono);letter-spacing:2px;color:#cdd1cf}
+#wheel{position:absolute;top:49%;left:50%;translate:-50% -50%;width:min(85vh,80vw);aspect-ratio:1;user-select:none;touch-action:none}
+#ring{width:100%;height:100%;overflow:visible;cursor:grab}#ring text{pointer-events:none;text-anchor:middle;font:bold 16px "Microsoft YaHei UI"}#ring .code{font:10px var(--mono);letter-spacing:1px}
+#hub{position:absolute;inset:30%;border:1px solid #ffffff50;background:radial-gradient(#252b30,#121517);border-radius:50%;color:white;display:grid;align-content:center;gap:1.6vh}
+#hub strong{font-size:3vh}#hub small,#hub span{font:12px var(--mono);letter-spacing:2px;color:var(--gold)}
+#notice{position:fixed;bottom:10%;left:50%;translate:-50%;background:var(--ink);color:white;padding:15px 25px;border-left:6px solid var(--gold)}
+body.still *,body.still *:before{animation:none!important;transition:none!important}
+@media(max-height:680px){#entry{margin-top:3vh}main{top:51%}.actions{margin-top:2vh}#steps button{height:6vh}h1{font-size:52px}}
+@media(max-width:1030px){:root{--pad:3vw}main{left:5vw}nav{gap:16px}.brand b{display:none}#locator{right:4%}}
+
+#ring path[data-index]{transition:transform .32s cubic-bezier(.2,.94,.3,1.35),fill .2s}
+#ring{filter:drop-shadow(0 5px 5px #0007)}
+#dial{background:linear-gradient(90deg,transparent 49.9%,#fff2 50%,transparent 50.1%),linear-gradient(transparent 49.9%,#fff2 50%,transparent 50.1%),radial-gradient(#ffffff1e 1px,transparent 1px) 0 0/24px 24px,radial-gradient(circle at 50% 50%,#3c4549,#12181dfa)}
+#hub{background:radial-gradient(#ffffff25 .7px,transparent 1px) 0 0/8px 8px,radial-gradient(#242c31,#101418);box-shadow:0 0 0 4px #111,0 0 0 5px #ffffff50,inset 0 0 25px #000}
+#sky:after{opacity:.62}
+.sun{width:27vw;left:47%;top:17%}
+#stage{animation:reveal .58s}
+#home h1,.actions{animation:reveal .65s backwards}
+.actions{animation-delay:.12s}
+#archive{max-height:76vh;overflow:auto}
+#topic{min-width:145px}
+#grain{background:linear-gradient(90deg,#fafaf7 0%,#fafaf7f5 25%,#fafaf7b0 34%,transparent 49%),linear-gradient(transparent 74%,#f5f6f2 95%)}
+@media(max-width:1050px){#grain{background:linear-gradient(90deg,#fafaf7 0%,#fafaf7ee 32%,transparent 55%),linear-gradient(transparent 74%,#f5f6f2 95%)}}
+#shelf{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+#map{position:relative;min-height:220px;height:34vh;padding:12px;background:#ffffffc9;border:1px solid var(--line);overflow:hidden}
+#network{width:100%;height:90%;font:12px "Microsoft YaHei UI";touch-action:none;cursor:grab}
+#network text[role]{cursor:pointer}
+#network text[role]:hover{font-weight:900}
+#network path{stroke-dasharray:300;animation:trace .7s ease-out}
+@keyframes trace{from{stroke-dashoffset:300}to{stroke-dashoffset:0}}
+#zoom{position:absolute;top:7px;right:8px}#zoom button{width:26px;height:26px;background:var(--gold);margin-left:4px}
+#records{max-height:34vh}#records details[open]{border-left:5px solid var(--gold);background:white}
+@media(max-height:690px){#shelf{max-height:29vh;overflow:auto}#archive h2{font-size:30px}}

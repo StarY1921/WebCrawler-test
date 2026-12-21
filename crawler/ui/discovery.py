@@ -1,4 +1,4 @@
-"""寻据首页。两条路径共用数据源、筛选和另存，旧采集台独立保留。"""
+"""星 STARRY首页。两条路径共用数据源、筛选和另存，旧采集台独立保留。"""
 from __future__ import annotations
 
 import queue
@@ -135,7 +135,7 @@ class DiscoveryDesk(tk.Frame):
         logo.pack(side="left", padx=(30, 10), pady=16)
         for x, h, color in ((7, 9, PAPER), (15, 15, PAPER), (23, 22, APRICOT)):
             logo.create_rectangle(x, 27-h, x+4, 27, fill=color, width=0)
-        tk.Label(bar, text="寻据", font=self._font(23, True), bg=PAPER, fg=INK).pack(side="left", padx=(0, 38))
+        tk.Label(bar, text="星 STARRY", font=self._font(23, True), bg=PAPER, fg=INK).pack(side="left", padx=(0, 38))
         _Action(bar, "通用采集  →", on_collect, self._bold, line=LINE).pack(side="right", padx=(10, 30))
         _Action(bar, "本地检索", on_search, self._body, ink=QUIET).pack(side="right")
         self.tabs = {}

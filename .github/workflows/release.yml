@@ -26,17 +26,20 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Build WebCrawler.exe
-        shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: Show artifact
-        run: Get-ChildItem WebCrawler\WebCrawler.exe | Select-Object Name, Length
+      - name: Build STARRY desktop
+        run: |
+          python tools/build_navigator.py --label starry-release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Compress-Archive -Path .tmp/starry-release/dist/STARRY -DestinationPath STARRY-Windows.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: WebCrawler/WebCrawler.exe
+          files: STARRY-Windows.zip
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

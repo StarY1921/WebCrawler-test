@@ -1,4 +1,4 @@
-"""寻据相位盘：先显示可操作的记录，加载反馈仅在真实等待期间运行。"""
+"""星 STARRY相位盘：先显示可操作的记录，加载反馈仅在真实等待期间运行。"""
 from __future__ import annotations
 
 import math
@@ -216,7 +216,7 @@ class PhaseStation(Station):
             self.request()
             return
         super()._mapped()
-        self.root.title("寻据   /   赤线相位盘")
+        self.root.title("星 STARRY   /   赤线相位盘")
         if not self._started:
             self._started = True
             if self._boot < 1:
@@ -554,8 +554,8 @@ class PhaseStation(Station):
         self.dot(x, cy, 5, WHITE)
         self.rule(x-21, cy, x-11, cy, ink=SIGNAL, width=2)
         self.rule(x+11, cy, x+21, cy, ink=SIGNAL, width=2)
-        self.label(77, cy-9, "寻据", 21, bold=True)
-        self.label(78, cy+15, "XUNJU", 12, MUTE, bold=True, mono=True)
+        self.label(77, cy-9, "星", 21, bold=True)
+        self.label(78, cy+15, "STARRY", 12, MUTE, bold=True, mono=True)
         left, end = 149, w-163
         self.box(left, cy-21, end, cy+21, K, SIGNAL if self.focus_get() == self.filter_entry else EDGE,
                  2 if self.focus_get() == self.filter_entry else 1)

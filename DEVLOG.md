@@ -17,6 +17,8 @@
 
 ## 1. 当前基线（2026-12-21，本机；公开版本由负责人决定）
 
+- 当前为星 STARRY 1.38.5，本机入口 WebCrawler/Glass/STARRY.exe。源码检查 1,221 项通过。下列内容是历史基线。
+
 - 研究专题已接入本机日常入口，产品版本 1.38.5。源码 1,217/1,217，另有冻结模块专题验证 11/11（有重叠）。下面各条为历史基线。
 
 - 本机新增独立试用：`寻据试用/WebCrawler-Glass.exe`，源码 1,191/1,191，冻结模块 419/419；试用入口未替换正式版。详见文末「采集结果直读」。下一行为前一版基线。
@@ -2569,3 +2571,10 @@ DNS、连接超时、证书、HTTP 和资料格式错误分别提示。失败保
 - 核对 config/sites.yaml 相对 a3a8ab3 的变更，只有注释和 bilibili_search_links 公开预设。同步构建摘要，仍从 Git 对象读取公开配置。沿用 tools/build_navigator.py 隔离构建，未用旧打包脚本。
 - tools/check.ps1 通过 1,217 项，import-linter 两条契约通过，本机按约定跳过 Ruff。直接加载产物中的模块验证 11 项专题用例。独立包与原运行库副本分别通过 --cli --version 和 --smoke。ZIP 仅含独立程序、许可和运行库，1,024 个文件。
 - 本机只替换 WebCrawler/Glass/WebCrawler-Glass.exe，SHA-256 为 583d1a95166728005440c13d11c8016d6b0de73da428c798a162ed30cc7c12f9。旧程序保存在 .tmp/mission-safe/preinstall.bak，SHA-256 为 9776a83fe54bb0fa8f012803d4f314684a2786d62b11937e4bcaaa7fbbdd35cf。原有设置、运行库和独立试用目录保留。不要整体清除 .tmp。
+
+## 2026-12-21 · 星 STARRY 信息观测站
+
+- 正式更名。保留内核、历史配置格式和研究库位置。WebView2 桌面外壳通过匿名管道连接 Python，界面资源均在 StarryUI 内。用户已同意引入 Three.js 0.187.0 与 Microsoft.Web.WebView2 1.0.4402.50。SDK 固定 SHA-256，三维几何、标识和交互为原创。
+- 观测站和工厂使用 WebGL。首页首屏试跑与离线演示向工厂发送阶段事件，预览确认后才保存。高级采集、问答与定时监控走经典工作台。WebView2 缓存使用旁边的 data 子目录，本机环境无法写入 LocalAppData 下新建的缓存位置。
+- Windows 离线基线 1,217 项，最终 1,221 项通过，两条架构契约通过。按本机约定没有运行 Ruff。使用 tools/build_navigator.py 构建，在原运行库副本验证 --cli --version、--smoke、--proof。系统 WebView2 成功渲染五个画面，未实测付费模型和长期联网任务。
+- 独立构建 47,191,388 字节，程序 SHA-256 为 ad787dbbe40042bcac5a0cf1a21fcc7c823b2b6d618643eb787aff5696d43119。分享包 20,809,744 字节，含 1,038 个文件，未包含研究库、设置和环境文件。常用目录只保留新版启动入口，旧文件移至 .tmp/starry-rollback，勿清空 .tmp。

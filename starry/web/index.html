@@ -1,0 +1,33 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>星 STARRY</title><link rel="stylesheet" href="style.css"></head>
+<body data-page="home">
+<div id="sky"><div class="sun"></div><div class="orbit"></div><div class="orbit small"></div></div>
+<div id="stage"></div><div id="grain"></div>
+<header><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
+<nav><button data-page="home">观测站</button><button data-page="factory">采集工厂</button><button data-page="archive">资料库</button><button data-open="research">研究专题 ↗</button></nav>
+<div class="tools"><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu"><i>✣</i> 导航 <kbd>T</kbd></button></div></header>
+<main id="home">
+<div class="eyebrow"><em></em> 01　 /　 SIGNAL OBSERVATORY</div>
+<h1>STARRY</h1><h2>星<span></span>信息观测站</h2>
+<form id="entry"><label for="address">目标网址</label><div class="line"><input id="address" maxlength="2048" placeholder="输入公开列表页网址" autocomplete="off"><b>↗</b></div>
+<label for="demand">采集需求</label><div class="line"><input id="demand" maxlength="512" placeholder="例如，提取标题、链接和价格" autocomplete="off"></div>
+<div class="actions"><button class="primary" type="submit">开始试跑 <i>→</i></button><button type="button" class="link" id="demo">▷　离线演示</button></div></form>
+</main>
+<aside id="locator"><i></i><div>01 / RX–07<br><b>信号接收阵列</b></div></aside>
+<div id="viewTools"><button id="reset" title="重置视角">◎　复位</button><span>拖动旋转　/　滚轮缩放</span></div>
+<main id="factory" hidden><div class="eyebrow"><em></em> 02　 /　 PROCESSING LINE</div>
+<h2>采集工厂</h2><p id="job">等待任务</p><div id="steps"></div>
+<div class="actions"><button class="primary" id="inspect">查看结果 <i>↗</i></button><button class="link" data-page="home">新任务</button></div>
+<button class="advanced" data-open="collector">通用采集　/　多页与动态渲染 ↗</button></main>
+<main id="archive" hidden><div class="eyebrow"><em></em> 03　 /　 EVIDENCE LIBRARY</div><h2>资料库</h2>
+<form id="find"><select id="topic" aria-label="选择专题"></select><input id="query" placeholder="检索专题内的标题和正文"><button class="primary">检索 →</button></form>
+<p id="summary"></p><div id="shelf"><section id="records"></section><div id="map"><div class="eyebrow">来源关系　 /　 前 8 条</div><svg id="network" viewBox="0 0 420 260"></svg><div id="zoom"><button aria-label="缩小">−</button><button aria-label="放大">+</button></div></div></div><div class="actions"><button data-open="assistant" class="primary">AI 专题问答 ↗</button><button data-open="research" class="link">监控与简报 ↗</button><button data-open="reader" class="link">资料工作台 ↗</button></div></main>
+<footer><div><i class="dot"></i><span id="status">本机就绪</span></div><div class="ticks"></div><div id="perf"></div><time></time></footer>
+<dialog id="drawer"><button class="close">×</button><div class="eyebrow">OUTPUT　 /　 04</div><h2 id="count">本轮结果</h2><p id="rule"></p><section id="results"></section>
+<form id="commit"><input id="dest" aria-label="专题名称" list="names" value="我的研究" maxlength="80" required><datalist id="names"></datalist><button class="primary">收录专题 →</button></form></dialog>
+<dialog id="dial"><div class="eyebrow"><em></em> 功能导航　/　 ORBITAL CONTROL</div><button class="close">×</button><div id="wheel"><svg id="ring" viewBox="-320 -320 640 640"></svg><button id="hub"><small>STARRY　/　NAV</small><strong></strong><span>确认进入 ↗</span></button></div><p>拖动或按 ← → 选择　　Enter 进入　　Esc 返回</p></dialog>
+<div id="notice" role="status" hidden></div><script type="module" src="main.js"></script>
+</body></html>

@@ -17,11 +17,18 @@
 # 所以统一用 Continue，再显式检查 $LASTEXITCODE。
 param(
     # 依赖已就绪时跳过联网安装，代理或镜像不稳的环境也能直接打包
+    [switch]$Starry,
     [switch]$ForceDeps
 )
 
 $ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
+if ($Starry) {
+    # WebView2 SDK and Three.js are built outside pip, in an isolated directory.
+    Get-Command npm.cmd -ErrorAction Stop | Out-Null
+    & .\.venv\Scripts\python.exe -B tools\build_navigator.py
+    exit $LASTEXITCODE
+}
 
 # 成品目录：根目录下显眼的 WebCrawler\，而不是藏在 dist\ 里
 $outDir = "WebCrawler"

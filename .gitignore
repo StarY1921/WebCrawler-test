@@ -43,3 +43,6 @@ docs/**/*.docx
 ARCHIVE-README.md
 
 .import_linter_cache/
+
+/starry/node_modules/
+/STARRY-Windows.zip
