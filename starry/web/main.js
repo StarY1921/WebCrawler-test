@@ -10,7 +10,7 @@ function request(op,fields={}){
   return new Promise((resolve,reject)=>{
     const id=++serial
     pending.set(id,{resolve,reject})
-    bridge.postMessage({op,id,...fields})
+    bridge.postMessage(op==='choose'?'choose:'+fields.kind+':'+id:{op,id,...fields})
   })
 }
 bridge.addEventListener('message',({data})=>{
@@ -87,9 +87,9 @@ syncView()
 illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
 async function go(next,preferred){
   page=next;document.body.dataset.page=next
-  for(const id of ['home','factory','archive'])$(id).hidden=id!==next
+  for(const id of ['home','factory','archive','browser'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
-  resetView();selected=-1;tone()
+  browser.layout();resetView();selected=-1;tone()
   if(next==='archive')await library(preferred||$('topic').value)
 }
 let reportToken='',answerToken=''
@@ -173,7 +173,13 @@ function list(id,rows){
     const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('p')
     const source=document.createElement('small');source.textContent=row.source.slice(0,24)
     s.append(source,document.createTextNode(row.title));p.textContent=[row.date,row.detail,row.link].filter(Boolean).join('\n')
-    d.append(s,p);$(id).append(d)
+    d.append(s,p)
+    if(/^https?:\/\//i.test(row.link)){
+      const link=document.createElement('button');link.className='link';link.textContent='在浏览器打开 →'
+      link.onclick=()=>{$('drawer').close();go('browser');browser.create(row.link)}
+      d.append(link)
+    }
+    $(id).append(d)
   }
 }
 function network(rows){
@@ -271,8 +277,12 @@ function editQuestion(){
 $('ask').onclick=()=>{
   $('scope').textContent=scope.topic+'　/　'+(scope.query||'全部记录')+'　/　取当前匹配的前 '+Math.min(8,matched.length)+' 条'
   $('question').value=''
+  $('useSaved').checked=$('mode').value!=='auto'
+  if($('useSaved').checked)$('profile').value=$('mode').value
+  $('profile').onchange();$('useSaved').onchange()
   box.showModal();editQuestion()
 }
+$('useSaved').onchange=()=>{for(const id of ['endpoint','model','apiKey'])$(id).disabled=$('useSaved').checked}
 $('profile').onchange=()=>{
   const cloud=$('profile').value==='cloud'
   $('endpoint').value=cloud?'':'http://127.0.0.1:11434/v1'
@@ -291,7 +301,7 @@ $('review').onsubmit=async e=>{
   const id=++session
   $('review').hidden=true
   $('evidence').textContent='正在整理证据…'
-  const fields={...scope,key:$('apiKey').value}
+  const fields={...scope,useSaved:$('useSaved').checked,key:$('apiKey').value}
   for(const k of ['question','model','profile','endpoint'])fields[k]=$(k).value
   $('apiKey').value=''
   try{
@@ -358,17 +368,26 @@ function preview(){
 function controls(){
   $('inspect').disabled=busy||!result
   $('loadFile').disabled=$('demo').disabled=$('options').disabled=busy
-  $('entry').querySelector('button').disabled=busy
+  $('entry').querySelector('[type=submit]').disabled=busy
 }
-async function run(demo){
+async function run(demo,urls=[]){
   if(busy||replay)return
-  const url=$('address').value.trim(),demand=$('demand').value.trim()
-  if(!demo&&!url&&!demand){$('address').focus();notify('输入公开列表页网址，或选择离线演示');return}
+  const mode=$('mode').value
+  let demand=$(urls.length?'need':'demand').value.trim()
+  if(!urls.length&&/^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(demand))demand='https://'+demand
+  if(!demo&&!urls.length&&!demand){$('demand').focus();notify('请输入网址或描述需求');return}
+  if(!demo&&mode==='cloud'&&!confirm('本次把需求文字发送给已保存的外部模型，可能产生费用。继续？\n'+demand))return
+  let webApproved=false
+  if(!demo&&!urls.length&&!/https?:/.test(demand)){
+    const web=await request('model',{mode:'web'})
+    if(busy)return
+    if(web.saved)webApproved=confirm('如需通用搜索，允许本次将搜索词提交给 Brave Search？可能产生费用。取消则使用新闻搜索。')
+  }
   sample=demo;busy=true;result=null;controls();stage(-1);go('factory')
   $('job').textContent=demo?'正在解析本地 quotes.html':'正在读取公开列表页…'
   $('status').textContent='采集中'
   try{
-    result=await request(demo?'demo':'trial',{url,demand,pages:Number($('pages').value),render:$('render').checked})
+    result=await request(demo?'demo':'explore',{mode,approved:true,urls,demand,webApproved,pages:Number($('pages').value),render:$('render').checked})
     await drain()
     while(replay)await new Promise(ok=>setTimeout(ok,30))
     busy=false;stage(3)
@@ -397,120 +416,15 @@ $('commit').onsubmit=async e=>{
 }
 all('.close').forEach(btn=>btn.onclick=()=>btn.closest('dialog').close())
 
-// The dial and its follower settle independently, including across the 0° seam.
-const choices=[['观测站','home'],['采集工厂','factory'],['资料与研究','archive'],['专题问答','ask'],['采集选项','options'],['导入文件','import']]
-const pi=Math.PI,cell=pi/3,dial=$('dial')
-function point(a,r){return [Math.sin(a)*r,-Math.cos(a)*r]}
-function svg(tag,props,text=''){
-  const el=document.createElementNS('http://www.w3.org/2000/svg',tag)
-  for(const [k,v] of Object.entries(props))el.setAttribute(k,v)
-  el.textContent=text;$('ring').append(el);return el
-}
-for(let r of [145,163,177,290,305,315])svg('circle',{r,fill:'none',stroke:'#ffffff38','stroke-dasharray':r===305?'1 6':'none'})
-for(let i=0;i<180;i++){
-  const a=i*pi/90
-  svg('path',{d:'M'+point(a,166)+'L'+point(a,i%5?171:178),stroke:i%5?'#ffffff60':'white'})
-}
-const icons=[
-  'M-10 -8L8 10M-9 -7Q-10 10 7 9M1 -2L8 -9M5 -10L9 -6M-6 4L-10 11H2',
-  'M-11 10V-1L-3 -7V-1L5 -7V0H10V10ZM-6 5H-2M2 5H6',
-  'M-10 -7H10V10H-10ZM-12 -11H12V-7H-12ZM-4 0H4',
-  'M0 -11L3 -3L11 0L3 3L0 11L-3 3L-11 0L-3 -3Z',
-  'M-10 -10H10V10H-10ZM-6 -5L-1 0L-6 5M1 5H6',
-  'M0 -6L-11 -9V7L0 10L11 7V-9L0 -6V10'
-]
-for(let j=0;j<16;j++){
-  const coords=Array.from({length:151},(_,i)=>{
-    const t=i*2*pi/150
-    return point(t,283+j*2.8+Math.sin(t*5+j*.2)*6+Math.sin(t*8)*3)
-  })
-  svg('polyline',{points:coords.join(' '),stroke:'#fafcf726',fill:'none','stroke-width':.7})
-}
-for(let j=0;j<120;j++){
-  let t=j*pi/60
-  svg('path',{d:'M'+point(t,284)+' L'+point(t,j%10?289:300),stroke:j%10?'#fff6':'#ffdd15'})
-}
-const sectors=choices.map(([name,code],i)=>{
-  const a=i*cell,l=a-.50,r=a+.50
-  const d='M'+point(l,186)+' A186 186 0 0 1 '+point(r,186)+' L'+point(r,277)+' A277 277 0 0 0 '+point(l,277)+'Z'
-  const plate=svg('path',{d,fill:'#374049',stroke:'#71808c','data-index':i})
-  const [x,y]=point(a,231);const glyph=svg("path",{d:icons[i],transform:"translate("+x+" "+(y-19)+")",fill:"none","stroke-width":2})
-  const label=svg('text',{x,y:y+8},name),sub=svg('text',{x,y:y+26,class:'code'},'0'+(i+1)+' / '+code.toUpperCase())
-  return {plate,label,sub,glyph}
-})
-const pointer=svg('path',{d:'M-11 -147L0 -177L11 -147Z',fill:'#ffdd15'})
-const follower=svg('path',{d:'M-55 -304 Q0 -314 55 -304',stroke:'#ffdd15','stroke-width':4,fill:'none'})
-let target=0,pos=0,v=0,lag=0,lv=0,picked=-1,drag=null
-function pick(index){
-  target=index
-  const n=((Math.round(index)%6)+6)%6
-  if(picked===n)return
-  picked=n;tone(450+n*80)
-  sectors.forEach(({plate,label,sub,glyph},i)=>{
-    glyph.setAttribute('stroke',i===n?'black':'white')
-    const step=i*cell
-    plate.style.transform=i===n?'translate('+Math.sin(step)*7+'px,'+-Math.cos(step)*7+'px)':'none'
-    plate.setAttribute('fill',i===n?'#ffdd15':'#35404a')
-    label.setAttribute('fill',i===n?'black':'white');sub.setAttribute('fill',i===n?'black':'#ccd4db')
-  })
-  $('hub').querySelector('strong').textContent=choices[n][0]
-}
-function showDial(){
-  if(dial.open){dial.close();return}
-  pick(Math.max(0,choices.findIndex(item=>item[1]===page)))
-  pos=target-.85;lag=target-1.8;lv=v=0;dial.showModal()
-}
-$('menu').onclick=showDial
-async function enter(){
-  dial.close()
-  const key=choices[picked][1]
-  if(picked<3)return go(key)
-  if(key==='options'){$('options').click();return}
-  if(key==='import'){$('loadFile').click();return}
-  await go('archive')
-  if($('ask').disabled)notify('请先采集或导入资料，再提问')
-  else $('ask').click()
-}
-$('hub').onclick=enter
-const angle=e=>{
-  const r=$('ring').getBoundingClientRect()
-  return Math.atan2(e.clientX-r.x-r.width/2,r.y+r.height/2-e.clientY)
-}
-$('ring').onpointerdown=e=>{
-  drag=angle(e);$('ring').setPointerCapture(e.pointerId)
-  pick(drag/cell+6*Math.round((target-drag/cell)/6))
-}
-$('ring').onpointermove=e=>{
-  if(drag===null)return
-  const a=angle(e)
-  pick(target+Math.atan2(Math.sin(a-drag),Math.cos(a-drag))/cell);drag=a
-}
-$('ring').onlostpointercapture=()=>{drag=null;pick(Math.round(target))}
-dial.onwheel=e=>pick(Math.round(target)+Math.sign(e.deltaY))
+import {navigation} from './navigation.js'
+const browser=navigation({request,go,run,notify,bridge})
 document.addEventListener('keydown',e=>{
-  if(e.target.matches?.('input:not([type=range]),select,textarea')||document.querySelector('dialog[open]:not(#dial)')||e.ctrlKey||e.altKey)return
-  if(e.key.toLowerCase()==='t'){showDial();return}
-  if(!dial.open){
-    if(page!=='archive'&&!e.repeat){
-      if(['r','Escape'].includes(e.key))resetView()
-      const index='l c v g x'.split(' ').indexOf(e.key.toLowerCase())
-      if(index>=0)all('[data-tool]')[index].click()
-    }
-    return
-  }
-  if(e.key==='Enter'){e.preventDefault();enter()}
-  if(e.key==='ArrowRight')pick(Math.round(target)+1)
-  if(e.key==='ArrowLeft')pick(Math.round(target)-1)
+  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('menu').click();return}
+  if(e.target.matches?.('input,select,textarea')||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.repeat||['archive','browser'].includes(page))return
+  if(['r','Escape'].includes(e.key))resetView()
+  const index='l c v g x'.split(' ').indexOf(e.key.toLowerCase())
+  if(index>=0)all('[data-tool]')[index].click()
 })
-function spin(dt){
-  for(let i=0;i<4;i++){
-    v+=(400*(target-pos)-29*v)*dt/4;pos+=v*dt/4
-    lv+=(245*(pos-lag)-22*lv)*dt/4;lag+=lv*dt/4
-  }
-  if(mode===2)pos=lag=target
-  pointer.setAttribute('transform','rotate('+pos*60+')')
-  follower.setAttribute('transform','rotate('+lag*60+')')
-}
 function clock(){document.querySelector('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
 clock();setInterval(clock,1000)
 for(const k of ['resize','pointermove','wheel'])addEventListener(k,()=>dirty=35)
@@ -519,9 +433,9 @@ function frame(t){
   requestAnimationFrame(frame)
   if(document.hidden||t-last<(mode===1?31:14))return
   const dt=Math.min(.05,(t-last)/1000);last=t
-  if(dial.open){spin(dt);frames=0;period=t;return}
+  if(page==="browser"||document.querySelector("dialog[open]")){frames=0;period=t;return}
   if(mode!==2)time+=dt
-  if(!scene||mode===2&&dirty--<=0)return
+  if(!scene||mode===2&&scene.loaded()&&dirty--<=0)return
   scene.draw(time,mode===2?.6:dt,page,view)
   if(page!=='archive'&&mode!==2){
     frames++
@@ -532,13 +446,28 @@ function frame(t){
     }
   }else {period=t;frames=0;if(page==='archive')$('perf').textContent='LOCAL / SQLite'}
 }
+let studioModule
+async function studio(){
+  studioModule??=import('./studio.js').then(mod=>mod.createStudio(request))
+  return studioModule
+}
+$('advanced').onclick=async()=>{try{await (await studio()).open()}catch(e){notify(e.message)}}
 window.verify=async name=>{
-  if(dial.open)dial.close()
+  if($('palette').open)$('palette').close()
   if(name==='home'){
-    for(let i=0;!scene&&i<24;i++)await new Promise(resolve=>setTimeout(resolve,50))
-    if(!scene)return
+    for(let i=0;!scene?.loaded()&&i<96;i++)await new Promise(resolve=>setTimeout(resolve,50))
+    if(!scene?.loaded())return
   }
-  else if(name==='options')$('options').click()
+  else if(name==='studio'){
+    const ui=await studio()
+    await ui.open()
+    if(!ui.ready())return
+  }
+  else if(name==='tools'){
+    const ui=await studio()
+    if(!await ui.check())return
+  }
+  else if(name==='options'){$('studio').close();$('options').click()}
   else if(name==='import'){
     const transfer=new DataTransfer()
     transfer.items.add(new File(['title,source\n轨道校准,测试站\n'],'test.csv'))
@@ -557,7 +486,8 @@ window.verify=async name=>{
   else if(name==='dusk'){$('configBox').close();illuminate('dusk')}
   else if(name==='night'){illuminate('night')}
   else if(name==='line'){setTools(true);illuminate('day');view.line=view.split=true;syncView()}
-  else if(name==='dial')showDial()
+  else if(name==='commands')$('menu').click()
+  else if(name==='browser'){await go('browser');if(!await browser.verify())return}
   else if(name==='review'){
     await library('星际通信 · 本机测试')
     illuminate('night')

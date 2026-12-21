@@ -236,6 +236,12 @@ def trial(address, request, *, on_extract=None, on_dedup=None, pages=1, render=F
 
 
 def refresh(doc):
+    if doc.recipe.get("article"):
+        from .orbit import article
+        return article(doc.recipe["url"], doc.recipe.get("render") is True)[0]
+    if doc.recipe.get("search"):
+        from .orbit import results
+        return results(doc.recipe["search"], doc.recipe["query"])[0]
     rows, _ = _collect(doc.recipe)
     return _web_edition(rows, doc.recipe)
 

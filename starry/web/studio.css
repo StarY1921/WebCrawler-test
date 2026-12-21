@@ -1,0 +1,70 @@
+@font-face{font-family:Inter;src:url(inter.ttf);font-weight:100 900}
+@font-face{font-family:Space;src:url(spacegrotesk.ttf);font-weight:300 700}
+@font-face{font-family:Jet;src:url(jetbrainsmono.ttf);font-weight:100 800}
+:root{--mono:Jet,Consolas,monospace;--gold:#ffda00;--ink:#17191c;--paper:#f3f3ef}
+body{font:14px/1.55 Inter,"Source Han Sans SC","Microsoft YaHei UI",sans-serif}
+textarea{font:inherit;color:inherit;resize:vertical;border:none}
+button:hover{transform:none}
+input,select,textarea{accent-color:var(--gold)}
+.brand b{font:700 16px Space;letter-spacing:.04em;-webkit-text-stroke:0}
+nav{gap:clamp(12px,2.1vw,38px)}
+nav button{font-size:14px;font-weight:550}
+nav button.active:after{height:3px;border:none}
+#menu{border-radius:6px;font-weight:500}
+.tools button,#viewTools button,.close{border-radius:6px}
+#home{top:50%;left:var(--pad);width:min(41vw,620px)}
+#home h1{font:700 clamp(44px,5.2vw,96px)/1.14 Space,"Microsoft YaHei UI";letter-spacing:-.05em;transform:none;-webkit-text-stroke:0;margin:3vh 0 1vh}
+#home h1 strong{font-weight:650}
+#home h2{font-size:clamp(19px,1.6vw,30px);font-weight:500;letter-spacing:.02em}
+#entry{margin:4vh 0 0;padding:16px;max-width:100%;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px);border-radius:16px;box-shadow:0 12px 48px #1018200c}
+#entry:focus-within{border-color:#b39a21}
+#demand{width:100%;height:clamp(76px,10vh,128px);font-size:16px;line-height:1.65;background:none;resize:none;outline:none}
+textarea::placeholder{color:var(--muted)}
+.compose,#tabs,#location,#commands,#subtools,.schema{display:flex;align-items:center;gap:10px}
+.compose select,.compose button{font-size:13px;background:none;padding:6px;font-weight:500}
+.compose .primary{margin-left:auto;background:var(--gold);padding:0 16px;font-weight:650}
+.primary{clip-path:none;border-radius:7px;min-height:39px;height:44px}
+#home .actions{gap:24px;margin:20px 0;font-size:13px}
+#home .actions button{font-weight:500}
+.caption,#browserState,#hint,#feedback{font-size:13px;color:var(--muted)}
+.sun{width:26vw;top:16%;left:57%}
+#locator{top:15%;right:5%}
+#notice{z-index:12}
+#studio{width:min(1120px,94vw);height:min(820px,90vh);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+#studio[open]{display:grid;grid-template-columns:186px 1fr}
+#studio aside{padding:32px 14px;background:#7f858712;border-right:1px solid var(--line)}
+#studio aside h2{font-size:21px;margin:12px 0 36px}
+#modules button,#commandsList button,#history button{display:block;width:100%;padding:13px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modules button,#subtools button,#commands button,#forms button,#assistant button{border-radius:6px;padding:10px 14px;font-size:13px}
+#modules button:hover,#commandsList button:hover,#subtools button:hover,#history button:hover{background:var(--glass)}
+#studio button.active,#tabs button.active{background:var(--gold);color:#141719}
+#desk{padding:34px 36px 0;overflow:auto;min-width:0}
+#desk h2{font-size:26px}
+#desk .close{right:36px}
+#subtools,#commands{flex-wrap:wrap;gap:5px}
+#commands{position:sticky;bottom:0;padding:16px 0;background:var(--paper);border-top:1px solid var(--line);margin-top:16px}
+#forms button,#commands button:not(.primary),#location button,#tabs button,#assistant button:not(.primary){background:var(--glass);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}
+.grid label{display:grid;gap:6px;align-content:start;letter-spacing:0;font-weight:550}
+#studio :is(input,select,textarea),#models input,#models select,#filter,#need,#address{width:100%;max-width:none;background:var(--glass);padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:14px Inter,"Microsoft YaHei UI",sans-serif}
+#studio input[type=checkbox]{width:20px;height:20px}
+.schema{margin:7px 0;display:grid;grid-template-columns:1fr 2fr 1fr auto auto}
+#studio textarea.source,#output{font:13px/1.65 var(--mono)}
+#studio textarea.source{height:35vh}
+#output,#excerpt,#analysisResult{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;padding:14px;background:var(--glass)}
+#feedback.error{color:#d55236}
+#models input,#filter{margin:10px 0}
+body[data-page=browser] :is(#stage,#viewTools,#engineering,footer,.sun,.orbit){display:none}
+#browser{position:absolute;inset:max(10vh,60px) 2vw 2vh;transform:none;animation:none;width:auto;display:grid;grid-template-rows:48px 48px 1fr;gap:4px}
+#tabs{overflow-x:auto;gap:2px}
+#tabs button,#location button{padding:7px 12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:5px;flex-shrink:0}
+#tabs button.active{background:var(--gold)}
+#panes{min-height:0;display:grid;grid-template-columns:1fr clamp(244px,22vw,360px);gap:10px}
+#viewport,#assistant{background:var(--glass);border-radius:9px}
+#viewport{display:grid;place-items:center;color:var(--muted)}
+#assistant{padding:18px;min-width:0;overflow:auto}
+#assistant button{width:100%;margin-bottom:7px;justify-content:center}
+#need{height:100px}
+#assistant details{margin-top:10px}
+@media(max-width:1100px){#menu kbd,.brand b{display:none}nav{gap:12px}.tools{gap:4px}#entry{padding:11px}.compose{gap:3px}.compose .primary{padding:0 9px}}
+@media(max-height:700px){#home .caption{display:none}#entry{margin-top:15px}#home h1{margin-top:10px}}

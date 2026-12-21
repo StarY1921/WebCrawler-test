@@ -46,3 +46,6 @@ ARCHIVE-README.md
 
 /starry/node_modules/
 /STARRY-Windows.zip
+/settings.models.json
+/ResearchData/
+/config/backups/

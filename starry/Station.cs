@@ -158,6 +158,28 @@ class Station : Form {
                     var json=b.WebMessageAsJson;
                     foreach(string theme in new[]{"day","dusk","night"})
                         if(json=="\"theme:"+theme+"\""){Theme(theme);return;}
+                    if(json.StartsWith("\"tab:")){Browser(json.Trim('"'));return;}
+                    if(json.StartsWith("\"choose:") && json.EndsWith("\"")){
+                        var parts=json.Trim('"').Split(':');
+                        int seq;
+                        if(parts.Length!=3 || !int.TryParse(parts[2],out seq))return;
+                        string path="";
+                        if(parts[1]=="folder"){
+                            using(var picker=new FolderBrowserDialog()){
+                                picker.Description="选择离线样本目录";
+                                if(picker.ShowDialog(this)==DialogResult.OK)path=picker.SelectedPath;
+                            }
+                        }else{
+                            using(var picker=new OpenFileDialog()){
+                                picker.Title="星 STARRY · 选择本机文件";
+                                picker.RestoreDirectory=true;
+                                picker.Filter="数据、配置与站点包|*.csv;*.json;*.jsonl;*.txt;*.har;*.yaml;*.yml;*.zip|所有文件|*.*";
+                                if(picker.ShowDialog(this)==DialogResult.OK)path=picker.FileName;
+                            }
+                        }
+                        Console.WriteLine("@file "+seq+" "+Convert.ToBase64String(Encoding.UTF8.GetBytes(path)));
+                        return;
+                    }
                     if(json.Length < 3000000) Console.WriteLine(json);
                 };
                 core.ProcessFailed += (a,b) => {if(b.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited) Fail();};
@@ -170,6 +192,91 @@ class Station : Form {
                 if(proof) await Verify();
             } catch(Exception ex) {Console.Error.WriteLine(ex.ToString()); Fail();}
         };
+    }
+
+
+    readonly System.Collections.Generic.Dictionary<int,WebView2> tabs =
+        new System.Collections.Generic.Dictionary<int,WebView2>();
+    int activeTab;
+    CoreWebView2Environment guest;
+    static bool PublicPage(string value) {
+        Uri uri;
+        return Uri.TryCreate(value,UriKind.Absolute,out uri) && uri.UserInfo=="" &&
+            (uri.Scheme=="http"||uri.Scheme=="https") && uri.Host!="starry.invalid";
+    }
+    void Report(int id,string kind,string value) {
+        if(IsDisposed)return;
+        var encoded=Convert.ToBase64String(Encoding.UTF8.GetBytes(value??""));
+        view.CoreWebView2.PostWebMessageAsString("tab:"+id+":"+kind+":"+encoded);
+    }
+    async Task OpenTab(int id, WebView2 tab) {
+        if(guest==null)guest=await CoreWebView2Environment.CreateAsync(null,
+            Path.GetFullPath(Path.Combine(Folder,"..","data",proof?"TestPages":"Pages")));
+        if(tab.IsDisposed)return;
+        await tab.EnsureCoreWebView2Async(guest);
+        if(tab.IsDisposed)return;
+        var core=tab.CoreWebView2;
+        core.Settings.IsWebMessageEnabled=false;
+        core.Settings.AreHostObjectsAllowed=false;
+        core.Settings.AreDevToolsEnabled=false;
+        core.Settings.IsStatusBarEnabled=false;
+        core.NavigationStarting+=(s,e)=>{
+            if(!PublicPage(e.Uri)&&e.Uri!="about:blank"&&!(proof&&e.Uri.StartsWith("data:text/html")))e.Cancel=true;
+        };
+        core.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
+        core.DownloadStarting+=(s,e)=>e.Cancel=true;
+        core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(PublicPage(e.Uri))Report(id,"new",e.Uri);};
+        core.SourceChanged+=(s,e)=>Report(id,"url",core.Source);
+        core.DocumentTitleChanged+=(s,e)=>Report(id,"title",core.DocumentTitle);
+        core.NavigationCompleted+=(s,e)=>Report(id,e.IsSuccess?"loaded":"failed",core.Source);
+        tab.KeyDown+=(s,e)=>{
+            if(e.Control && (e.KeyCode==Keys.K||e.KeyCode==Keys.T||e.KeyCode==Keys.W||e.KeyCode==Keys.L))
+                Report(id,"key",e.KeyCode.ToString());
+        };
+        Report(id,"ready","");
+    }
+    async void Browser(string value) {
+        var p=value.Split(':');
+        int id;
+        if(p.Length!=4 || !int.TryParse(p[1],out id))return;
+        var op=p[2];
+        try {
+            WebView2 tab;
+            if(op=="hide"){
+                activeTab=0;
+                foreach(var v in tabs.Values)v.Hide();
+                return;
+            }
+            if(op=="create" && !tabs.ContainsKey(id) && tabs.Count<10){
+                tab=new WebView2 { Visible=false };
+                tabs.Add(id,tab);
+                Controls.Add(tab);
+                await OpenTab(id,tab);
+                return;
+            }
+            if(!tabs.TryGetValue(id,out tab))return;
+            if(op=="close"){tabs.Remove(id);tab.Dispose();return;}
+            if(op=="show"){
+                var a=Array.ConvertAll(p[3].Split(','),Int32.Parse);
+                if(a.Length!=6||a[4]<1||a[5]<1)return;
+                var x=view.Width/(double)a[4];var y=view.Height/(double)a[5];
+                foreach(var v in tabs.Values)if(v!=tab)v.Hide();
+                activeTab=id;
+                tab.Bounds=new Rectangle(view.Left+(int)(a[0]*x),view.Top+(int)(a[1]*y),(int)(a[2]*x),(int)(a[3]*y));
+                tab.Show();tab.BringToFront();return;
+            }
+            var c=tab.CoreWebView2;
+            if(c==null)return;
+            if(op=="go"){
+                string url=Encoding.UTF8.GetString(Convert.FromBase64String(p[3]));
+                if(PublicPage(url))c.Navigate(url);
+                else if(proof && url=="proof")c.NavigateToString("<title>STARRY TEST</title><h1>Orbital Station</h1>");
+            }
+            if(op=="back"&&c.CanGoBack)c.GoBack();
+            if(op=="forward"&&c.CanGoForward)c.GoForward();
+            if(op=="reload")c.Reload();
+            if(op=="select")Report(id,"selection",await tab.ExecuteScriptAsync("String(window.getSelection()).slice(0,2000)"));
+        } catch(Exception){Report(id,"failed","");}
     }
 
     void Fail(){ Environment.ExitCode=4; if(!IsDisposed) Close(); }
@@ -185,12 +292,25 @@ class Station : Form {
     }
 
     async Task Verify() {
-        foreach(string name in new[]{"home","options","dusk","night","line","cut","dial","factory","sample","archive","import","saved","review"}) {
+        foreach(string name in new[]{"home","studio","tools","options","dusk","night","line","cut","commands","browser","factory","sample","archive","import","saved","review"}) {
             await view.ExecuteScriptAsync("window.verify('"+name+"')");
-            await Task.Delay(1350);
+            for(int i=0;i<80;i++){
+                var mark=await view.ExecuteScriptAsync("document.body.dataset.proof");
+                if(mark.Contains("\""+name+" /"))break;
+                await Task.Delay(150);
+            }
+            await Task.Delay(1100);
             string state = await view.ExecuteScriptAsync("document.body.dataset.proof");
             Console.Error.WriteLine(name+" "+state);
             if(state=="null" || state.IndexOf(name)<0) {Fail();return;}
+            if(name=="browser" && (activeTab==0 || !tabs[activeTab].Visible)){Fail();return;}
+            if(name=="browser"){
+                var guestTab=tabs[activeTab];
+                var heading=await guestTab.ExecuteScriptAsync("document.querySelector('h1').textContent");
+                if(heading!="\"Orbital Station\"" || guestTab.CoreWebView2.Settings.IsWebMessageEnabled){Fail();return;}
+                using(var guestStream=File.Create(Path.Combine(Folder,"page.png")))
+                    await guestTab.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,guestStream);
+            }
             using(var stream=File.Create(Path.Combine(Folder,name+".png")))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
         }

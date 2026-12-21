@@ -1,26 +1,42 @@
 ﻿<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
-<title>星 STARRY</title><link rel="stylesheet" href="style.css"></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>星 STARRY</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"></head>
 <body data-page="home">
 <div id="sky"><div class="sun"></div><div class="orbit"></div><div class="orbit small"></div></div>
 <div id="stage"></div><div id="grain"></div>
 <header><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
-<nav><button data-page="home">观测站</button><button data-page="factory">采集工厂</button><button data-page="archive">资料与研究</button></nav>
-<div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu"><i>✣</i> 导航 <kbd>T</kbd></button></div></header>
+<nav><button data-page="home">首页</button><button data-page="browser">浏览器</button><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav>
+<div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu">快捷操作 <kbd>Ctrl K</kbd></button></div></header>
 <main id="home">
-<div class="eyebrow"><em></em> 01　 /　 ORBITAL STATION</div>
-<h1>STARRY</h1><h2>星<span></span>信息观测站</h2>
-<form id="entry"><label for="address">目标网址</label><div class="line"><input id="address" maxlength="2048" placeholder="输入公开列表页网址" autocomplete="off"><b>↗</b></div>
-<label for="demand">采集需求</label><div class="line"><input id="demand" maxlength="512" placeholder="例如，提取标题、链接和价格" autocomplete="off"></div>
-<div class="actions"><button class="primary" type="submit">开始采集 <i>→</i></button><button type="button" class="link" id="demo">离线演示</button><button type="button" id="options" class="link">采集选项</button></div></form>
-</main>
-<div id="engineering" hidden><button data-tool="line">L　线稿</button><button data-tool="split">C　拆解</button><button data-tool="cut">V　剖面</button><input hidden id="cutAt" type="range" min="-6" max="6" step=".05" value="0" aria-label="移动剖面"><button data-tool="overview">G　俯视</button><button data-tool="clean">X　净览</button></div>
-<button id="restore">X　返回</button><aside id="locator"><i></i><div>01 / OR–21<br><b>太空站</b></div></aside>
+<div class="eyebrow"><em></em> STARRY　 /　 ORBITAL RESEARCH</div>
+<h1>星 <strong>STARRY</strong></h1><h2>今天想探索什么？</h2>
+<form id="entry">
+<textarea id="demand" aria-label="采集需求" placeholder="描述想找的资料，或粘贴网址并告诉我需要哪些字段…" maxlength="2560"></textarea>
+<div class="compose"><select id="mode" aria-label="采集方式"><option value="auto">自动识别</option><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
+<button type="button" id="options">采集选项</button><button type="submit" class="primary">开始采集　↗</button></div></form>
+<div class="actions"><button id="demo">▷　离线演示</button><button id="settings">模型设置</button><button id="visit">打开网页 →</button></div>
+<p class="caption">网址采集 · 新闻 · GitHub　 /　 可接入全网搜索</p></main>
+<main id="browser" hidden>
+<div id="tabs"></div><form id="location"><button type="button" id="back">←</button><button type="button" id="forward">→</button><button type="button" id="reload">↻</button><input id="address" aria-label="地址栏" placeholder="搜索或输入网址"><button id="bookmark" type="button" title="收藏">☆</button><button>前往</button></form>
+<div id="panes"><div id="viewport"><span>在上方输入网址或搜索词</span></div>
+<aside id="assistant"><div class="eyebrow"><em></em> STARRY　/　助手</div>
+<h3>采集当前网页</h3><textarea id="need" placeholder="例如，只要商品名称、价格和链接" maxlength="512"></textarea>
+<p id="browserState"></p>
+<button class="primary" id="capture">采集当前页 →</button><button id="readArticle">提取网页正文</button><button id="captureAll">合并采集打开的网页</button><button id="selection">分析选中文字</button>
+<button id="browserModel">模型设置</button><button id="browserOptions">采集选项</button>
+<details><summary>收藏与历史</summary><div id="history"></div></details></aside></div></main>
+<dialog class="sheet" id="models"><button class="close">×</button><div class="eyebrow">AI　/　CONNECTION</div><h2>模型设置</h2>
+<select id="provider"><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
+<input id="server" aria-label="服务地址" placeholder="服务地址，含 /v1"><input id="engine" placeholder="实际模型名称"><input id="secret" type="password" autocomplete="off" placeholder="本次保存的密钥">
+<details><summary>可选 · 全网搜索</summary><p>默认查询新闻和 GitHub。启用 Brave Search 后，通用查询可检索网页，每次调用前确认。</p><input type="password" autocomplete="off" id="searchKey" placeholder="Brave Search API Key"><button id="saveSearch">保存密钥（留空停用）</button></details><p id="modelState"></p><div class="actions"><button class="primary" id="saveModel">保存并使用</button><button id="testModel">测试已保存连接</button></div></dialog>
+<dialog class="sheet" id="palette"><button class="close">×</button><div class="eyebrow">STARRY　/　快捷操作</div><input id="filter" placeholder="搜索功能…" autofocus><div id="commandsList"></div></dialog>
+<dialog class="sheet" id="analysis"><button class="close">×</button><h2>选文分析</h2><article id="excerpt"></article><button class="primary" id="explain">发送选文并总结</button><p id="analysisResult"></p></dialog><div id="engineering" hidden><button data-tool="line">L　线稿</button><button data-tool="split">C　拆解</button><button data-tool="cut">V　剖面</button><input hidden id="cutAt" type="range" min="-6" max="6" step=".05" value="0" aria-label="移动剖面"><button data-tool="overview">G　俯视</button><button data-tool="clean">X　净览</button></div>
+<button id="restore">X　返回</button><aside id="locator"><i></i><div>ISS　/　NASA VTAD<br><b>国际空间站</b></div></aside>
 <div id="viewTools"><button id="views" aria-controls="engineering" aria-expanded="false">视图 ＋</button><button id="reset" title="重置视角">◎　复位</button><span>拖动旋转　/　滚轮缩放</span></div>
 <main id="factory" hidden><div class="eyebrow"><em></em> 02　 /　 PROCESSING LINE</div>
-<h2>采集工厂</h2><p id="job">等待任务</p><div id="steps"></div>
+<h2>采集任务</h2><p id="job">等待任务</p><div id="steps"></div>
 <div class="actions"><button class="primary" id="inspect">查看结果 <i>↗</i></button><button class="link" data-page="home">新任务</button></div>
 </main>
 <main id="archive" hidden><div class="eyebrow"><em></em> 03　 /　 EVIDENCE LIBRARY</div><h2>资料与研究</h2>
@@ -38,7 +54,7 @@
 <div class="eyebrow"><em></em> 04　 /　 RESEARCH</div><h2>专题问答</h2><p id="scope"></p>
 <form id="review" autocomplete="off">
 <input id="question" aria-label="问题" placeholder="想从这些资料中了解什么？" required maxlength="250">
-<div><select id="profile" aria-label="模型服务"><option value="local">本机模型</option><option value="cloud">外部 API</option></select>
+<label><input type="checkbox" id="useSaved"> 使用已保存的模型设置</label><div><select id="profile" aria-label="模型服务"><option value="local">本机模型</option><option value="cloud">外部 API</option></select>
 <input id="endpoint" aria-label="服务地址" value="http://127.0.0.1:11434/v1" placeholder="HTTPS 服务地址" maxlength="512" required></div>
 <div><input id="model" aria-label="模型名" placeholder="模型名" maxlength="128" required><input id="apiKey" type="password" autocomplete="off" aria-label="密钥" placeholder="密钥（本机可留空）" maxlength="2048"></div>
 <button class="primary">预览发送内容 →</button></form>
@@ -46,6 +62,11 @@
 <button class="primary" id="answerReport" hidden>导出问答简报</button><p id="reportPath"></p><button class="link" id="revise" hidden>返回编辑</button></dialog>
 <dialog id="drawer"><button class="close" aria-label="关闭">×</button><div class="eyebrow">OUTPUT　 /　 04</div><h2 id="count">本轮结果</h2><p id="rule"></p><section id="results"></section>
 <form id="commit"><input id="dest" aria-label="专题名称" list="names" value="我的研究" maxlength="80" required><datalist id="names"></datalist><button class="primary">收录专题 →</button></form></dialog>
-<dialog id="dial"><div class="eyebrow"><em></em> 功能导航　/　 ORBITAL CONTROL</div><button class="close" aria-label="关闭">×</button><div id="wheel"><svg id="ring" viewBox="-320 -320 640 640"></svg><button id="hub"><small>STARRY　/　NAV</small><strong></strong><span>确认进入 ↗</span></button></div><p>拖动或按 ← → 选择　　Enter 进入　　Esc 返回</p></dialog>
+<dialog id="studio" aria-label="高级工具">
+<aside><div class="eyebrow"><em></em> STARRY</div><h2>高级工具</h2><div id="modules"></div></aside>
+<div id="desk"><div class="eyebrow" id="channel"></div><button class="close" aria-label="关闭">×</button>
+<h2 id="toolTitle"></h2><p id="hint"></p><div id="forms"></div>
+<div id="feedback" role="status" hidden></div><pre id="output" tabindex="0" hidden></pre>
+<div id="commands"></div></div></dialog>
 <div id="notice" role="status" hidden></div><script type="module" src="main.js"></script>
 </body></html>

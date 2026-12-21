@@ -1,0 +1,10 @@
+International Space Station 3D Model
+Credit: NASA Visualization Technology Applications and Development (VTAD)
+https://science.nasa.gov/resource/international-space-station-3d-model/
+https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb
+Original geometry and textures. Lighting, viewing angle and exploded view by STARRY.
+For information and visualization. NASA does not endorse STARRY.
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+Inter, Space Grotesk and JetBrains Mono from https://github.com/google/fonts/tree/main/ofl
+Distributed with individual SIL Open Font License notices.

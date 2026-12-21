@@ -42,9 +42,15 @@ def build(target):
     shutil.copyfile(three / "LICENSE", target / "THREE-LICENSE.txt")
     for name in ("three.module.js", "three.core.js"):
         shutil.copyfile(three / "build" / name, web / name)
-    for file in ("Michroma-Regular.ttf", "OFL-Michroma.txt", "ChakraPetch-SemiBold.ttf", "OFL-ChakraPetch.txt"):
+    for name in ("loaders/GLTFLoader.js", "utils/BufferGeometryUtils.js", "utils/SkeletonUtils.js"):
+        src_module = three / "examples/jsm" / name
+        module = src_module.read_text("utf8").replace("from 'three'", "from './three.module.js'")
+        (web / src_module.name).write_text(module.replace("../utils/", "./"), "utf8")
+    for name in ("iss.glb", "NOTICE.txt"):
+        shutil.copyfile(src / name, web / name)
+    for file in ("inter.ttf", "inter-OFL.txt", "spacegrotesk.ttf", "spacegrotesk-OFL.txt", "jetbrainsmono.ttf", "jetbrainsmono-OFL.txt"):
         shutil.copyfile(ROOT / "assets/fonts" / file, web / file)
-    for file in ("index.html", "style.css", "main.js", "scene.js"):
+    for file in ("index.html", "style.css", "main.js", "scene.js", "studio.js", "studio.css", "navigation.js"):
         shutil.copyfile(src / "web" / file, web / file)
 
 

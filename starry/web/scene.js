@@ -19,11 +19,6 @@ function box(g,x,y,z,w,h,d,c){
 function tube(g,x,y,z,r,h,c){
   const m=part(g,tubeGeo,c,x,y,z);m.scale.set(r,h,r);return m
 }
-function beam(g,a,b,r,c){
-  const u=V(...a),v=V(...b),center=u.clone().lerp(v,.5)
-  const m=tube(g,...center.toArray(),r,u.distanceTo(v),c)
-  m.quaternion.setFromUnitVectors(V(0,1,0),v.sub(u).normalize());return m
-}
 function ring(g,x,y,z,r,d,c){
   const b=part(g,new T.TorusGeometry(r,d,6,72),c,x,y,z)
   b.rotation.x=pi/2;return b
@@ -41,51 +36,6 @@ function batch(g){
     items.forEach((obj,i)=>{obj.updateMatrix();m.setMatrixAt(i,obj.matrix);g.remove(obj)})
     m.castShadow=m.receiveShadow=true;g.add(m)
   }
-}
-function mast(g,x,y,z,h){
-  const a=group(g,x,y,z)
-  for(let i=0;i<4;i++){
-    let k=i*pi/2,point=(t,f)=>[Math.cos(t)*(.28-.23*f),h*f,Math.sin(t)*(.28-.23*f)]
-    beam(a,point(k,0),point(k,1),.027,dark)
-    for(let j=0;j<9;j++) beam(a,point(k,j/9),point(k+pi/2,(j+1)/9),.014,steel)
-  }
-  for(let i=0;i<5;i++) tube(a,0,h+i*.14,0,.037,.14,i%2?ink:yellow)
-  box(a,0,h*.7,.19,.18,.5,.1,snow);batch(a)
-}
-function antenna(base){
-  const yaw=group(base,0,2.7,0)
-  const dish=group(yaw)
-  dish.rotation.x=.82
-  const radius=2.56, curve=r=>.124*r*r
-  for(let i=0;i<5;i++){
-    const r=radius*(i+1)/5
-    ring(dish,0,curve(r)-.035,0,r,.027,i===4?ink:steel)
-    const profile=[]
-    for(let j=0;j<=4;j++){
-      const t=(i+(j+.016)/4)*radius/5
-      profile.push(new T.Vector2(t,curve(t)))
-    }
-    const geo=new T.LatheGeometry(profile,4,0,pi/12-.009)
-    for(let j=0;j<24;j++){
-      const panel=part(dish,geo,(j+i)%8===0?grey:(i%2?0xe5e9e9:snow),0,0,0)
-      panel.rotation.y=j*pi/12
-    }
-  }
-  for(let j=0;j<24;j++){
-    let t=j*pi/12,p=r=>[r*Math.cos(t),curve(r)-.145,r*Math.sin(t)]
-    beam(dish,[0,-.63,0],p(radius),.024,dark)
-    beam(dish,p(1.35),p(radius),.02,steel)
-    if(j%6===0) beam(dish,p(2.25),[0,2.25,0],.031,ink)
-    if(j%3===0) beam(dish,p(2.53),p(2.64),.038,yellow)
-  }
-  tube(dish,0,.04,0,.28,.13,ink);tube(dish,0,2.18,0,.16,.51,dark)
-  tube(dish,0,2.34,0,.19,.19,yellow);tube(dish,0,2.56,0,.04,.36,ink)
-  for(const x of [-.74,.74]){
-    beam(yaw,[x,-1.65,.4],[x,-.24,-.35],.16,grey)
-    beam(yaw,[x,-1.65,-.95],[x,-.24,-.35],.12,ink)
-    tube(yaw,x,-.27,-.35,.31,.38,yellow).rotation.z=pi/2
-  }
-  batch(dish);batch(yaw);return yaw
 }
 function factory(world){
   const units=[],heads=[]
@@ -137,39 +87,30 @@ function factory(world){
   return {units,packet,heads}
 }
 function orbital(world){
-  const frame=group(world,0,1.2)
-  frame.rotation.z=.39
-  const wings=[]
-  for(const s of [-1,1]){
-    const arm=group(frame)
-    wings.push(arm)
-    box(arm,s*2.84,0,0,4.9,.19,.18,steel)
-    for(let i=0;i<3;i++){
-      const x=s*(1.69+i*1.17)
-      box(arm,x,0,0,1.09,3.6,.09,dark)
-      for(let j=-9;j<=9;j++)box(arm,x,j*.19,.062,1.09,.016,.02,grey)
-      for(let j=-2;j<=2;j++)box(arm,x+.24*j,0,.07,.012,3.56,.02,steel)
-      box(arm,x,0,.1,1.15,.14,.13,yellow)
-    }
-    batch(arm)
-  }
-  for(let i=-3;i<=3;i++){
-    tube(frame,0,i*.74,0,i===0?1.15:.78,.7,i%2?snow:grey)
-    tube(frame,0,i*.74+.31,0,.85,.105,i%2?ink:yellow)
-  }
-  for(let k=0;k<24;k++){
-    const a=k*pi/12
-    box(frame,Math.cos(a)*2.27,0,Math.sin(a)*2.27,.43,.47,.55,k%4?snow:yellow).rotation.y=-a
-    if(k%3===0)beam(frame,[0,0,0],[2.29*Math.cos(a),0,2.29*Math.sin(a)],.095,dark)
-  }
-  for(let s of [-1,1])ring(frame,0,s*.25,0,2.27,.064,dark)
-  const receiver=antenna(frame);receiver.scale.setScalar(.42)
-  receiver.position.y=3.14
-  tube(frame,0,2.74,0,.39,.68,dark)
-  mast(frame,0,-3.9,0,1.36)
-  batch(frame)
-  return (t,split)=>{frame.position.y=1.2+.12*Math.sin(t*.84);receiver.rotation.y=t*.22;receiver.position.y=3.14+split*.82
-    wings.forEach((arm,i)=>{arm.rotation.x=.29*Math.sin(t*.46);arm.position.x=(i?1:-1)*split*.8})}
+  let ready=false
+  const frame=group(world,0,1.1),pieces=[]
+  import('./GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().loadAsync('./iss.glb')).then(({scene})=>{
+    const box=new T.Box3().setFromObject(scene),size=box.getSize(new T.Vector3())
+    scene.position.sub(box.getCenter(new T.Vector3()))
+    frame.add(scene)
+    frame.scale.setScalar(9.65/Math.max(size.x,size.y,size.z))
+    frame.rotation.set(.24,-.06,.32)
+    scene.updateMatrixWorld(true)
+    scene.traverse(mesh=>{
+      if(!mesh.isMesh)return
+      const pos=mesh.position.clone()
+      const center=new T.Box3().setFromObject(mesh).getCenter(new T.Vector3())
+      const offset=mesh.parent.worldToLocal(center).sub(mesh.parent.worldToLocal(new T.Vector3())).multiplyScalar(.48)
+      pieces.push({mesh,pos,offset})
+    })
+    ready=true
+    window.dispatchEvent(new Event('resize'))
+  }).catch(err=>{document.getElementById('perf').textContent='ISS 模型加载失败';console.error(err)})
+  return {loaded:()=>ready,step(t,split){
+    frame.position.y=1.1+.13*Math.sin(t*.6)
+    frame.rotation.y=-.06+.1*Math.sin(t*.15)
+    for(const p of pieces)p.mesh.position.copy(p.pos).addScaledVector(p.offset,split)
+  }}
 }
 
 export function build(node){
@@ -213,6 +154,7 @@ export function build(node){
   node.onlostpointercapture=()=>drag=null
   node.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.001),.72,1.6)
   return {
+    loaded:orbitTick.loaded,
     reset(){zoom=1;target=0;focus=-1},
     mode(value){mode=value;update()},
     select(i){focus=i},
@@ -228,16 +170,16 @@ export function build(node){
       if(lighting!==view.light){
         lighting=view.light
         const night=lighting==='night',dusk=lighting==='dusk'
-        ambient.intensity=night?.88:1.85
+        ambient.intensity=night?1.52:1.85
         ambient.color.set(night?0x88a7c9:0xf9fcff)
         sun.color.set(night?0xcbe2ff:dusk?0xffc381:0xfff7e9)
         sun.position.set(dusk?10:-6,dusk?5:12,7)
-        sun.intensity=night?1.95:2.7
+        sun.intensity=night?2.45:2.7
         scene.fog.color.set(night?0x172029:dusk?0xf5ddc4:0xf0f2f0)
         lines.color.set(night?snow:ink)
       }
       split=still?Number(view.split):T.MathUtils.damp(split,Number(view.split),7,dt)
-      if(orbit.visible)orbitTick(time,split)
+      if(orbit.visible)orbitTick.step(time,split)
       section.constant=view.cutAt
       renderer.clippingPlanes=view.cut?clip:[]
       if(view.overview)target=.1
@@ -246,7 +188,7 @@ export function build(node){
       entrance=still?0:T.MathUtils.damp(entrance,0,5,dt)
       const aspect=innerWidth/innerHeight
       const half=(work?Math.max(5,10/aspect):Math.max(5.8,8.9/aspect))*(1+.16*entrance+.16*split+(view.overview?.35:0))/zoom
-      const shift=half*aspect*(view.clean?0:work?.35:.34)
+      const shift=half*aspect*(view.clean?0:work?.35:.414)
       Object.assign(camera,{left:-half*aspect-shift,right:half*aspect-shift,top:half,bottom:-half})
       camera.updateProjectionMatrix()
       const az=angle+entrance*.42+(work?.31:.52)

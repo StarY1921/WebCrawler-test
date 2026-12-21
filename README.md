@@ -2,17 +2,21 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1223-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1232-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **星 STARRY** 是 Windows 桌面采集与研究工具，原名寻据。完整解压 STARRY-Windows.zip，在可写目录双击 STARRY.exe。保留同级的 StarryUI 和 _internal。三维界面使用系统 WebView2 Runtime，随包提供 Three.js、字体与模型代码。
 
-1. **观测站**　输入公开列表网址和需求，点「开始采集」。默认采一页。「采集选项」可选择最多 10 页和浏览器渲染。仅跟随识别到的同站下一页。「离线演示」读取内置五条样例。
-2. **采集工厂**　查看读取、提取、去重、预览和保存状态。完成后自动预览，确认收录后直接进入专题。演示不会写入资料库。
-3. **资料与研究**　按专题检索，点击来源图节点定位记录。可导入 2 MB 以内的 CSV、JSON 或 JSONL。问答取前八条匹配记录，先核对服务地址与证据，再确认发送一次。外部 API 可能产生费用。
-4. **监控与简报**　已收录的网页可立即复查或在应用运行期间每 15 分钟复查。「来源变化」比较最近两份不同快照。当前检索结果（最多 48 条）或带引用的问答可导出到程序目录下的 ResearchData/Reports。
-5. **导航与视图**　按 T 打开转盘，方向键选择，Enter 进入，Esc 返回。首页只保留太空站，右上角切换白昼、日暮和夜航。右下角「视图」提供 L 线稿、C 拆解、V 剖面、G 俯视、X 净览与 R 复位。无法启用三维时仍可采集和查阅资料。
+1. **首页**　粘贴公开列表页网址并补充要求，例如「提取标题、价格和链接」。也可直接输入「帮我找 GitHub 上的卫星轨道项目」。默认自动识别，采集结果经确认后才写入专题。
+2. **浏览器**　地址栏可输入网址、搜索词或以「帮我」「采集」开头的任务。支持多标签浏览、收藏、历史和选文分析。采集会重新请求公开页面，不传递标签页登录态。支持一次合并最多 8 个网址。单篇文章可点「提取网页正文」，正文最多保留 12,000 字符。
+3. **模型设置**　自动模式不需要模型。可选已运行的本机模型或外部 OpenAI 兼容 API。选择服务并保存后，模型解析搜索词或目标字段。默认检索 GitHub 或 Bing 新闻。通用网页检索需配置 Brave Search API。外部请求可能计费。Windows 加密不可用时拒绝保存密钥。
+4. **采集任务**　可开启浏览器渲染、限定同站翻页数（1–10）。任务结束预览前 50 条，点收录进入专题。离线示例不写入。
+5. **资料与研究**　支持 CSV、JSON 和 JSONL 导入、检索、来源图、快照差异和每 15 分钟复查。复查仅在应用运行期间生效，合并标签和 Brave 结果是静态快照。问答预览最多 8 条证据，确认一次发送一次。简报存到 ResearchData/Reports。
+6. **高级工具**　站点规则支持表单与 YAML 切换。选用模板，点选或识别列表，再校验保存。另有批量采集、登录与账号、计划任务、站点包、HAR、视频下载、本地检索与重复检测。高级工具中的 CLI 型模型任务沿用原采集配置。登录、点选会调用系统浏览器。
+7. **快捷操作**　Ctrl+K 搜索功能。首页右下角可打开线稿、拆解、剖面与俯视。封面使用 [NASA VTAD 国际空间站模型](https://science.nasa.gov/resource/international-space-station-3d-model/)，只作展示，不表示 NASA 认可本项目。模型与字体来源见 [NOTICE](starry/NOTICE.txt)。
+
+应用程序目录保留 STARRY.exe、StarryUI、_internal 和 LICENSE。config、data、ResearchData、settings.json 与 settings.models.json 存放用户内容，请勿随软件分享。使用单独构建的干净程序包分享。
 
 源码运行需要 Python 依赖、Node.js 和 Windows x64 的 .NET Framework 编译器。首次构建需下载锁定的 npm 和 NuGet 包。
 
@@ -22,7 +26,11 @@
 
 隔离构建目录包含 dist/STARRY。运行 STARRY.exe --smoke 自检 WebView2 窗口，--proof 在临时资料库中验证采集、导入、保存、问答预览与窗口按钮。保留未启动过的干净构建用于分享。后文旧单文件构建步骤仅供历史维护参考。
 
-## 从采集到研究简报
+## 历史界面与维护参考
+
+下文保留早期界面和命令行说明。当前桌面入口与交互以上方 STARRY 指南为准。
+
+### 从采集到研究简报
 
 1. 进入 **研究专题**，用「新专题」命名研究目标。点「网址试跑」，输入公开列表页和需求（如「提取标题、链接、价格，最多 10 条」）。核对规则、缺失字段与前三条样例，确认后保存首屏和规则。需要翻页、动态渲染或详情字段时，打开「通用采集」，读回本轮 CSV 或 JSONL 后点「存当前资料」。
 2. 用「保存标签组」保存已打开的真实资料和阅读位置。双击左侧资料继续阅读，或点「恢复标签组」按可用标签数恢复。每个专题最多 12 份，每份最多 5,000 条，整理后不超过 4 MiB。相同类型、标签和名称的导入资料共用历史，同网址试跑也会更新原快照。

@@ -28,6 +28,7 @@ class DeskRequest:
     citation: str
     test: bool
     multi: bool = False
+    planner: bool = False
 
     @property
     def destination(self):
@@ -117,6 +118,9 @@ def run_request(req: DeskRequest, *, approved: bool = False, session_factory=Non
     messages = [{"role": "user", "content": req.text}]
     if not req.test:
         system = _SYSTEM
+        if req.planner:
+            from .orbit import PROMPT
+            system = PROMPT
         if req.multi:
             system = system.replace("资料[1]", "所列编号资料") + "每行一个结论并引用对应编号如[1]。不要使用未提供的编号。"
         messages.insert(0, {"role": "system", "content": system})
@@ -141,4 +145,6 @@ def run_request(req: DeskRequest, *, approved: bool = False, session_factory=Non
         return f"已收到 {req.model} 的有效回复。没有发送资料。"
     if req.key:
         result = result.replace(req.key, "••••")
+    if req.planner:
+        return result[:4000]
     return result[:4000] + "\n\n本次依据\n" + req.citation
