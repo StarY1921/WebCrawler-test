@@ -33,7 +33,7 @@ CONFIG_DIGEST = {
 }
 EXCLUDE = (
     "setuptools", "pkg_resources", "distutils", "_distutils_hack", "doctest", "unittest", "pydoc",
-    "test", "pytest", "pip", "wheel", "tkinter.test", "lxml.objectify", "lxml.isoschematron",
+    "test", "pytest", "pip", "wheel", "tkinter", "crawler.gui", "crawler.ui", "lxml.objectify", "lxml.isoschematron",
     "lxml.cssselect", "lxml.html.diff", "lxml.html._difflib", "lxml.html.clean",
 )
 NAME = "STARRY"

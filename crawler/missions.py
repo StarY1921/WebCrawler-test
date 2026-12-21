@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import time
 from collections import Counter, defaultdict
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
@@ -18,7 +19,7 @@ from .capture_import import parse_table
 from .desk_ai import make_request
 from .discovery import Edition, Record, MAX_ROWS
 from .navigation import destination
-from .parser import extract_items, make_soup
+from .parser import extract_items, find_next_url, make_soup
 from .quick_site import site_config_from_dict
 from .reading import is_demo
 from .research import _clean, _record, _url
@@ -178,27 +179,65 @@ def _web_edition(rows, recipe):
     return parse_table(raw, host + ".json")
 
 
-def trial(address, request, *, on_extract=None, on_dedup=None):
+def _collect(recipe, first=None):
+    """Use the same bounded, same-origin pagination for collection and monitoring."""
+    url = checked_url(recipe["url"])
+    base = urlsplit(url)
+    pages = recipe.get("pages", 1)
+    if type(pages) is not int or not 1 <= pages <= 10:
+        raise ValueError("请选择 1 至 10 页。")
+    rule = dict(name="复查", start_urls=[url], list=recipe["listing"],
+                max_pages=pages, output="data/watch", respect_robots=True)
+    if recipe.get("next"):
+        rule["next"] = {"selector": recipe["next"], "attr": "href"}
+    site = site_config_from_dict("watch", rule)
+    seen, rows = set(), []
+    current = url
+    limit = recipe["limit"] or MAX_ROWS
+    while current and len(seen) < pages and current not in seen:
+        current = checked_url(current)
+        seen.add(current)
+        if first and len(seen) == 1:
+            rows.extend(first.records)
+            current = first.next_url
+        else:
+            if len(seen) > 1:
+                time.sleep(1)
+            html, final = fetch_page(current, render=recipe.get("render") is True)
+            dest = urlsplit(final)
+            if len(html) > 2_000_000 or (dest.scheme, dest.netloc) != (base.scheme, base.netloc):
+                raise ValueError("页面过大或来源已改变，请重新试跑。")
+            soup = make_soup(html)
+            records = [r for r in extract_items(soup, site, final) if any(r.values())]
+            if not records:
+                raise ValueError("页面没有匹配记录，保留上次结果。")
+            rows.extend(records)
+            current = find_next_url(soup, final, site.next_rule) if site.next_rule else ""
+        if len(rows) >= limit or len(seen) == pages or not current:
+            break
+        dest = urlsplit(current)
+        if (dest.scheme, dest.netloc) != (base.scheme, base.netloc):
+            raise ValueError("下一页超出原站范围，请重新选择页数。")
+    return rows[:limit], len(seen)
+
+
+def trial(address, request, *, on_extract=None, on_dedup=None, pages=1, render=False):
     url, prompt = split_request(address, request)
-    draft = discover(checked_url(url), prompt, set(), on_extract=on_extract)
-    recipe = dict(url=url, listing=draft.listing, limit=draft.plan.limit)
+    draft = discover(checked_url(url), prompt, set(), render=render, on_extract=on_extract)
+    recipe = dict(url=url, listing=draft.listing, limit=draft.plan.limit, pages=pages, render=render)
+    if draft.plan.site.next_rule and pages > 1:
+        recipe["next"] = draft.plan.site.next_rule.selector
+    rows, count = _collect(recipe, draft)
     if on_dedup:
         on_dedup()
-    ed = _web_edition(draft.records, recipe)
-    note = f"首屏命中 {draft.hits} 条 · {draft.listing['container']} · " + "、".join(draft.fill)
+    ed = _web_edition(rows, recipe)
+    note = f"已读取 {count} 页 · {draft.listing['container']} · " + "、".join(draft.fill)
     return ed, recipe, note + (" · " + draft.warning if draft.warning else "")
 
 
 def refresh(doc):
-    recipe = doc.recipe
-    url = checked_url(recipe["url"])
-    site = site_config_from_dict("watch", dict(name="复查", start_urls=[url], list=recipe["listing"],
-                                             max_pages=1, output="data/watch", respect_robots=True))
-    html, final = fetch_page(url)
-    if len(html) > 2_000_000 or urlsplit(final).netloc.lower() != urlsplit(url).netloc.lower():
-        raise ValueError("页面过大或来源已改变，请重新试跑。")
-    rows = [r for r in extract_items(make_soup(html), site, final) if any(r.values())]
-    return _web_edition(rows[:recipe["limit"] or None], recipe)
+    rows, _ = _collect(doc.recipe)
+    return _web_edition(rows, doc.recipe)
 
 
 def describe(r):

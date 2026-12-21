@@ -7,27 +7,33 @@
 <div id="sky"><div class="sun"></div><div class="orbit"></div><div class="orbit small"></div></div>
 <div id="stage"></div><div id="grain"></div>
 <header><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
-<nav><button data-page="home">观测站</button><button data-page="factory">采集工厂</button><button data-page="archive">资料库</button><button data-open="research">研究专题 ↗</button></nav>
+<nav><button data-page="home">观测站</button><button data-page="factory">采集工厂</button><button data-page="archive">资料与研究</button></nav>
 <div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu"><i>✣</i> 导航 <kbd>T</kbd></button></div></header>
 <main id="home">
-<div class="eyebrow"><em></em> 01　 /　 SIGNAL OBSERVATORY</div>
+<div class="eyebrow"><em></em> 01　 /　 ORBITAL STATION</div>
 <h1>STARRY</h1><h2>星<span></span>信息观测站</h2>
 <form id="entry"><label for="address">目标网址</label><div class="line"><input id="address" maxlength="2048" placeholder="输入公开列表页网址" autocomplete="off"><b>↗</b></div>
 <label for="demand">采集需求</label><div class="line"><input id="demand" maxlength="512" placeholder="例如，提取标题、链接和价格" autocomplete="off"></div>
-<div class="actions"><button class="primary" type="submit">开始试跑 <i>→</i></button><button type="button" class="link" id="demo">▷　离线演示</button></div></form>
+<div class="actions"><button class="primary" type="submit">开始采集 <i>→</i></button><button type="button" class="link" id="demo">离线演示</button><button type="button" id="options" class="link">采集选项</button></div></form>
 </main>
-<div id="rail" aria-label="观测设施"><button><b>01</b>雪岭观测站</button><button><b>02</b>深海数据港</button><button><b>03</b>轨道研究站</button></div>
-<div id="engineering"><button data-tool="line">L　线稿</button><button data-tool="split">C　拆解</button><button data-tool="cut">V　剖面</button><input hidden id="cutAt" type="range" min="-6" max="6" step=".05" value="0" aria-label="移动剖面"><button data-tool="overview">G　俯视</button><button data-tool="clean">X　净览</button></div>
-<button id="restore">X　返回</button><aside id="locator"><i></i><div>01 / RX–07<br><b>信号接收阵列</b></div></aside>
-<div id="viewTools"><button id="reset" title="重置视角">◎　复位</button><span>拖动旋转　/　滚轮缩放</span></div>
+<div id="engineering" hidden><button data-tool="line">L　线稿</button><button data-tool="split">C　拆解</button><button data-tool="cut">V　剖面</button><input hidden id="cutAt" type="range" min="-6" max="6" step=".05" value="0" aria-label="移动剖面"><button data-tool="overview">G　俯视</button><button data-tool="clean">X　净览</button></div>
+<button id="restore">X　返回</button><aside id="locator"><i></i><div>01 / OR–21<br><b>太空站</b></div></aside>
+<div id="viewTools"><button id="views" aria-controls="engineering" aria-expanded="false">视图 ＋</button><button id="reset" title="重置视角">◎　复位</button><span>拖动旋转　/　滚轮缩放</span></div>
 <main id="factory" hidden><div class="eyebrow"><em></em> 02　 /　 PROCESSING LINE</div>
 <h2>采集工厂</h2><p id="job">等待任务</p><div id="steps"></div>
 <div class="actions"><button class="primary" id="inspect">查看结果 <i>↗</i></button><button class="link" data-page="home">新任务</button></div>
-<button class="advanced" data-open="collector">通用采集　/　多页与动态渲染 ↗</button></main>
-<main id="archive" hidden><div class="eyebrow"><em></em> 03　 /　 EVIDENCE LIBRARY</div><h2>资料库</h2>
+</main>
+<main id="archive" hidden><div class="eyebrow"><em></em> 03　 /　 EVIDENCE LIBRARY</div><h2>资料与研究</h2>
 <form id="find"><select id="topic" aria-label="选择专题"></select><input id="query" placeholder="检索专题内的标题和正文"><button class="primary">检索 →</button></form>
-<p id="summary"></p><div id="shelf"><section id="records"></section><div id="map"><div class="eyebrow">来源关系　 /　 前 8 条</div><svg id="network" viewBox="0 0 420 260"></svg><div id="zoom"><button aria-label="缩小">−</button><button aria-label="放大">+</button></div></div></div><div class="actions"><button id="ask" class="primary" disabled>AI 专题问答 →</button><button class="link" id="changes" disabled>来源变化</button><button data-open="research" class="link">监控与简报 ↗</button><button data-open="reader" class="link">资料工作台 ↗</button></div></main>
+<p id="summary"></p><div id="shelf"><section id="records"></section><div id="map"><div class="eyebrow">来源关系　 /　 前 8 条</div><svg id="network" viewBox="0 0 420 260"></svg><div id="zoom"><button aria-label="缩小">−</button><button aria-label="放大">+</button></div></div></div><div class="actions"><button id="ask" class="primary" disabled>AI 专题问答 →</button><button class="link" id="changes" disabled>来源变化</button><button id="monitor" disabled class="link">监控</button><button id="export" disabled class="link">导出简报</button><button id="loadFile" class="link">导入文件</button><input id="file" hidden type="file" accept=".csv,.json,.jsonl"></div></main>
 <footer><div><i class="dot"></i><span id="status">本机就绪</span></div><div class="ticks"></div><div id="perf"></div><time></time></footer>
+<dialog class="sheet" id="configBox"><button class="close" aria-label="关闭">×</button><div class="eyebrow"><em></em> COLLECTION</div><h2>采集选项</h2>
+<label>最多读取 <select id="pages"><option value="1">1 页</option><option value="2">2 页</option><option value="3">3 页</option><option value="5">5 页</option><option value="10">10 页</option></select></label>
+<p>只跟随识别到的同站下一页。</p><label><input type="checkbox" id="render"> 使用浏览器渲染动态网页</label><p>适合内容需要 JavaScript 加载的网站，速度会稍慢。</p>
+<button class="primary" id="done">完成</button></dialog>
+<dialog class="sheet" id="watchBox"><button class="close" aria-label="关闭">×</button><div class="eyebrow"><em></em> MONITOR</div><h2>网页监控</h2><p id="watchText"></p>
+<p>仅复查已收录的网页。自动监控在本次应用运行期间有效，每 15 分钟复查一次。</p>
+<div class="actions"><button class="primary" id="refresh">立即复查</button><button class="link" id="watch">开启自动监控</button></div></dialog>
 <dialog id="researchBox"><button class="close" aria-label="关闭">×</button>
 <div class="eyebrow"><em></em> 04　 /　 RESEARCH</div><h2>专题问答</h2><p id="scope"></p>
 <form id="review" autocomplete="off">
@@ -37,9 +43,9 @@
 <div><input id="model" aria-label="模型名" placeholder="模型名" maxlength="128" required><input id="apiKey" type="password" autocomplete="off" aria-label="密钥" placeholder="密钥（本机可留空）" maxlength="2048"></div>
 <button class="primary">预览发送内容 →</button></form>
 <article id="evidence" tabindex="0"></article><button class="primary" id="sendOnce" hidden>确认发送一次 →</button>
-<button class="link" id="revise" hidden>返回编辑</button></dialog>
-<dialog id="drawer"><button class="close">×</button><div class="eyebrow">OUTPUT　 /　 04</div><h2 id="count">本轮结果</h2><p id="rule"></p><section id="results"></section>
+<button class="primary" id="answerReport" hidden>导出问答简报</button><p id="reportPath"></p><button class="link" id="revise" hidden>返回编辑</button></dialog>
+<dialog id="drawer"><button class="close" aria-label="关闭">×</button><div class="eyebrow">OUTPUT　 /　 04</div><h2 id="count">本轮结果</h2><p id="rule"></p><section id="results"></section>
 <form id="commit"><input id="dest" aria-label="专题名称" list="names" value="我的研究" maxlength="80" required><datalist id="names"></datalist><button class="primary">收录专题 →</button></form></dialog>
-<dialog id="dial"><div class="eyebrow"><em></em> 功能导航　/　 ORBITAL CONTROL</div><button class="close">×</button><div id="wheel"><svg id="ring" viewBox="-320 -320 640 640"></svg><button id="hub"><small>STARRY　/　NAV</small><strong></strong><span>确认进入 ↗</span></button></div><p>拖动或按 ← → 选择　　Enter 进入　　Esc 返回</p></dialog>
+<dialog id="dial"><div class="eyebrow"><em></em> 功能导航　/　 ORBITAL CONTROL</div><button class="close" aria-label="关闭">×</button><div id="wheel"><svg id="ring" viewBox="-320 -320 640 640"></svg><button id="hub"><small>STARRY　/　NAV</small><strong></strong><span>确认进入 ↗</span></button></div><p>拖动或按 ← → 选择　　Enter 进入　　Esc 返回</p></dialog>
 <div id="notice" role="status" hidden></div><script type="module" src="main.js"></script>
 </body></html>

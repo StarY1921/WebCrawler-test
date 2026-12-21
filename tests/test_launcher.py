@@ -156,8 +156,9 @@ class LauncherCliTest(unittest.TestCase):
                     self.assertEqual(launcher_gui.main(), 0)
                     self.assertEqual(Path.cwd(), caller)
                     with mock.patch.object(sys, "argv", [exe, "--smoke"]), \
-                            mock.patch("crawler.gui.main", return_value=0):
+                            mock.patch("crawler.starry.run", return_value=0) as run:
                         self.assertEqual(launcher_gui.main(), 0)
+                        run.assert_called_once_with(own, own / "StarryUI" / "Station.exe", False, True)
                         self.assertEqual(Path.cwd(), own)
                         self.assertIsNone(_dotenv_path(own, None))
                         self.assertIsNone(dotenv_path(own))

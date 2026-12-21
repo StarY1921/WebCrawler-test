@@ -49,9 +49,10 @@ function quality(){
   $('perf').textContent=['3D　/　AUTO','3D　/　ECO','静态模式'][mode]
 }
 $('motion').onclick=()=>{mode=(mode+1)%3;localStorage.quality=mode;quality();notify($('motion').title)}
-const view={site:0,light:'day',cutAt:0}
+const view={light:'day',cutAt:0}
 const lights=['day','dusk','night']
 function illuminate(light){
+  bridge.postMessage('theme:'+light)
   view.light=document.body.dataset.light=light
   $('light').textContent=['白昼','日暮','夜航'][lights.indexOf(light)]
   dirty=40
@@ -60,20 +61,19 @@ $('light').onclick=()=>{
   illuminate(lights[(lights.indexOf(view.light)+1)%3])
   localStorage.light=view.light
 }
-function switchSite(i){
-  view.site=i;document.body.dataset.site=i
-  all('#rail button').forEach((button,j)=>button.setAttribute('aria-pressed',i===j))
-  const label=$('locator').lastElementChild
-  label.firstChild.data=['01 / RX–07','02 / DP–12','03 / OR–21'][i]
-  label.lastElementChild.textContent=['信号接收阵列','海上数据吊运平台','轨道通信中继'][i]
-  resetView();tone(490+i*75)
-}
 function syncView(){
   all('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',!!view[b.dataset.tool]))
   document.body.classList.toggle('clean',!!view.clean)
   $('cutAt').hidden=!view.cut;dirty=50
 }
+function setTools(visible){
+  $('engineering').hidden=!visible
+  $('views').setAttribute('aria-expanded',String(visible))
+  $('views').textContent=visible?'视图 −':'视图 ＋'
+}
+$('views').onclick=()=>setTools($('engineering').hidden)
 function resetView(){
+  setTools(false)
   for(const b of all('[data-tool]'))view[b.dataset.tool]=false
   view.cutAt=0;$('cutAt').value=0
   scene?.reset();syncView()
@@ -81,23 +81,91 @@ function resetView(){
 $('reset').onclick=$('restore').onclick=resetView
 $('cutAt').oninput=e=>{view.cutAt=Number(e.target.value);dirty=8}
 all('[data-tool]').forEach(b=>b.onclick=()=>{
-  view[b.dataset.tool]=!view[b.dataset.tool];syncView();tone(540)
+  setTools(true);view[b.dataset.tool]=!view[b.dataset.tool];syncView();tone(540)
 })
-all('#rail button').forEach((b,i)=>b.onclick=()=>switchSite(i))
-switchSite(0)
+syncView()
 illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
-function go(next){
+async function go(next,preferred){
   page=next;document.body.dataset.page=next
   for(const id of ['home','factory','archive'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
   resetView();selected=-1;tone()
-  if(next==='archive')library($('topic').value)
+  if(next==='archive')await library(preferred||$('topic').value)
 }
-async function open(panel){
-  try{await request('open',{panel,topic:page==='archive'?$('topic').value:'',query:page==='archive'?$('query').value:''});notify('已请求打开桌面工作台')}catch(e){notify(e.message)}
+let reportToken='',answerToken=''
+const watches=new Map(),checking=new Set()
+$('options').onclick=()=>$('configBox').showModal()
+$('configBox').onclose=()=>{
+  const settings=[]
+  if($('pages').value!=='1')settings.push($('pages').value+' 页')
+  if($('render').checked)settings.push('动态')
+  $('options').textContent=settings.join(' · ')||'采集选项'
+}
+$('done').onclick=()=>$('configBox').close()
+$('loadFile').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+  const file=$('file').files[0]
+  $('file').value=''
+  if(!file||busy)return
+  if(file.size>2097152){notify('请选择 2 MB 以内的文件');return}
+  busy=true;controls()
+  try{
+    const bytes=new Uint8Array(await file.arrayBuffer())
+    let binary=''
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
+    result=await request('import',{name:file.name,content:btoa(binary)})
+    sample=false;busy=false;stage(3)
+    $('job').textContent='本地导入　/　'+result.count+' 条'
+    $('dest').value=$('topic').value||'我的研究'
+    if(!document.querySelector('dialog[open]'))preview()
+  }catch(e){notify(e.message)}
+  finally{busy=false;controls()}
+}
+async function exportReport(id,button){
+  button.disabled=true
+  let note
+  try{note='已保存到程序目录下的 '+(await request('report',{token:id})).file}
+  catch(e){note=e.message}
+  finally{button.disabled=false}
+  if(box.open)$('reportPath').textContent=note
+  else notify(note)
+}
+$('export').onclick=()=>exportReport(reportToken,$('export'))
+$('answerReport').onclick=()=>exportReport(answerToken,$('answerReport'))
+function monitorState(topic){
+  $('watchText').textContent=topic+(checking.has(topic)?'　/　复查中…':'')
+  $('watch').textContent=watches.has(topic)?'停止自动监控':'开启自动监控'
+  $('refresh').disabled=checking.has(topic)
+}
+async function refresh(topic){
+  if(checking.has(topic))return
+  checking.add(topic)
+  if(topic===$('topic').value)monitorState(topic)
+  let note
+  try{
+    const data=await request('refresh',{topic})
+    note=topic+'　/　已更新 '+data.updated+' 份，失败 '+data.failed+' 份'
+    if(page==='archive'&&topic===$('topic').value&&!box.open){
+      await search()
+      if(topic===$('topic').value)showChanges(true)
+    }
+  }catch(e){note=e.message}
+  finally{checking.delete(topic)}
+  if($('watchBox').open&&topic===$('topic').value){
+    monitorState(topic);$('watchText').textContent=note
+  }else notify(note)
+}
+$('monitor').onclick=()=>{monitorState($('topic').value);$('watchBox').showModal()}
+$('refresh').onclick=()=>refresh($('topic').value)
+$('watch').onclick=()=>{
+  const topic=$('topic').value
+  if(watches.has(topic)){clearInterval(watches.get(topic));watches.delete(topic)}
+  else watches.set(topic,setInterval(()=>refresh(topic),900000))
+  monitorState(topic)
+  $('monitor').textContent=watches.has(topic)?'监控中':'监控'
 }
 all('button[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page))
-all('[data-open]').forEach(b=>b.onclick=()=>open(b.dataset.open))
+
 function list(id,rows){
   $(id).replaceChildren()
   if(id==='records')network(rows.slice(0,8))
@@ -157,14 +225,18 @@ function showChanges(active){
 }
 $('changes').onclick=()=>showChanges(!$('shelf').classList.contains('history'))
 async function search(){
-  $('changes').disabled=$('ask').disabled=true
+  $('monitor').disabled=$('export').disabled=$('changes').disabled=$('ask').disabled=true
   historyRows=[];matched=[];showChanges(false)
   const topic=$('topic').value
-  if(!topic){$('summary').textContent='当前资料库为空。试跑公开网址并收录，或从资料工作台导入文件。';list('records',[]);return}
+  if(!topic){$('summary').textContent='当前资料库为空。试跑公开网址并收录，或导入 CSV、JSON 或 JSONL 文件。';list('records',[]);return}
   const query=$('query').value
   const data=await request('search',{topic,query})
   if(topic!==$('topic').value)return
   scope={topic,query}
+  reportToken=data.token
+  $('export').disabled=!data.rows.length
+  $('monitor').disabled=!data.watchable&&!watches.has(topic)
+  $('monitor').textContent=watches.has(topic)?'监控中':'监控'
   matched=data.rows;historyRows=data.history
   $('changes').disabled=!data.sources
   $('ask').disabled=!matched.length
@@ -189,6 +261,7 @@ const box=$('researchBox')
 let token='',session=0
 function editQuestion(){
   session++;token=''
+  $('answerReport').hidden=true;$('reportPath').textContent=''
   $('review').hidden=false
   $('sendOnce').hidden=$('revise').hidden=true
   $('evidence').textContent=''
@@ -238,7 +311,7 @@ $('sendOnce').onclick=async()=>{
   $('evidence').textContent='已发送，正在等待模型回答…'
   try{
     const data=await request('answer',{token,approved:true})
-    if(id===session)$('evidence').textContent=data.text
+    if(id===session){$('evidence').textContent=data.text;answerToken=token;$('answerReport').hidden=false}
   }catch(err){
     if(id===session)$('evidence').textContent=err.message
   }finally{
@@ -284,7 +357,7 @@ function preview(){
 }
 function controls(){
   $('inspect').disabled=busy||!result
-  $('demo').disabled=busy
+  $('loadFile').disabled=$('demo').disabled=$('options').disabled=busy
   $('entry').querySelector('button').disabled=busy
 }
 async function run(demo){
@@ -295,16 +368,17 @@ async function run(demo){
   $('job').textContent=demo?'正在解析本地 quotes.html':'正在读取公开列表页…'
   $('status').textContent='采集中'
   try{
-    result=await request(demo?'demo':'trial',{url,demand})
+    result=await request(demo?'demo':'trial',{url,demand,pages:Number($('pages').value),render:$('render').checked})
     await drain()
     while(replay)await new Promise(ok=>setTimeout(ok,30))
     busy=false;stage(3)
-    $('job').textContent=(demo?'离线演示':'首屏试跑')+'　 /　 '+result.count+' 条　 /　 '+(demo?'未写入':'等待确认收录')
-    $('status').textContent='试跑完成'
+    $('job').textContent=(demo?'离线演示':'采集完成')+'　 /　 '+result.count+' 条　 /　 '+(demo?'未写入':'等待确认收录')
+    $('status').textContent='采集完成'
+    if(page==='factory'&&!document.querySelector('dialog[open]'))preview()
     if(!demo){const info=await request('topics');$('names').replaceChildren(...info.topics.map(t=>new Option(t,t)))}
   }catch(e){
     phases.length=0;busy=false;stage(Math.max(phase,0),true)
-    $('job').textContent=e.message;$('status').textContent='试跑失败'
+    $('job').textContent=e.message;$('status').textContent='采集失败'
   }finally{controls()}
 }
 $('entry').onsubmit=e=>{e.preventDefault();run(false)}
@@ -317,14 +391,14 @@ $('commit').onsubmit=async e=>{
   try{
     await request('save',{topic})
     $('drawer').close();phase=4;stage(4);$('job').textContent='已收录到 '+topic
-    $('status').textContent='资料已保存';notify('已保存，可在资料库查看')
+    $('status').textContent='资料已保存';$('query').value='';await go('archive',topic);notify('已收录到 '+topic)
   }catch(err){$('rule').textContent=err.message}
   finally{busy=false;controls()}
 }
 all('.close').forEach(btn=>btn.onclick=()=>btn.closest('dialog').close())
 
 // The dial and its follower settle independently, including across the 0° seam.
-const choices=[['观测站','home'],['采集工厂','factory'],['资料库','archive'],['研究专题','research'],['通用采集','collector'],['资料工作台','reader']]
+const choices=[['观测站','home'],['采集工厂','factory'],['资料与研究','archive'],['专题问答','ask'],['采集选项','options'],['导入文件','import']]
 const pi=Math.PI,cell=pi/3,dial=$('dial')
 function point(a,r){return [Math.sin(a)*r,-Math.cos(a)*r]}
 function svg(tag,props,text=''){
@@ -387,10 +461,15 @@ function showDial(){
   pos=target-.85;lag=target-1.8;lv=v=0;dial.showModal()
 }
 $('menu').onclick=showDial
-function enter(){
+async function enter(){
   dial.close()
   const key=choices[picked][1]
-  if(picked<3)go(key);else open(key)
+  if(picked<3)return go(key)
+  if(key==='options'){$('options').click();return}
+  if(key==='import'){$('loadFile').click();return}
+  await go('archive')
+  if($('ask').disabled)notify('请先采集或导入资料，再提问')
+  else $('ask').click()
 }
 $('hub').onclick=enter
 const angle=e=>{
@@ -409,7 +488,7 @@ $('ring').onpointermove=e=>{
 $('ring').onlostpointercapture=()=>{drag=null;pick(Math.round(target))}
 dial.onwheel=e=>pick(Math.round(target)+Math.sign(e.deltaY))
 document.addEventListener('keydown',e=>{
-  if(e.target.matches?.('input:not([type=range]),select,textarea')||$('drawer').open||$('researchBox').open||e.ctrlKey||e.altKey)return
+  if(e.target.matches?.('input:not([type=range]),select,textarea')||document.querySelector('dialog[open]:not(#dial)')||e.ctrlKey||e.altKey)return
   if(e.key.toLowerCase()==='t'){showDial();return}
   if(!dial.open){
     if(page!=='archive'&&!e.repeat){
@@ -459,12 +538,28 @@ window.verify=async name=>{
     for(let i=0;!scene&&i<24;i++)await new Promise(resolve=>setTimeout(resolve,50))
     if(!scene)return
   }
+  else if(name==='options')$('options').click()
+  else if(name==='import'){
+    const transfer=new DataTransfer()
+    transfer.items.add(new File(['title,source\n轨道校准,测试站\n'],'test.csv'))
+    $('file').files=transfer.files
+    await $('file').onchange()
+    if(result?.count!==1||!$('drawer').open)return
+  }
+  else if(name==='saved'){
+    $('dest').value='轨道测试'
+    await $('commit').onsubmit({preventDefault(){}})
+    if(page!=='archive'||matched.length!==1||matched[0].title!=='轨道校准')return
+    await exportReport(reportToken,$('export'))
+    if(!$('notice').textContent.includes('.html'))return
+  }
   else if(name==='cut'){view.cut=view.overview=true;view.split=view.line=false;syncView()}
-  else if(name==='port'){switchSite(1);illuminate('dusk')}
-  else if(name==='space'){switchSite(2);illuminate('night')}
-  else if(name==='line'){switchSite(0);illuminate('day');view.line=view.split=true;syncView()}
+  else if(name==='dusk'){$('configBox').close();illuminate('dusk')}
+  else if(name==='night'){illuminate('night')}
+  else if(name==='line'){setTools(true);illuminate('day');view.line=view.split=true;syncView()}
   else if(name==='dial')showDial()
   else if(name==='review'){
+    await library('星际通信 · 本机测试')
     illuminate('night')
     $('ask').click()
     if(!box.open)return
@@ -473,8 +568,8 @@ window.verify=async name=>{
     await $('review').onsubmit({preventDefault(){}})
     if(!token)return
   }
-  else if(name==='sample') {await run(true);if(result?.count!==5)return;preview()}
-  else {if($('drawer').open)$('drawer').close();go(name)}
+  else if(name==='sample') {await run(true);if(result?.count!==5||!$('drawer').open)return}
+  else {if($('drawer').open)$('drawer').close();await go(name)}
   if(name==='archive'&&!scene)return
   document.body.dataset.proof=name+' / '+(scene?'webgl':'fallback')+' / '+fps
 }

@@ -67,12 +67,40 @@ class StationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.station.handle(answer)
 
-    def test_native_routing_allows_known_panels_only(self):
-        from crawler.starry import panel_message
+    def test_one_window_import_report_and_no_legacy_dispatch(self):
+        import base64
+        call = self.station.handle
         with self.assertRaises(ValueError):
-            panel_message({"panel": "powershell"})
-        self.assertEqual(panel_message({"panel": "research", "topic": "星", "query": "信号"}),
-                         {"panel": "research", "topic": "星", "query": "信号"})
+            call(dict(op="open", panel="reader"))
+        raw = base64.b64encode("title,source\n观测记录,台站\n".encode()).decode()
+        call(dict(op="import", name="log.csv", content=raw))
+        self.assertEqual(call(dict(op="topics"))["topics"], [])
+        call(dict(op="save", topic="观测"))
+        found = call(dict(op="search", topic="观测"))
+        self.assertEqual(found["watchable"], 0)
+        with self.assertRaises(ValueError):
+            call(dict(op="refresh", topic="观测"))
+        saved = call(dict(op="report", token=found["token"]))
+        self.assertIn("观测记录", (self.home / saved["file"]).read_text("utf8"))
+        with self.assertRaises(ValueError):
+            call(dict(op="import", name="../log.csv", content=raw))
+
+    def test_multiple_pages_and_monitor(self):
+        url = "https://example.org/feed"
+        def page(start):
+            items = "".join(f'<article><h2><a href="/{i}">条目{i}</a></h2></article>'
+                            for i in range(start, start+5))
+            return f'<html><body><main>{items}</main><a rel="next" href="/next">下一页</a></body></html>'
+        call = self.station.handle
+        with patch("crawler.url_plan.fetch_page", return_value=(page(0), url)), \
+                patch("crawler.missions.fetch_page", return_value=(page(5), "https://example.org/next")):
+            data = call(dict(op="trial", url=url, demand="标题 链接", pages=2))
+        self.assertEqual(data["count"], 10)
+        call(dict(op="save", topic="观测"))
+        with patch("crawler.missions.fetch_page", side_effect=[
+                (page(0), url), (page(6), "https://example.org/next")]):
+            self.assertEqual(call(dict(op="refresh", topic="观测"))["updated"], 1)
+        self.assertIn("变化", call(dict(op="search", topic="观测"))["history"][0]["title"])
 
     def test_reject_arbitrary_actions_and_private_addresses(self):
         for cmd in ({"op": "run"}, {"op": "trial", "url": "http://localhost/"}):

@@ -14,7 +14,6 @@ import argparse
 import json
 import os
 import sys
-import time
 from pathlib import Path
 
 
@@ -145,7 +144,6 @@ def _single_instance() -> bool:
 
 
 def main() -> int:
-    started = time.perf_counter()
     raw_args = sys.argv[1:]
     base_dir = _resolve_base_dir()
     sys.path.insert(0, str(base_dir))
@@ -164,29 +162,20 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true", help="自检后自动退出")
     args, _unknown = parser.parse_known_args()
 
+    from crawler.starry import run
     host = base_dir / "StarryUI" / "Station.exe"
-    if not getattr(sys, "frozen", False) and "--starry" in raw_args:
+    if not getattr(sys, "frozen", False):
         host = base_dir / ".tmp" / "starry-preview" / "StarryUI" / "Station.exe"
-        if not host.is_file():
-            raise SystemExit("请先运行 python tools/starry_host.py")
-    if not args.smoke and "--classic" not in raw_args and host.is_file():
-        from crawler.starry import run
-        try:
-            code = run(base_dir, host, "--proof" in raw_args)
-            if code == 0 or "--proof" in raw_args:
-                return code
-        except OSError:
-            if "--proof" in raw_args:
-                raise
-    if not args.smoke and "--station-input" not in raw_args and not _single_instance():
-        return 0
-
-    if not args.smoke:
-        _apply_saved_preferences(base_dir)
-
-    from crawler.gui import main as gui_main
-
-    return gui_main(base_dir=base_dir, smoke=args.smoke, started=started)
+    try:
+        code = run(base_dir, host, "--proof" in raw_args, args.smoke)
+    except OSError:
+        code = 4
+    if code and not args.smoke and "--proof" not in raw_args and sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            None, "请检查 StarryUI 文件夹和 WebView2 运行时。源码运行请先执行 python tools/starry_host.py。",
+            "星 STARRY · 启动失败", 16)
+    return code
 
 
 if __name__ == "__main__":

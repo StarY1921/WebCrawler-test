@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-import os
+import base64
 import secrets
 import subprocess
 import sys
@@ -16,6 +16,7 @@ from .discovery import Edition, Record
 
 class Station:
     def __init__(self, home, bundle):
+        self.exports = {}
         self.analysis = None
         self.lib = m.Library(home / "ResearchData" / "missions.sqlite3")
         self.sample = bundle / "assets" / "demo" / "quotes.html"
@@ -30,6 +31,36 @@ class Station:
         op = msg["op"]
         if op == "topics":
             return {"topics": list(dict.fromkeys(t for _, t, _, _ in self.lib.list()))}
+        if op == "import":
+            name = msg["name"]
+            if (Path(name).suffix.lower() not in (".csv", ".json", ".jsonl")
+                    or any(c in name for c in "/\\:") or len(msg["content"]) > 2_800_000):
+                raise ValueError("请选择 2 MB 以内的 CSV、JSON 或 JSONL 文件。")
+            ed = m.parse_table(base64.b64decode(msg["content"], validate=True), name)
+            self.pending = ed, None
+            return {"count": len(ed.rows), "duplicates": ed.removed, "note": name,
+                    "rows": [self.row(r, r.source) for r in ed.rows[:50]]}
+        if op == "refresh":
+            docs = [d for d in self.lib.documents(m.topic_name(msg["topic"])) if d.recipe]
+            if not docs:
+                raise ValueError("请先收录可复查的公开网页。")
+            failed = 0
+            for doc in docs:
+                try:
+                    fresh = m.refresh(doc)
+                    self.lib.update(doc.key, fresh)
+                except Exception:
+                    failed += 1
+            return {"updated": len(docs)-failed, "failed": failed}
+        if op == "report":
+            if msg["token"] not in self.exports:
+                raise ValueError("请重新检索后导出。")
+            topic, hits, answer, question = self.exports[msg["token"]]
+            folder = self.lib.path.parent / "Reports"
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / ("STARRY-" + secrets.token_hex(5) + ".html")
+            m.report(path, topic, hits, answer, question)
+            return {"file": str(path.relative_to(self.lib.path.parent.parent))}
         if op == "discard":
             if self.analysis and msg.get("token") == self.analysis[0]:
                 self.analysis = None
@@ -41,21 +72,24 @@ class Station:
             req = m.research_request(msg["profile"], msg["endpoint"], msg["model"],
                                      msg["key"], msg["question"], hits)
             token = secrets.token_hex(16)
-            self.analysis = token, req, len(hits)
+            self.analysis = token, req, hits, msg["question"]
             preview = req.confirm_text if req.profile == "cloud" else (
                 f"本机服务　{req.destination}\n模型　{req.model}\n\n{req.text}")
             return {"token": token, "preview": preview}
         if op == "answer":
             if not self.analysis or msg.get("approved") is not True or msg.get("token") != self.analysis[0]:
                 raise ValueError("请重新预览并确认本次发送。")
-            _, req, count = self.analysis
+            _, req, hits, question = self.analysis
             self.analysis = None
             try:
                 text = run_request(req, approved=True)
             except Exception:
                 raise ValueError("模型请求失败，请检查服务地址、模型名和认证信息。") from None
-            if not m.valid_answer(text.split("\n\n本次依据\n")[0], count):
+            if not m.valid_answer(text.split("\n\n本次依据\n")[0], len(hits)):
                 raise ValueError("回答缺少有效的逐行引用，请调整问题后重新预览。")
+            self.exports[msg["token"]] = hits[0].doc.topic, hits, text.split("\n\n本次依据\n")[0], question
+            while len(self.exports) > 2:
+                self.exports.pop(next(iter(self.exports)))
             return {"text": text}
         if op == "search":
             docs = self.lib.documents(m.topic_name(msg["topic"]))
@@ -66,7 +100,10 @@ class Station:
                 history.append({"source": d.checked or "未检查", "date": d.edition.name,
                                 "title": f"{len(delta)} 项变化" if d.previous else "首次收录",
                                 "detail": "\n".join(delta[:12]) or "暂无变化记录", "link": ""})
-            return {"history": history, "rows": [self.row(h.row, h.doc.edition.name) for h in hits],
+            token = secrets.token_hex(16)
+            self.exports = {token: (msg["topic"], hits, "", "")}
+            return {"token": token, "watchable": sum(bool(d.recipe) for d in docs),
+                    "history": history, "rows": [self.row(h.row, h.doc.edition.name) for h in hits],
                     "count": sum(len(d.edition.rows) for d in docs), "sources": len(docs)}
         if op == "save" and self.pending:
             ed, recipe = self.pending
@@ -94,53 +131,24 @@ class Station:
             url, demand = msg.get("url", ""), msg.get("demand", "")
             if len(url) > 2048 or len(demand) > 512:
                 raise ValueError("网址或需求过长。")
-            ed, recipe, note = m.trial(url, demand, on_extract=lambda: progress("extract"),
-                                       on_dedup=lambda: progress("dedup"))
+            ed, recipe, note = m.trial(
+                url, demand, pages=msg.get("pages", 1), render=msg.get("render") is True,
+                on_extract=lambda: progress("extract"), on_dedup=lambda: progress("dedup"))
             self.pending = ed, recipe
         progress("preview")
         return {"count": len(ed.rows), "duplicates": ed.removed, "note": note[:256],
                 "rows": [self.row(r, r.source) for r in ed.rows[:50]]}
 
 
-def panel_message(msg):
-    panel = msg["panel"]
-    if panel not in ("reader", "collector", "research", "assistant"):
-        raise ValueError("未识别的工作区。")
-    return {"panel": panel, "topic": str(msg.get("topic", ""))[:80], "query": str(msg.get("query", ""))[:256]}
-
-
-class Workbench:
-    """Keep navigation private to the current desktop session."""
-
-    def __init__(self, home):
-        self.home = home
-        self.child = None
-
-    def open(self, msg):
-        route = panel_message(msg)
-        if self.child is None or self.child.poll() is not None:
-            cmd = [sys.executable]
-            if not getattr(sys, "frozen", False):
-                cmd.append(str(self.home / "launcher_gui.py"))
-            env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
-            self.child = subprocess.Popen(
-                [*cmd, "--classic", "--station-input"], cwd=self.home, env=env,
-                stdin=subprocess.PIPE, text=True, encoding="utf8",
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        self.child.stdin.write(json.dumps(route, ensure_ascii=True) + "\n")
-        self.child.stdin.flush()
-
-
-def run(home, host, proof=False):
+def run(home, host, proof=False, smoke=False):
     """Private anonymous pipes only. The renderer gets no filesystem or shell access."""
-    scratch = tempfile.TemporaryDirectory() if proof else None
+    scratch = tempfile.TemporaryDirectory() if proof or smoke else None
     station = Station(Path(scratch.name) if scratch else home, Path(getattr(sys, "_MEIPASS", home)))
     if proof:
         station.lib.save("星际通信 · 本机测试", Edition("news", "采集文摘", "演示通讯",
                          tuple(Record("2026-12", name, "测试样例") for name in
                                ("高海拔天线阵列调试", "深空观测站信号记录", "多频段接收机对照"))))
-    desktop = Workbench(home)
-    child = subprocess.Popen([str(host), *(["--proof"] if proof else [])], cwd=host.parent,
+    child = subprocess.Popen([str(host), *(["--proof"] if proof else ["--smoke"] if smoke else [])], cwd=host.parent,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
     def reply(data):
@@ -153,11 +161,7 @@ def run(home, host, proof=False):
             try:
                 msg = json.loads(line)
                 ident = msg["id"]
-                if msg["op"] == "open":
-                    desktop.open(msg)
-                    result = {}
-                else:
-                    result = station.handle(msg, lambda phase: reply({"id": ident, "phase": phase}))
+                result = station.handle(msg, lambda phase: reply({"id": ident, "phase": phase}))
                 reply({"id": ident, "result": result})
             except ValueError as exc:
                 reply({"id": ident, "error": str(exc)[:180]})

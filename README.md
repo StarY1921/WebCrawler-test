@@ -2,17 +2,17 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1222-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1223-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **星 STARRY** 是 Windows 桌面采集与研究工具，原名寻据。完整解压 STARRY-Windows.zip，在可写目录双击 STARRY.exe。保留同级的 StarryUI 和 _internal。三维界面使用系统 WebView2 Runtime，随包提供 Three.js、字体与模型代码。
 
-1. **观测站**　拖动阵列，滚轮缩放。点「离线演示」读取内置的五条样例。输入公开列表网址和需求，点「开始试跑」会访问该网页。
-2. **采集工厂**　查看读取、提取、去重、预览和保存状态。点击设备或左侧步骤查看部件。首屏结果确认后才写入专题。演示不会写入资料库。
-3. **资料库**　按专题检索，点击来源图节点定位记录。「来源变化」展示专题各来源与前次快照的差别。AI 专题问答取前八条匹配记录，先核对服务地址与证据，再确认发送一次。监控与简报仍在经典工作台。需要翻页、渲染和详细配置时打开「通用采集」。
-4. **功能导航**　按 T 打开转盘，拖动、滚轮或方向键选择，Enter 进入，Esc 返回。右上角切换动效和音效。图形异常时可用 STARRY.exe --classic 打开经典界面。
-5. **场景与视图**　首页可切换雪岭、港口和轨道站。右上角切换白昼、日暮、夜航。L 线稿、C 拆解、V 剖面、G 俯视、X 净览、R 复位。剖面可拖动滑块，输入文字时快捷键暂停。
+1. **观测站**　输入公开列表网址和需求，点「开始采集」。默认采一页。「采集选项」可选择最多 10 页和浏览器渲染。仅跟随识别到的同站下一页。「离线演示」读取内置五条样例。
+2. **采集工厂**　查看读取、提取、去重、预览和保存状态。完成后自动预览，确认收录后直接进入专题。演示不会写入资料库。
+3. **资料与研究**　按专题检索，点击来源图节点定位记录。可导入 2 MB 以内的 CSV、JSON 或 JSONL。问答取前八条匹配记录，先核对服务地址与证据，再确认发送一次。外部 API 可能产生费用。
+4. **监控与简报**　已收录的网页可立即复查或在应用运行期间每 15 分钟复查。「来源变化」比较最近两份不同快照。当前检索结果（最多 48 条）或带引用的问答可导出到程序目录下的 ResearchData/Reports。
+5. **导航与视图**　按 T 打开转盘，方向键选择，Enter 进入，Esc 返回。首页只保留太空站，右上角切换白昼、日暮和夜航。右下角「视图」提供 L 线稿、C 拆解、V 剖面、G 俯视、X 净览与 R 复位。无法启用三维时仍可采集和查阅资料。
 
 源码运行需要 Python 依赖、Node.js 和 Windows x64 的 .NET Framework 编译器。首次构建需下载锁定的 npm 和 NuGet 包。
 
@@ -20,7 +20,7 @@
     .\.venv\Scripts\python.exe launcher_gui.py --starry
     .\.venv\Scripts\python.exe tools\build_navigator.py
 
-隔离构建目录包含 dist/STARRY。运行 STARRY.exe --smoke 自检经典功能，--proof 在临时资料库中验证新窗口并生成五张检查截图。保留未启动过的干净构建用于分享。后文旧单文件构建步骤仅供历史维护参考。
+隔离构建目录包含 dist/STARRY。运行 STARRY.exe --smoke 自检 WebView2 窗口，--proof 在临时资料库中验证采集、导入、保存、问答预览与窗口按钮。保留未启动过的干净构建用于分享。后文旧单文件构建步骤仅供历史维护参考。
 
 ## 从采集到研究简报
 
