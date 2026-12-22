@@ -68,3 +68,38 @@ body[data-page=browser] :is(#stage,#viewTools,#engineering,footer,.sun,.orbit){d
 #assistant details{margin-top:10px}
 @media(max-width:1100px){#menu kbd,.brand b{display:none}nav{gap:12px}.tools{gap:4px}#entry{padding:11px}.compose{gap:3px}.compose .primary{padding:0 9px}}
 @media(max-height:700px){#home .caption{display:none}#entry{margin-top:15px}#home h1{margin-top:10px}}
+
+/* Persistent browser chrome */
+header{display:block;inset:0 0 auto;height:93px;min-height:0;background:var(--paper);z-index:8}
+#strip,#toolbar{display:flex;align-items:center;gap:10px;padding:0 18px}
+#strip{background:color-mix(in srgb,var(--ink) 5%,var(--paper));height:42px}
+#strip .brand{font-size:15px;gap:5px;margin-right:8px}
+#strip .brand svg{width:24px;height:24px}
+#strip .brand b{font-size:13px}
+#strip nav{margin-left:auto;gap:18px;flex-shrink:0}
+#strip nav button{font-size:13px}
+#tabs{align-self:end;gap:3px;scrollbar-width:none;align-items:end;min-width:0}
+#tabs .tab{flex:none;display:flex;align-items:center;background:transparent;border-radius:9px 9px 0 0;height:36px;color:var(--muted);padding:0 6px;min-width:145px;border:0}
+#tabs .tab.active{background:var(--paper);color:var(--ink);box-shadow:inset 0 3px var(--gold)}
+#tabs .tab button{color:inherit;border:0;max-width:158px;background:none;padding:4px 9px;font-size:13px;font-weight:500}
+#tabs .tab button:first-child{flex:1;text-align:left}
+#tabs .tab button:last-child{font-size:18px;padding:0 7px}
+#tabs .homeTab{font-size:13px;font-weight:600;padding:0 20px}
+#tabs .tab:hover,#tabs .tab button:last-child:hover,#location button:hover,#plus:hover{background:var(--glass)}
+#plus{border-radius:6px;padding:2px 6px;font-size:19px}
+#toolbar{height:50px;gap:14px}
+#location{flex:1;min-width:0;gap:3px}
+#location button{border:none;background:none;font-size:18px;padding:2px 8px;height:32px}
+#location #address{font:14px Inter,"Microsoft YaHei UI",sans-serif;border-radius:20px;height:35px;padding:0 75px 0 17px;margin-left:9px;background:var(--glass)}
+#location #bookmark{margin-left:-74px}
+#toolbar .tools button{height:31px;min-width:31px;font-size:12px}
+#side{background:var(--gold);color:#181b1c;padding:6px 14px;border-radius:18px;font-size:13px}
+#browser{inset:93px 0 0;grid-template-rows:1fr;gap:0}
+#panes{gap:0}
+#panes.collapsed{grid-template-columns:1fr}
+#panes.collapsed #assistant{display:none}
+#assistant{border-left:1px solid var(--line);border-radius:0;padding:24px 18px}
+#viewport{border-radius:0}
+#archive{top:calc(46vh + 46px);max-height:calc(90vh - 93px)}
+#locator{top:max(112px,16vh)}
+@media(max-height:735px){#home,#factory{top:54%}#factory h2{font-size:24px}#home h1{font-size:43px}}

@@ -231,7 +231,11 @@ class Station : Form {
         core.NavigationCompleted+=(s,e)=>Report(id,e.IsSuccess?"loaded":"failed",core.Source);
         tab.KeyDown+=(s,e)=>{
             if(e.Control && (e.KeyCode==Keys.K||e.KeyCode==Keys.T||e.KeyCode==Keys.W||e.KeyCode==Keys.L))
+            {
+                e.Handled=true;
+                view.Focus();
                 Report(id,"key",e.KeyCode.ToString());
+            }
         };
         Report(id,"ready","");
     }

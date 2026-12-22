@@ -6,9 +6,10 @@
 <body data-page="home">
 <div id="sky"><div class="sun"></div><div class="orbit"></div><div class="orbit small"></div></div>
 <div id="stage"></div><div id="grain"></div>
-<header><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
-<nav><button data-page="home">首页</button><button data-page="browser">浏览器</button><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav>
-<div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu">快捷操作 <kbd>Ctrl K</kbd></button></div></header>
+<header><div id="strip"><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
+<div id="tabs"></div><button id="plus" title="新标签页 Ctrl+T">＋</button>
+<nav><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav></div>
+<div id="toolbar"><form id="location"><button type="button" id="back" title="后退">←</button><button type="button" id="forward" title="前进">→</button><button type="button" id="reload" title="刷新">↻</button><input id="address" aria-label="地址栏" placeholder="搜索、输入网址，或说「帮我找…」"><button id="bookmark" type="button" title="收藏">☆</button><button>↗</button></form><button id="side" aria-expanded="true">✦　采集助手</button><div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu" title="快捷操作 Ctrl+K" aria-label="快捷操作">⋯</button></div></div></header>
 <main id="home">
 <div class="eyebrow"><em></em> STARRY　 /　 ORBITAL RESEARCH</div>
 <h1>星 <strong>STARRY</strong></h1><h2>今天想探索什么？</h2>
@@ -16,10 +17,10 @@
 <textarea id="demand" aria-label="采集需求" placeholder="描述想找的资料，或粘贴网址并告诉我需要哪些字段…" maxlength="2560"></textarea>
 <div class="compose"><select id="mode" aria-label="采集方式"><option value="auto">自动识别</option><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
 <button type="button" id="options">采集选项</button><button type="submit" class="primary">开始采集　↗</button></div></form>
-<div class="actions"><button id="demo">▷　离线演示</button><button id="settings">模型设置</button><button id="visit">打开网页 →</button></div>
+<div class="actions"><button id="demo">▷　离线演示</button><button id="settings">模型设置</button><button id="visit">浏览搜索 →</button></div>
 <p class="caption">网址采集 · 新闻 · GitHub　 /　 可接入全网搜索</p></main>
 <main id="browser" hidden>
-<div id="tabs"></div><form id="location"><button type="button" id="back">←</button><button type="button" id="forward">→</button><button type="button" id="reload">↻</button><input id="address" aria-label="地址栏" placeholder="搜索或输入网址"><button id="bookmark" type="button" title="收藏">☆</button><button>前往</button></form>
+
 <div id="panes"><div id="viewport"><span>在上方输入网址或搜索词</span></div>
 <aside id="assistant"><div class="eyebrow"><em></em> STARRY　/　助手</div>
 <h3>采集当前网页</h3><textarea id="need" placeholder="例如，只要商品名称、价格和链接" maxlength="512"></textarea>

@@ -85,11 +85,11 @@ all('[data-tool]').forEach(b=>b.onclick=()=>{
 })
 syncView()
 illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
-async function go(next,preferred){
+async function go(next,preferred,fromTab=false){
   page=next;document.body.dataset.page=next
   for(const id of ['home','factory','archive','browser'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
-  browser.layout();resetView();selected=-1;tone()
+  browser.pageChanged(next,fromTab);resetView();selected=-1;tone()
   if(next==='archive')await library(preferred||$('topic').value)
 }
 let reportToken='',answerToken=''

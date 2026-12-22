@@ -15,6 +15,25 @@ export function navigation({request,go,run,notify,bridge}){
  const tabs=new Map(),marks=JSON.parse(localStorage.marks||'[]'),recent=JSON.parse(localStorage.recent||'[]')
  const send=(op,data='',id=active)=>bridge.postMessage('tab:'+id+':'+op+':'+data)
  const current=()=>tabs.get(active)
+ const page=()=>document.body.dataset.page
+ const onSite=()=>page()==='browser'&&current()?.url
+ const pinned=()=>!active||!['home','browser'].includes(page())
+ function pageChanged(next,fromTab){
+   if(!fromTab&&next!=='browser')active=0
+   $('address').blur()
+   display()
+ }
+ $('plus').onclick=()=>create('')
+ $('side').onclick=()=>{
+   if(!onSite()){
+     if(page()!=='home')go('home')
+     $('demand').focus()
+     return
+   }
+   const hidden=$('panes').classList.toggle('collapsed')
+   $('side').setAttribute('aria-expanded',!hidden)
+   requestAnimationFrame(layout)
+ }
  function layout(){
    const r=$('viewport').getBoundingClientRect()
    if(document.querySelector('dialog[open]')||!current()?.url||!r.width){send('hide');return}
@@ -23,13 +42,21 @@ export function navigation({request,go,run,notify,bridge}){
  new ResizeObserver(layout).observe($('viewport'))
  new MutationObserver(layout).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
  function display(){
-   $('tabs').replaceChildren()
+   const name=({factory:'采集任务',archive:'资料与研究'})[page()]||'新标签页'
+   const home=button('✦　'+name,()=>activate(0),'STARRY 首页')
+   home.className='tab homeTab'+(pinned()?' active':'')
+   $('tabs').replaceChildren(home)
    for(const [id,t] of tabs){
-     const b=button(t.title||'新标签页',()=>activate(id),t.url)
-     b.classList.toggle('active',id===active)
-     $('tabs').append(b,button('×',()=>close(id),'关闭标签'))
+     const item=document.createElement('div')
+     item.className='tab'+(id===active?' active':'')
+     const b=button(t.title||t.url||'新标签页',()=>activate(id),t.url)
+     b.onauxclick=e=>{if(e.button===1)close(id)}
+     item.append(b,button('×',()=>close(id),'关闭标签'))
+     $('tabs').append(item)
    }
-   $('tabs').append(button('＋',()=>create(''),'新标签'))
+   $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
+   for(const id of ['bookmark','back','forward','reload'])$(id).disabled=!onSite()
+   $('side').setAttribute('aria-expanded',!!onSite()&&!$('panes').classList.contains('collapsed'))
    if(document.activeElement!==$('address'))$('address').value=current()?.url||''
    $('bookmark').textContent=marks.includes(current()?.url)?'★':'☆'
    $('browserState').textContent=current()?.state||'仅读取公开网址，不传递登录态'
@@ -37,13 +64,17 @@ export function navigation({request,go,run,notify,bridge}){
    for(const u of [...new Set([...marks,...recent])])$('history').append(button((marks.includes(u)?'★ ':'')+u,()=>navigate(u),u))
    layout()
  }
- function activate(id){active=id;$('address').blur();display();if(!current()?.url)$('address').focus()}
+ function activate(id){
+   active=id
+   go(current()?.url?'browser':'home',undefined,true)
+   if(!current()?.url)$('address').focus()
+ }
  function close(id){
    lastClosed=tabs.get(id)?.url||'';send('close','',id);tabs.delete(id)
-   activate(id===active?[...tabs.keys()].pop()||0:active)
+   if(id===active)activate([...tabs.keys()].pop()||0);else display()
  }
  function create(url){
-   if(tabs.size>=10){$('browserState').textContent='最多 10 个标签';return}
+   if(tabs.size>=10){alert('最多打开 10 个网页标签，请先关闭一个。');return}
    const id=++serial;tabs.set(id,{url,title:'',state:url?'正在加载…':''})
    send('create','',id);activate(id)
  }
@@ -51,7 +82,7 @@ export function navigation({request,go,run,notify,bridge}){
    if(!current())return create(url)
    Object.assign(current(),{url,state:'正在加载…'})
    if(current().ready)send('go',encode(url))
-   $('address').blur();display()
+   activate(active)
  }
  function key(k){
    if(k==='T')create('')
@@ -64,7 +95,7 @@ export function navigation({request,go,run,notify,bridge}){
    const [,num,op,raw]=data.split(':'),id=Number(num),t=tabs.get(id),v=decode(raw)
    if(!t)return
    if(op==='ready'){t.ready=true;if(t.url)send('go',encode(t.url),id)}
-   if(op==='new')return create(v)
+   if(op==='new'&&id===active&&onSite())return create(v)
    if(op==='key')return key(v)
    if(op==='url'&&/^https?:/.test(v))t.url=v
    if(op==='title')t.title=v.slice(0,60)
@@ -141,8 +172,8 @@ export function navigation({request,go,run,notify,bridge}){
  $('filter').onkeydown=e=>{if(e.key==='Enter')$('commandsList').firstChild?.click()}
  $('menu').onclick=()=>{if(document.querySelector('dialog[open]'))return;$('filter').value='';$('filter').oninput();$('palette').showModal()}
  document.addEventListener('keydown',e=>{
-   if(e.ctrlKey&&document.body.dataset.page==='browser'&&['t','w','l'].includes(e.key)&&!document.querySelector('dialog[open]')){
-     e.preventDefault();key(e.key.toUpperCase())
+   if(e.ctrlKey&&['t','w','l'].includes(e.key.toLowerCase())&&!document.querySelector('dialog[open]')){
+     e.preventDefault();if(e.shiftKey&&e.key.toLowerCase()==='t'&&lastClosed)create(lastClosed);else key(e.key.toUpperCase())
    }
  })
  $('saveSearch').onclick=async()=>{
@@ -150,13 +181,14 @@ export function navigation({request,go,run,notify,bridge}){
    catch(e){$('modelState').textContent=e.message}
    finally{$('searchKey').value=''}
  }
- return {create,layout,async verify(){
+ return {create,layout,pageChanged,async verify(){
    create('proof')
    for(let i=0;i<65&&!current()?.loaded;i++)await new Promise(r=>setTimeout(r,100))
    if(!current()?.loaded||current().title!=='STARRY TEST')return false
    const first=active
    create('')
+   if(page()!=='home'||document.activeElement!==$('address'))return false
    close(active)
-   return active===first&&current()?.loaded
+   return active===first&&current()?.loaded&&onSite()
  }}
 }
