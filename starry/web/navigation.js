@@ -259,7 +259,7 @@ export function navigation({request,go,run,notify,bridge}){
    const mode=$('provider').value,d=await request('model',{mode})
    $('server').value=d.endpoint||(mode==='local'?'http://127.0.0.1:11434/v1':'')
    $('engine').value=d.model;$('secret').value=''
-   $('modelState').textContent=d.saved?'已加密保存。重新保存时请再次填写密钥。':'支持 OpenAI 兼容服务。本机模式需要已运行的模型服务。'
+   $('modelState').textContent=d.managed?'已识别本机模型，首次使用自动加载。闲置 10 分钟后释放，手动启动的服务继续运行。':d.saved?'已加密保存。重新保存时请再次填写密钥。':'支持 OpenAI 兼容服务。本机模式需要已运行的模型服务。'
  }
  $('settings').onclick=()=>{$('provider').value=$('mode').value==='cloud'?'cloud':'local';$('models').showModal();settings()}
  $('models').onclose=()=>$('searchKey').value=$('secret').value=''
@@ -268,8 +268,14 @@ export function navigation({request,go,run,notify,bridge}){
    const mode=$('provider').value
    if(op==='testModel'&&mode==='cloud'&&!confirm('向已保存服务发送测试请求？'))return
    try{
+     if(op==='testModel'){
+       const saved=await request('model',{mode})
+       if($('server').value!==saved.endpoint||$('engine').value!==saved.model||$('secret').value){
+         $('modelState').textContent='连接信息已修改，请先保存再测试。';return
+       }
+     }
      const data=await request(op,{mode,endpoint:$('server').value,model:$('engine').value,key:$('secret').value,approved:true})
-     $('secret').value='';$('mode').value=mode;$('modelState').textContent=data.text||'已保存，下一次采集将使用此模型。'
+     $('secret').value='';$('mode').value=mode;$('mode').dispatchEvent(new Event('change'));$('modelState').textContent=data.text||'已保存，下一次采集将使用此模型。'
    }catch(e){$('modelState').textContent=e.message}
  }
  $('explain').onclick=async()=>{

@@ -23,7 +23,7 @@
 
 <div id="panes"><div id="viewport"><span>在上方输入网址或搜索词</span></div>
 <aside id="assistant"><div class="eyebrow"><em></em> STARRY　/　助手</div>
-<h3>网页研究</h3>
+<div class="aiReadout" hidden></div><h3>网页研究</h3>
 <textarea id="need" aria-label="研究问题或采集要求" placeholder="想了解什么？例如，比较各页的价格和适用场景" maxlength="512"></textarea>
 <button class="primary" id="understand">读懂当前页 →</button>
 <button id="compareTabs">跨标签整理</button>
@@ -44,10 +44,10 @@
 <div class="pairs"><input id="collection" aria-label="专题名称" maxlength="80" list="names" value="网页研究"><button id="fileDigest">收录到专题</button></div>
 <button id="writeReport" class="primary">导出研究报告 ↓</button></div>
 <p id="digestNote" role="status"></p><button class="primary" id="gather">整理所选网页 →</button></dialog>
-<dialog class="sheet" id="models"><button class="close">×</button><div class="eyebrow">AI　/　CONNECTION</div><h2>模型设置</h2>
+<dialog class="sheet" id="models"><button class="close">×</button><div class="eyebrow">AI　/　CONNECTION</div><h2>模型设置</h2><p class="aiReadout" hidden></p>
 <select id="provider"><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
 <input id="server" aria-label="服务地址" placeholder="服务地址，含 /v1"><input id="engine" placeholder="实际模型名称"><input id="secret" type="password" autocomplete="off" placeholder="本次保存的密钥">
-<details><summary>可选 · 全网搜索</summary><p>默认查询新闻和 GitHub。启用 Brave Search 后，通用查询可检索网页，每次调用前确认。</p><input type="password" autocomplete="off" id="searchKey" placeholder="Brave Search API Key"><button id="saveSearch">保存密钥（留空停用）</button></details><p id="modelState"></p><div class="actions"><button class="primary" id="saveModel">保存并使用</button><button id="testModel">测试已保存连接</button></div></dialog>
+<details><summary>可选 · 全网搜索</summary><p>默认查询新闻和 GitHub。启用 Brave Search 后，通用查询可检索网页，每次调用前确认。</p><input type="password" autocomplete="off" id="searchKey" placeholder="Brave Search API Key"><button id="saveSearch">保存密钥（留空停用）</button></details><p id="modelState"></p><div class="actions"><button class="primary" id="saveModel">保存并使用</button><button id="testModel">测试连接</button></div></dialog>
 <dialog class="sheet" id="palette"><button class="close">×</button><div class="eyebrow">STARRY　/　快捷操作</div><input id="filter" placeholder="搜索功能…" autofocus><div id="commandsList"></div></dialog>
 <dialog class="sheet" id="analysis"><button class="close">×</button><h2>选文分析</h2><article id="excerpt"></article><button class="primary" id="explain">发送选文并总结</button><p id="analysisResult"></p></dialog><div id="engineering" hidden><button data-tool="line">L　线稿</button><button data-tool="split">C　拆解</button><button data-tool="cut">V　剖面</button><input hidden id="cutAt" type="range" min="-6" max="6" step=".05" value="0" aria-label="移动剖面"><button data-tool="overview">G　俯视</button><button data-tool="clean">X　净览</button></div>
 <button id="restore">X　返回</button><aside id="locator"><i></i><div>ISS　/　NASA VTAD<br><b>国际空间站</b></div></aside>
@@ -59,7 +59,7 @@
 <main id="archive" hidden><div class="eyebrow"><em></em> 03　 /　 EVIDENCE LIBRARY</div><h2>资料与研究</h2>
 <form id="find"><select id="topic" aria-label="选择专题"></select><input id="query" placeholder="检索专题内的标题和正文"><button class="primary">检索 →</button></form>
 <p id="summary"></p><div id="shelf"><section id="records"></section><div id="map"><div class="eyebrow">来源关系　 /　 前 8 条</div><svg id="network" viewBox="0 0 420 260"></svg><div id="zoom"><button aria-label="缩小">−</button><button aria-label="放大">+</button></div></div></div><div class="actions"><button id="ask" class="primary" disabled>AI 专题问答 →</button><button class="link" id="changes" disabled>来源变化</button><button id="monitor" disabled class="link">监控</button><button id="export" disabled class="link">导出简报</button><button id="loadFile" class="link">导入文件</button><input id="file" hidden type="file" accept=".csv,.json,.jsonl"></div></main>
-<footer><div><i class="dot"></i><span id="status">本机就绪</span></div><div class="ticks"></div><div id="perf"></div><time></time></footer>
+<footer><div><i class="dot"></i><span id="status">本机就绪</span></div><div class="ticks"></div><button class="aiReadout" hidden></button><div id="perf"></div><time></time></footer>
 <dialog class="sheet" id="configBox"><button class="close" aria-label="关闭">×</button><div class="eyebrow"><em></em> COLLECTION</div><h2>采集选项</h2>
 <label>最多读取 <select id="pages"><option value="1">1 页</option><option value="2">2 页</option><option value="3">3 页</option><option value="5">5 页</option><option value="10">10 页</option></select></label>
 <p>只跟随识别到的同站下一页。</p><label><input type="checkbox" id="render"> 使用浏览器渲染动态网页</label><p>适合内容需要 JavaScript 加载的网站，速度会稍慢。</p>
@@ -85,5 +85,5 @@
 <h2 id="toolTitle"></h2><p id="hint"></p><div id="forms"></div>
 <div id="feedback" role="status" hidden></div><pre id="output" tabindex="0" hidden></pre>
 <div id="commands"></div></div></dialog>
-<div id="notice" role="status" hidden></div><script type="module" src="main.js"></script>
+<div id="aiProgress" role="status" hidden></div><div id="notice" role="status" hidden></div><script type="module" src="main.js"></script>
 </body></html>

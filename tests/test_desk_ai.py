@@ -63,6 +63,7 @@ class SingleRecordAiTest(unittest.TestCase):
             self.assertIn("没有发送资料", run_request(req, session_factory=lambda: s))
             self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
             self.assertFalse(post.call_args.kwargs["allow_redirects"])
+            self.assertGreaterEqual(post.call_args.kwargs["json"]["max_tokens"], 256)
 
     def test_errors_redacted_and_once(self):
         req = self.request

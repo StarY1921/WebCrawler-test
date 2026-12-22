@@ -117,3 +117,12 @@ header{display:block;inset:0 0 auto;height:93px;min-height:0;background:var(--pa
 #sources p{margin:4px 0;color:var(--ink);font-size:14px}
 #insight{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.75}
 #insight:not(:empty){border-left:3px solid var(--gold);padding:0 15px}
+
+.aiReadout{font-size:12px;color:var(--muted);line-height:1.7;letter-spacing:0}
+.aiReadout::before,#aiProgress::before{content:"";display:inline-block;width:7px;height:7px;background:var(--gold);margin-right:9px;border-radius:50%}
+#assistant .aiReadout{margin-top:12px}
+#aiProgress{padding:12px 16px;background:var(--ink);color:var(--paper);font-size:13px;border-radius:7px}
+body>#aiProgress{position:fixed;bottom:10vh;left:50%;transform:translateX(-50%);z-index:20}
+dialog>#aiProgress{position:sticky;bottom:0;margin-top:12px}
+@media(prefers-reduced-motion:no-preference){#aiProgress::before{animation:pulseAI .9s ease-in-out infinite alternate}}
+@keyframes pulseAI{to{opacity:.35}}

@@ -113,7 +113,8 @@ def run_request(req: DeskRequest, *, approved: bool = False, session_factory=Non
         raise ValueError("外部发送未确认，本次没有请求。")
     endpoint = _endpoint(req.profile, req.endpoint)
     cfg = LlmConfig(enabled=True, profile=req.profile, base_url=endpoint, api_key=req.key,
-                    model=req.model, max_retries=0, timeout=12, max_tokens=16 if req.test else 500,
+                    model=req.model, max_retries=0, timeout=45 if req.profile == "local" else 12,
+                    max_tokens=(512 if req.profile == "local" else 16) if req.test else 500,
                     cache="off", log_usage=False, autostart=False)
     messages = [{"role": "user", "content": req.text}]
     if not req.test:

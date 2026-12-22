@@ -1,6 +1,7 @@
 """Bounded natural-language acquisition. Models never select arbitrary endpoints."""
 import json
 import re
+from contextlib import nullcontext
 from dataclasses import replace
 from urllib.parse import urlencode
 
@@ -17,13 +18,13 @@ PROMPT = ('将采集需求转成一个 JSON 对象，只输出 JSON。source 选
           'query 为精炼搜索词，fields 为原始网页需要的字段，用中文空格分隔。不得生成网址。')
 
 
-def profile(home, msg):
+def profile(home, msg, local=None):
     path = home / "settings.models.json"
     mode = msg.get("mode")
     if mode not in ("local", "cloud", "web"):
         raise ValueError("请选择本机或外部服务。")
     data = json.loads(path.read_text("utf8")) if path.exists() else {}
-    item = data.get(mode, {})
+    item = data.get(mode) or (local.defaults if mode == "local" and local else {})
     if msg["op"] == "model":
         return dict(endpoint=item.get("endpoint", ""), model=item.get("model", ""), saved=bool(item.get("key")))
     if msg["op"] == "configure":
@@ -46,7 +47,7 @@ def profile(home, msg):
     return dict(profile=mode, endpoint=item["endpoint"], model=item["model"], key=unprotect(item["key"]))
 
 
-def plan(text, config):
+def plan(text, config, local=None, progress=None):
     if not 0 < len(text.strip()) <= 2560:
         raise ValueError("请输入网址或需求。")
     url, prompt = split_request("", text)
@@ -59,7 +60,8 @@ def plan(text, config):
     fields = prompt
     if config and prompt:
         req = make_request(**config, test=True)
-        result = run_request(replace(req, text=prompt[:512], test=False, planner=True), approved=True)
+        with local.use(req, progress) if local else nullcontext():
+            result = run_request(replace(req, text=prompt[:512], test=False, planner=True), approved=True)
         try:
             obj = json.loads(result.strip().removeprefix("\x60\x60\x60json").strip("\x60\n "))
             if obj["source"] in SOURCES:
@@ -144,14 +146,14 @@ def article(url, render=False):
     return Edition("news", "网页正文", title[:120], (row,)), dict(url=url, article=True, render=render)
 
 
-def explore(home, msg, progress):
+def explore(home, msg, progress, local=None):
     mode = msg.get("mode", "auto")
     text = msg["demand"]
     urls = msg.get("urls", [])
     if not isinstance(urls, list) or len(urls) > 8:
         raise ValueError("一次最多采集 8 个标签。")
-    config = None if mode == "auto" else profile(home, msg)
-    spec = plan((urls[0]+" " if urls else "") + text, config)
+    config = None if mode == "auto" else profile(home, msg, local)
+    spec = plan((urls[0]+" " if urls else "") + text, config, local, progress)
     progress("extract")
     if spec["source"] != "page":
         if spec["source"] == "web" and msg.get("webApproved") is True:

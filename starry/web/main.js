@@ -6,6 +6,36 @@ let mode=Number(localStorage.quality??(matchMedia('(prefers-reduced-motion: redu
 const tags=['request','extract','dedup','preview','save']
 const steps=['请求页面','字段提取','记录去重','结果预览','专题写入']
 const phases=[]
+let aiJob=null,checkingAI=false,aiTimer
+const indicator=$('aiProgress')
+function paintAI(label,memory=''){
+  for(const el of all('.aiReadout')){
+    el.hidden=!label
+    el.textContent=[label,memory].filter(Boolean).join('　·　')
+  }
+}
+async function refreshAI(){
+  if(checkingAI||aiJob||document.hidden)return
+  checkingAI=true
+  try{
+    const d=await request('aiStatus')
+    if(!aiJob)paintAI(d.managed?d.model+(d.ready?'　在线':'　待命'):'',d.memory)
+  }catch{paintAI('')}finally{checkingAI=false}
+}
+function showAI(data){
+  if(data.phase==='ai-start')aiJob={id:data.id,start:Date.now()}
+  if(!aiJob)return
+  if(data.phase==='ai-generate')aiJob.generating=true
+  const host=document.querySelector('dialog[open]')||document.body
+  host.append(indicator)
+  indicator.hidden=false
+  const render=()=>{
+    if(!aiJob)return
+    indicator.textContent=(aiJob.generating?'本机 AI 正在生成':'正在连接并加载本机模型')+
+      '　'+Math.floor((Date.now()-aiJob.start)/1000)+' 秒'+(data.memory?'　·　'+data.memory:'')
+  }
+  clearInterval(aiTimer);render();aiTimer=setInterval(render,1000)
+}
 function request(op,fields={}){
   return new Promise((resolve,reject)=>{
     const id=++serial
@@ -16,6 +46,11 @@ function request(op,fields={}){
 bridge.addEventListener('message',({data})=>{
   const target=pending.get(data.id)
   if(!target)return
+  if(data.phase?.startsWith('ai-')){showAI(data);return}
+  if(aiJob?.id===data.id){
+    clearInterval(aiTimer);aiJob=null;indicator.hidden=true
+    refreshAI()
+  }
   if(data.phase){phases.push(tags.indexOf(data.phase));return}
   pending.delete(data.id)
   if(data.error)target.reject(new Error(data.error));else target.resolve(data.result)
@@ -509,6 +544,14 @@ window.verify=async name=>{
 }
 go('home');controls();quality()
 bridge.postMessage('ready')
+$('mode').onchange=()=>{localStorage.preferRules=$('mode').value==='auto'?'yes':'no';refreshAI()}
+document.querySelector('footer .aiReadout').onclick=()=>$('settings').click()
+request('model',{mode:'local'}).then(d=>{
+  if(d.managed&&localStorage.preferRules!=='yes'&&$('mode').value==='auto')$('mode').value='local'
+  refreshAI()
+}).catch(()=>{})
+setInterval(refreshAI,30000)
+document.addEventListener('visibilitychange',refreshAI)
 import('./scene.js').then(module=>{
   scene=module.build($('stage'));scene.step(phase);quality()
   if(mode!==2&&page==='home')document.body.classList.add('bootScan')
