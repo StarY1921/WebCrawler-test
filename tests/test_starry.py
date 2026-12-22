@@ -13,6 +13,39 @@ class StationTests(unittest.TestCase):
         self.home = Path(tmp.name)
         self.station = Station(self.home, Path(__file__).resolve().parents[1])
 
+    def test_tab_research_round_trip(self):
+        call = self.station.handle
+        pages = [dict(title="航天", url=f"https://example.org/{i}", text=f"轨道数据{i}。<script>") for i in range(2)]
+        snap = call(dict(op="digest", pages=pages + pages))
+        self.assertEqual(len(snap["rows"]), 2)
+        self.assertFalse(call(dict(op="topics"))["topics"])
+        key = snap["token"]
+        call(dict(op="fileDigest", snapshot=key, topic="轨道"))
+        self.assertEqual(call(dict(op="search", topic="轨道"))["count"], 2)
+        with patch("crawler.starry.run_request", return_value="对比 [1][2]") as send:
+            prep = call(dict(op="prepare", snapshot=key, question="比较", profile="local",
+                             endpoint="http://127.0.0.1:11434/v1", model="test", key=""))
+            send.assert_not_called()
+            self.assertIn("轨道数据1", prep["preview"])
+            call(dict(op="answer", token=prep["token"], approved=True))
+        for token in (key, prep["token"]):
+            html = (self.home / call(dict(op="report", token=token))["file"]).read_text("utf8")
+            self.assertIn("example.org/1", html)
+            self.assertNotIn("<script>", html)
+        self.assertIn("对比", html)
+
+    def test_tab_snapshot_guardrails(self):
+        call = self.station.handle
+        page = dict(title="测试", url="https://example.org/", text="资料")
+        for pages in ([], [page]*9, [dict(page, text=" ")], [dict(page, url="file:///secret")],
+                      [dict(page, url="https://example.org/?token=secret")]):
+            with self.assertRaises(ValueError):
+                call(dict(op="digest", pages=pages))
+        old = call(dict(op="digest", pages=[page]))
+        call(dict(op="digest", pages=[dict(page, text="新资料")]))
+        with self.assertRaises(ValueError):
+            call(dict(op="fileDigest", snapshot=old["token"], topic="测试"))
+
     def test_demo_is_offline_and_never_persisted(self):
         stages = []
         with patch("crawler.url_plan.fetch_page", side_effect=AssertionError):

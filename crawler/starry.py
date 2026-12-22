@@ -1,13 +1,16 @@
 ﻿"""Local desktop bridge. The renderer can submit operations, never paths or commands."""
 from __future__ import annotations
 
-import json
 import base64
+import hashlib
+import json
+import re
 import secrets
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import missions as m
 from .desk_ai import run_request
@@ -19,6 +22,7 @@ class Station:
         self.home, self.bundle = home, bundle
         self.studio = None
         self.exports = {}
+        self.snapshot = {}
         self.analysis = None
         self.lib = m.Library(home / "ResearchData" / "missions.sqlite3")
         self.sample = bundle / "assets" / "demo" / "quotes.html"
@@ -38,6 +42,43 @@ class Station:
     def row(record, name):
         return {"title": record.title[:160], "source": name[:100], "date": record.date[:32],
                 "detail": m.describe(record)[:900], "link": record.link[:1024]}
+
+    def digest(self, pages, question):
+        """Freeze selected rendered excerpts independently of the pending crawl."""
+        if not 1 <= len(pages) <= 8:
+            raise ValueError("请选择 1–8 个网页。")
+        seen, hits = set(), []
+        terms = set(re.findall(r"[a-z0-9]{2,}", question.lower()) + re.findall(r"(?=([一-鿿]{2}))", question))
+        for page in pages:
+            url = m.checked_url(page["url"].split("#", 1)[0])
+            if url in seen:
+                continue
+            seen.add(url)
+            host = urlsplit(url).hostname
+            text = page["text"][:12000].strip()
+            if not text:
+                raise ValueError(f"{host} 未找到正文，请等待加载或改用选文。")
+            parts = [s.strip() for s in re.split(r"(?<=[。！？.!?])\s*|\n+", text) if s.strip()]
+            def score(i):
+                line = parts[i].lower()
+                return (sum(term in line for term in terms if term), len(line) >= 18, -i)
+            chosen = sorted(range(len(parts)), key=score, reverse=True)[:4]
+            excerpt = " ".join(parts[i][:220] for i in chosen)
+            title = page["title"].strip()[:160] or host
+            row = Record("", title, host, url, summary=excerpt)
+            tag = hashlib.sha256(url.encode()).hexdigest()[:16]
+            ed = Edition("news", "网页摘录 " + tag, title, (row,))
+            m.encode(ed)
+            doc = m.Document(len(hits)+1, "网页研究", ed, None, {}, {}, "")
+            hits.append(m.Hit(doc, 0))
+        key = secrets.token_hex(16)
+        self.snapshot = {key: ("网页研究", hits, "", "")}
+        return {"token": key, "rows": [self.row(h.row, h.row.source) for h in hits]}
+
+    def selected_hits(self, msg):
+        if msg["snapshot"] not in self.snapshot:
+            raise ValueError("请重新整理网页。")
+        return self.snapshot[msg["snapshot"]][1]
 
     def handle(self, msg, progress=lambda stage: None):
         op = msg["op"]
@@ -77,10 +118,17 @@ class Station:
                 except Exception:
                     failed += 1
             return {"updated": len(docs)-failed, "failed": failed}
+        if op == "digest":
+            return self.digest(msg["pages"], msg.get("question", "")[:250])
+        if op == "fileDigest":
+            hits = self.selected_hits(msg)
+            self.lib.batch(msg["topic"], [(h.doc.edition, None, None) for h in hits])
+            return {"count": len(hits)}
         if op == "report":
-            if msg["token"] not in self.exports:
+            exports = self.snapshot if msg["token"] in self.snapshot else self.exports
+            if msg["token"] not in exports:
                 raise ValueError("请重新检索后导出。")
-            topic, hits, answer, question = self.exports[msg["token"]]
+            topic, hits, answer, question = exports[msg["token"]]
             folder = self.lib.path.parent / "Reports"
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / ("STARRY-" + secrets.token_hex(5) + ".html")
@@ -92,8 +140,11 @@ class Station:
             return {}
         if op == "prepare":
             self.analysis = None
-            docs = self.lib.documents(m.topic_name(msg["topic"]))
-            hits = m.retrieve(docs, msg.get("query", "")[:256], 8)
+            if "snapshot" in msg:
+                hits = self.selected_hits(msg)
+            else:
+                docs = self.lib.documents(m.topic_name(msg["topic"]))
+                hits = m.retrieve(docs, msg.get("query", "")[:256], 8)
             if msg.get("useSaved"):
                 from .orbit import profile
                 cfg = profile(self.home, dict(msg, mode=msg["profile"], approved=True))

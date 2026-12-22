@@ -488,6 +488,10 @@ window.verify=async name=>{
   else if(name==='line'){setTools(true);illuminate('day');view.line=view.split=true;syncView()}
   else if(name==='commands')$('menu').click()
   else if(name==='browser'){await go('browser');if(!await browser.verify())return}
+  else if(name==='digest'){
+    await $('understand').onclick()
+    if($('digestTools').hidden)return
+  }
   else if(name==='review'){
     await library('星际通信 · 本机测试')
     illuminate('night')
@@ -499,7 +503,7 @@ window.verify=async name=>{
     if(!token)return
   }
   else if(name==='sample') {await run(true);if(result?.count!==5||!$('drawer').open)return}
-  else {if($('drawer').open)$('drawer').close();await go(name)}
+  else {if($('digest').open)$('digest').close();if($('drawer').open)$('drawer').close();await go(name)}
   if(name==='archive'&&!scene)return
   document.body.dataset.proof=name+' / '+(scene?'webgl':'fallback')+' / '+fps
 }

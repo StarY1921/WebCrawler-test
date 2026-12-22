@@ -103,3 +103,17 @@ header{display:block;inset:0 0 auto;height:93px;min-height:0;background:var(--pa
 #archive{top:calc(46vh + 46px);max-height:calc(90vh - 93px)}
 #locator{top:max(112px,16vh)}
 @media(max-height:735px){#home,#factory{top:54%}#factory h2{font-size:24px}#home h1{font-size:43px}}
+
+#assistant h3{margin:22px 0 10px;font-size:19px}
+#assistant p{font-size:12px;line-height:1.65;color:var(--muted)}
+#assistant #need{height:84px;margin-bottom:10px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#digest{width:min(660px,90vw);max-height:85vh;overflow:auto}
+#digest :is(.pairs,article){margin:14px 0}
+#digest :is(.pairs>*,#writeReport,#approve,#gather){border-radius:7px;padding:12px;font-size:14px;width:100%;height:auto;min-width:0}
+#digest .pairs>*{background:var(--glass);border:1px solid var(--line)}
+#sources>*{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#sources small{color:var(--muted);display:block;margin:6px 0}
+#sources p{margin:4px 0;color:var(--ink);font-size:14px}
+#insight{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.75}
+#insight:not(:empty){border-left:3px solid var(--gold);padding:0 15px}

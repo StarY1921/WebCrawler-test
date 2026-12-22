@@ -9,7 +9,7 @@
 <header><div id="strip"><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
 <div id="tabs"></div><button id="plus" title="新标签页 Ctrl+T">＋</button>
 <nav><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav></div>
-<div id="toolbar"><form id="location"><button type="button" id="back" title="后退">←</button><button type="button" id="forward" title="前进">→</button><button type="button" id="reload" title="刷新">↻</button><input id="address" aria-label="地址栏" placeholder="搜索、输入网址，或说「帮我找…」"><button id="bookmark" type="button" title="收藏">☆</button><button>↗</button></form><button id="side" aria-expanded="true">✦　采集助手</button><div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu" title="快捷操作 Ctrl+K" aria-label="快捷操作">⋯</button></div></div></header>
+<div id="toolbar"><form id="location"><button type="button" id="back" title="后退">←</button><button type="button" id="forward" title="前进">→</button><button type="button" id="reload" title="刷新">↻</button><input id="address" aria-label="地址栏" placeholder="搜索、输入网址，或说「帮我找…」"><button id="bookmark" type="button" title="收藏">☆</button><button>↗</button></form><button id="side" aria-expanded="true">✦　研究助手</button><div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu" title="快捷操作 Ctrl+K" aria-label="快捷操作">⋯</button></div></div></header>
 <main id="home">
 <div class="eyebrow"><em></em> STARRY　 /　 ORBITAL RESEARCH</div>
 <h1>星 <strong>STARRY</strong></h1><h2>今天想探索什么？</h2>
@@ -23,11 +23,27 @@
 
 <div id="panes"><div id="viewport"><span>在上方输入网址或搜索词</span></div>
 <aside id="assistant"><div class="eyebrow"><em></em> STARRY　/　助手</div>
-<h3>采集当前网页</h3><textarea id="need" placeholder="例如，只要商品名称、价格和链接" maxlength="512"></textarea>
-<p id="browserState"></p>
-<button class="primary" id="capture">采集当前页 →</button><button id="readArticle">提取网页正文</button><button id="captureAll">合并采集打开的网页</button><button id="selection">分析选中文字</button>
-<button id="browserModel">模型设置</button><button id="browserOptions">采集选项</button>
+<h3>网页研究</h3>
+<textarea id="need" aria-label="研究问题或采集要求" placeholder="想了解什么？例如，比较各页的价格和适用场景" maxlength="512"></textarea>
+<button class="primary" id="understand">读懂当前页 →</button>
+<button id="compareTabs">跨标签整理</button>
+<p id="browserState" role="status"></p>
+<div class="pairs"><button id="selection">分析选文</button><button id="browserModel">模型设置</button></div>
+<h3>自动采集</h3><p>按上方要求重新请求公开网址，不带登录态。</p>
+<button id="capture">采集当前页列表 →</button>
+<div class="pairs"><button id="readArticle">提取正文</button><button id="browserOptions">采集选项</button></div>
+<button id="captureAll">合并采集打开的网页</button>
 <details><summary>收藏与历史</summary><div id="history"></div></details></aside></div></main>
+<dialog class="sheet" id="digest"><button class="close" aria-label="关闭">×</button>
+<div class="eyebrow">STARRY　/　RESEARCH</div><h2 id="digestTitle">选择研究资料</h2>
+<div id="sources"></div>
+<div id="digestTools" hidden><p id="focusQuestion"></p>
+<div class="pairs"><select id="brain" aria-label="分析模型"><option value="local">本机 AI</option><option value="cloud">外部 API</option></select><button id="think">AI 分析 →</button></div>
+<article id="insight"></article>
+<button id="approve" hidden class="primary">确认发送一次 →</button>
+<div class="pairs"><input id="collection" aria-label="专题名称" maxlength="80" list="names" value="网页研究"><button id="fileDigest">收录到专题</button></div>
+<button id="writeReport" class="primary">导出研究报告 ↓</button></div>
+<p id="digestNote" role="status"></p><button class="primary" id="gather">整理所选网页 →</button></dialog>
 <dialog class="sheet" id="models"><button class="close">×</button><div class="eyebrow">AI　/　CONNECTION</div><h2>模型设置</h2>
 <select id="provider"><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
 <input id="server" aria-label="服务地址" placeholder="服务地址，含 /v1"><input id="engine" placeholder="实际模型名称"><input id="secret" type="password" autocomplete="off" placeholder="本次保存的密钥">

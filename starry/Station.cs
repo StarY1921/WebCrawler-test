@@ -274,11 +274,30 @@ class Station : Form {
             if(op=="go"){
                 string url=Encoding.UTF8.GetString(Convert.FromBase64String(p[3]));
                 if(PublicPage(url))c.Navigate(url);
-                else if(proof && url=="proof")c.NavigateToString("<title>STARRY TEST</title><h1>Orbital Station</h1>");
+                else if(proof && url=="proof")c.NavigateToString("<title>STARRY TEST</title><h1>Orbital Station</h1><main><p>Orbital research station visible evidence.</p><textarea>private</textarea><div hidden>private</div></main>");
             }
             if(op=="back"&&c.CanGoBack)c.GoBack();
             if(op=="forward"&&c.CanGoForward)c.GoForward();
             if(op=="reload")c.Reload();
+            if(op=="read"){
+                var url=c.Source;
+                string text=await tab.ExecuteScriptAsync(@"(()=>{
+                    const root=document.querySelector('main, [role=main]')||document.body;
+                    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+                    let text='',n,count=0;
+                    while((n=walker.nextNode()) && text.length<12000 && ++count<15000){
+                        const el=n.parentElement;
+                        if(!n.data.trim()||el.isContentEditable||el.closest('nav,footer,form,textarea,select,script,style,noscript,[hidden],[aria-hidden=true],[role=textbox]'))continue;
+                        if(!el.getClientRects().length||getComputedStyle(el).visibility!=='visible')continue;
+                        text+=n.data.trim().slice(0,12000)+'\n';
+                    }
+                    return Array.from(text).slice(0,12000).join('');
+                })()");
+                if(tab.IsDisposed)return;
+                string source=proof && url=="about:blank"?"https://example.org/station":url;
+                Report(id,"read",p[3]+"\n"+(url==c.Source && PublicPage(source)?source:"")+"\n"+text);
+                return;
+            }
             if(op=="select")Report(id,"selection",await tab.ExecuteScriptAsync("String(window.getSelection()).slice(0,2000)"));
         } catch(Exception){Report(id,"failed","");}
     }
@@ -296,7 +315,7 @@ class Station : Form {
     }
 
     async Task Verify() {
-        foreach(string name in new[]{"home","studio","tools","options","dusk","night","line","cut","commands","browser","factory","sample","archive","import","saved","review"}) {
+        foreach(string name in new[]{"home","studio","tools","options","dusk","night","line","cut","commands","browser","digest","factory","sample","archive","import","saved","review"}) {
             await view.ExecuteScriptAsync("window.verify('"+name+"')");
             for(int i=0;i<80;i++){
                 var mark=await view.ExecuteScriptAsync("document.body.dataset.proof");

@@ -2,7 +2,7 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1232-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1234-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -10,6 +10,8 @@
 
 1. **首页**　粘贴公开列表页网址并补充要求，例如「提取标题、价格和链接」。也可直接输入「帮我找 GitHub 上的卫星轨道项目」。默认自动识别，采集结果经确认后才写入专题。
 2. **浏览器**　标签栏与地址栏常驻顶部。Ctrl+T 新建、Ctrl+W 关闭网页标签、Ctrl+Shift+T 恢复最近关闭的网页、Ctrl+L 定位地址栏。右上角黄色按钮可收起和展开网页采集助手。地址栏可输入网址、搜索词或以「帮我」「采集」开头的任务。支持多标签浏览、收藏、历史和选文分析。采集会重新请求公开页面，不传递标签页登录态。支持一次合并最多 8 个网址。单篇文章可点「提取网页正文」，正文最多保留 12,000 字符。
+   - 在网页右侧输入问题，点「读懂当前页」或「跨标签整理」。也可以在地址栏输入「总结本页」或「比较这些标签的价格」。每次选择 1–8 页，按网址去重。每页在本机从已渲染正文前 12,000 字中选取最多四段，不包含图片和嵌入页面。请留意登录后可见的私人内容。
+   - 可直接导出带网址的 HTML 摘录报告，或先点击「AI 分析」预览问题及每页最多 260 字的摘录和标题，确认后发送一次。核对引用后导出。点「收录到专题」保存摘录，之后可在「资料与研究」继续提问。列表采集会单独请求公开网址。
 3. **模型设置**　自动模式不需要模型。可选已运行的本机模型或外部 OpenAI 兼容 API。选择服务并保存后，模型解析搜索词或目标字段。默认检索 GitHub 或 Bing 新闻。通用网页检索需配置 Brave Search API。外部请求可能计费。Windows 加密不可用时拒绝保存密钥。
 4. **采集任务**　可开启浏览器渲染、限定同站翻页数（1–10）。任务结束预览前 50 条，点收录进入专题。离线示例不写入。
 5. **资料与研究**　支持 CSV、JSON 和 JSONL 导入、检索、来源图、快照差异和每 15 分钟复查。复查仅在应用运行期间生效，合并标签和 Brave 结果是静态快照。问答预览最多 8 条证据，确认一次发送一次。简报存到 ResearchData/Reports。

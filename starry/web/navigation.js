@@ -80,7 +80,7 @@ export function navigation({request,go,run,notify,bridge}){
  }
  function navigate(url){
    if(!current())return create(url)
-   Object.assign(current(),{url,state:'正在加载…'})
+   Object.assign(current(),{url,loaded:false,state:'正在加载…'})
    if(current().ready)send('go',encode(url))
    activate(active)
  }
@@ -94,13 +94,19 @@ export function navigation({request,go,run,notify,bridge}){
    if(typeof data!=='string'||!data.startsWith('tab:'))return
    const [,num,op,raw]=data.split(':'),id=Number(num),t=tabs.get(id),v=decode(raw)
    if(!t)return
+   if(op==='read'){
+     const [seq,url,text]=v.split('\n')
+     const job=reads.get(seq)
+     if(job&&job.id===id)job.finish(url,text)
+     return
+   }
    if(op==='ready'){t.ready=true;if(t.url)send('go',encode(t.url),id)}
    if(op==='new'&&id===active&&onSite())return create(v)
    if(op==='key')return key(v)
    if(op==='url'&&/^https?:/.test(v))t.url=v
    if(op==='title')t.title=v.slice(0,60)
    if(op==='loaded'||op==='failed'){
-     t.loaded=op==='loaded';t.state=t.loaded?'公开页面 · 不使用浏览器登录态':'网页加载失败，请检查网址或网络'
+     t.loaded=op==='loaded';t.state=t.loaded?'读取已显示的正文 · 先在本机整理':'网页加载失败，请检查网址或网络'
      if(t.loaded&&/^https?:/.test(t.url)){
        const u=new URL(t.url);u.hash=u.search=''
        recent.unshift(u.href);recent.splice(20);localStorage.recent=JSON.stringify(recent)
@@ -117,6 +123,13 @@ export function navigation({request,go,run,notify,bridge}){
    e.preventDefault()
    const text=$('address').value.trim()
    if(!text)return
+   if(onSite()&&/^(帮我|请)?(总结|分析|读懂|对比|比较|整理|采集|提取|抓取).*(当前页|这个网页|本页|这些标签|所有标签|打开的网页)/.test(text)){
+     $('need').value=text
+     const multiple=/标签|打开的网页/.test(text)
+     if(/采集|抓取|提取/.test(text))$(multiple?'captureAll':'capture').click()
+     else begin(multiple)
+     return
+   }
    if(/^(帮我|请帮|搜集|收集|采集|抓取|研究|找一下|提取)/.test(text)){
      $('demand').value=text;run(false);return
    }
@@ -138,6 +151,107 @@ export function navigation({request,go,run,notify,bridge}){
    const urls=[...tabs.values()].map(t=>t.url).filter(Boolean)
    if(urls.length&&confirm('重新读取这些公开网页？\n'+urls.join('\n')))run(false,urls)
  }
+ const reads=new Map()
+ let seq=0,snapshot='',report='',approval='',question='',choices=[]
+ const panel=$('digest')
+ function read(id){
+   const tab=tabs.get(id),expected=tab.url,key=String(++seq)
+   return new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>{reads.delete(key);reject(Error('读取超时，请刷新后重试。'))},6500)
+     reads.set(key,{id,finish(url,text){
+       clearTimeout(timer);reads.delete(key)
+       if(!url||tab.url!==expected||(expected!=='proof'&&new URL(expected).href!==new URL(url).href)){
+         reject(Error('页面已改变，请重新选择。'));return
+       }
+       try{resolve({url,title:tab.title,text:JSON.parse(text)||''})}catch{reject(Error('无法读取此页面'))}
+     }})
+     send('read',key,id)
+   })
+ }
+ const note=text=>$('digestNote').textContent=text
+ let generation=0
+ function discard(){
+   if(approval)request('discard',{token:approval}).catch(()=>{})
+   approval='';$('approve').hidden=true
+ }
+ panel.onclose=()=>{generation++;discard();$('sources').replaceChildren();$('insight').textContent=''}
+ function action(id,fn){
+   $(id).onclick=async()=>{
+     const rev=generation
+     $(id).disabled=true
+     try{await fn(rev)}catch(e){if(rev===generation)note(e.message)}
+     finally{$(id).disabled=false}
+   }
+ }
+ async function gather(rev){
+   const ids=choices.filter(c=>c.checked).map(c=>c.tabId)
+   if(!ids.length||ids.length>8)throw Error('请选择 1–8 个已加载的网页。')
+   note('正在本机提取正文…')
+   const pages=await Promise.all(ids.map(read))
+   if(rev!==generation)return
+   const data=await request('digest',{pages,question})
+   if(rev!==generation)return
+   snapshot=report=data.token
+   $('digestTitle').textContent=data.rows.length===1?'本页摘录':data.rows.length+' 页对读'
+   $('sources').replaceChildren(...data.rows.map((r,i)=>{
+     const block=document.createElement('div'),title=document.createElement('b'),source=document.createElement('small'),body=document.createElement('p')
+     title.textContent='['+(i+1)+']  '+r.title;source.textContent=r.link;body.textContent=r.detail
+     block.append(title,source,body);return block
+   }))
+   $('focusQuestion').textContent=question
+   $('gather').hidden=true;$('digestTools').hidden=false
+   note('已按网址去重。可直接导出摘录，或用 AI 生成带引用的分析。')
+ }
+ function begin(multiple){
+   if(!current()?.loaded){$('browserState').textContent='请先打开网页并等待加载完成';return}
+   generation++;discard();$('insight').textContent=''
+   question=$('need').value.trim()||(multiple?'比较各页的共同点和差异，说明仍需核实的内容。':'概括本页主题、关键事实和需要核实的信息。')
+   $('digestTitle').textContent='选择研究资料'
+   request('topics').then(data=>$('names').replaceChildren(...data.topics.map(t=>new Option(t,t)))).catch(()=>{})
+   $('brain').value=$('mode').value==='cloud'?'cloud':'local'
+   $('digestTools').hidden=true;$('gather').hidden=false
+   choices=[]
+   const entries=[...tabs].filter(([id,t])=>t.loaded&&(multiple||id===active))
+   $('sources').replaceChildren(...entries.map(([id,t])=>{
+     const label=document.createElement('label'),box=document.createElement('input')
+     box.type='checkbox';box.checked=id===active;box.tabId=id;choices.push(box)
+     label.append(box,t.title||t.url);label.title=t.url;return label
+   }))
+   note('勾选需要对读的页面，最多 8 页。只在本机读取正文。')
+   panel.showModal()
+   if(!multiple)return $('gather').onclick()
+ }
+ $('understand').onclick=()=>begin(false)
+ $('compareTabs').onclick=()=>begin(true)
+ action('gather',gather)
+ $('brain').onchange=()=>{discard();$('insight').textContent='';report=snapshot}
+ action('think',async rev=>{
+   discard();report=snapshot;$('insight').textContent=''
+   if(question.length>250)throw Error('请将研究问题缩短到 250 字以内。')
+   const profile=$('brain').value
+   const data=await request('prepare',{snapshot,question,profile,useSaved:true})
+   if(rev!==generation||profile!==$('brain').value){await request('discard',{token:data.token});return}
+   approval=data.token;$('insight').textContent=data.preview;$('approve').hidden=false
+   note('请核对上方内容，确认后才会发送。')
+ })
+ action('approve',async rev=>{
+   const token=approval;approval='';$('approve').hidden=true
+   note('正在分析…')
+   $('think').disabled=$('brain').disabled=$('writeReport').disabled=true
+   let data
+   try{data=await request('answer',{token,approved:true})}
+   finally{$('think').disabled=$('brain').disabled=$('writeReport').disabled=false}
+   if(rev!==generation)return
+   report=token;$('insight').textContent=data.text;note('报告将包含分析与原文摘录，请核对引用。')
+ })
+ action('fileDigest',async rev=>{
+   const data=await request('fileDigest',{snapshot,topic:$('collection').value})
+   if(rev===generation)note('已收录 '+data.count+' 页，可在「资料与研究」查看。')
+ })
+ action('writeReport',async rev=>{
+   const data=await request('report',{token:report})
+   if(rev===generation)note('已保存到程序目录下的 '+data.file)
+ })
  $('selection').onclick=()=>send('select')
  $('browserOptions').onclick=()=>$('options').click()
  $('browserModel').onclick=()=>$('settings').click()
@@ -185,6 +299,11 @@ export function navigation({request,go,run,notify,bridge}){
    create('proof')
    for(let i=0;i<65&&!current()?.loaded;i++)await new Promise(r=>setTimeout(r,100))
    if(!current()?.loaded||current().title!=='STARRY TEST')return false
+   await begin(false)
+   if(!$('sources').textContent.includes('visible evidence')||$('sources').textContent.includes('private'))return false
+   await $('writeReport').onclick()
+   if(!$('digestNote').textContent.includes('.html'))return false
+   panel.close()
    const first=active
    create('')
    if(page()!=='home'||document.activeElement!==$('address'))return false
