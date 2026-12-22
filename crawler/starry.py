@@ -59,11 +59,15 @@ class Station:
         seen, hits = set(), []
         terms = set(re.findall(r"[a-z0-9]{2,}", question.lower()) + re.findall(r"(?=([一-鿿]{2}))", question))
         for page in pages:
-            url = m.checked_url(page["url"].split("#", 1)[0])
-            if url in seen:
+            local = page.get("local") is True
+            if local and (not page["title"] or any(c in page["title"] for c in "/\\:")):
+                raise ValueError("请使用本地文件名。")
+            url = "" if local else m.checked_url(page["url"].split("#", 1)[0])
+            identity = url or page["title"] + page["text"][:12000]
+            if identity in seen:
                 continue
-            seen.add(url)
-            host = urlsplit(url).hostname
+            seen.add(identity)
+            host = "本地文件" if local else urlsplit(url).hostname
             text = page["text"][:12000].strip()
             if not text:
                 raise ValueError(f"{host} 未找到正文，请等待加载或改用选文。")
@@ -75,8 +79,8 @@ class Station:
             excerpt = " ".join(parts[i][:220] for i in chosen)
             title = page["title"].strip()[:160] or host
             row = Record("", title, host, url, summary=excerpt)
-            tag = hashlib.sha256(url.encode()).hexdigest()[:16]
-            ed = Edition("news", "网页摘录 " + tag, title, (row,))
+            tag = hashlib.sha256(identity.encode()).hexdigest()[:16]
+            ed = Edition("news", ("本地摘录 " if local else "网页摘录 ") + tag, title, (row,))
             m.encode(ed)
             doc = m.Document(len(hits)+1, "网页研究", ed, None, {}, {}, "")
             hits.append(m.Hit(doc, 0))
@@ -91,6 +95,33 @@ class Station:
 
     def handle(self, msg, progress=lambda stage: None):
         op = msg["op"]
+        if op == "chapters":
+            from dataclasses import replace
+            from .desk_ai import make_request
+            from .orbit import profile
+            parts = msg["parts"]
+            if not 1 <= len(parts) <= 10 or any(not isinstance(p, str) or len(p) > 480 for p in parts):
+                raise ValueError("章节文本过长。")
+            cfg = profile(self.home, dict(op=op, mode="local"), self.ai)
+            req = replace(make_request(**cfg, test=True), test=False, chapters=True,
+                          text=json.dumps(parts, ensure_ascii=False))
+            response = self.generate(req, progress)
+            try:
+                titles = json.loads(response.strip().removeprefix("```json").strip("`\n "))
+                if (not isinstance(titles, list) or len(titles) != len(parts)
+                        or not all(isinstance(t, str) and t.strip() for t in titles)):
+                    raise ValueError()
+            except ValueError as exc:
+                raise ValueError("模型未返回对应章节，请重试。") from exc
+            return {"titles": [title[:48] for title in titles]}
+        if op == "transcribe":
+            from .media import transcribe
+            return transcribe(msg["content"])
+        if op in ("sheet", "magpie"):
+            from .media import magpie, table
+            if op == "sheet":
+                return table(msg["name"], msg["content"])
+            return magpie(msg.get("start") is True)
         if op == "aiStatus":
             from .orbit import profile
             from .station_ai import gpu_memory

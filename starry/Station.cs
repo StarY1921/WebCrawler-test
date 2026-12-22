@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-class Station : Form {
+partial class Station : Form {
     const string Root = "https://starry.invalid/";
     readonly WebView2 view = new WebView2();
     readonly bool proof;
@@ -144,6 +144,17 @@ class Station : Form {
                 var env = await CoreWebView2Environment.CreateAsync(null,profile);
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
+                var beforeFull=WindowState;
+                var border=FormBorderStyle;
+                core.ContainsFullScreenElementChanged+=(sender,args)=>{
+                    if(core.ContainsFullScreenElement){
+                        beforeFull=WindowState;bar.Hide();WindowState=FormWindowState.Normal;
+                        FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;
+                    }else{
+                        WindowState=FormWindowState.Normal;FormBorderStyle=border;
+                        WindowState=beforeFull;bar.Show();
+                    }
+                };
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
@@ -156,6 +167,7 @@ class Station : Form {
                     if(b.Source != Root+"index.html") return;
                     if(b.WebMessageAsJson == "\"ready\"") {ready=true; splash.Hide(); return;}
                     var json=b.WebMessageAsJson;
+                    if(json.StartsWith("\"media:")){MediaCommand(json.Trim('"'));return;}
                     foreach(string theme in new[]{"day","dusk","night"})
                         if(json=="\"theme:"+theme+"\""){Theme(theme);return;}
                     if(json.StartsWith("\"tab:")){Browser(json.Trim('"'));return;}
@@ -216,6 +228,7 @@ class Station : Form {
         await tab.EnsureCoreWebView2Async(guest);
         if(tab.IsDisposed)return;
         var core=tab.CoreWebView2;
+        tab.AllowExternalDrop=false;
         core.Settings.IsWebMessageEnabled=false;
         core.Settings.AreHostObjectsAllowed=false;
         core.Settings.AreDevToolsEnabled=false;
@@ -224,13 +237,13 @@ class Station : Form {
             if(!PublicPage(e.Uri)&&e.Uri!="about:blank"&&!(proof&&e.Uri.StartsWith("data:text/html")))e.Cancel=true;
         };
         core.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
-        core.DownloadStarting+=(s,e)=>e.Cancel=true;
+        core.DownloadStarting+=Download;
         core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(PublicPage(e.Uri))Report(id,"new",e.Uri);};
         core.SourceChanged+=(s,e)=>Report(id,"url",core.Source);
         core.DocumentTitleChanged+=(s,e)=>Report(id,"title",core.DocumentTitle);
         core.NavigationCompleted+=(s,e)=>Report(id,e.IsSuccess?"loaded":"failed",core.Source);
         tab.KeyDown+=(s,e)=>{
-            if(e.Control && (e.KeyCode==Keys.K||e.KeyCode==Keys.T||e.KeyCode==Keys.W||e.KeyCode==Keys.L))
+            if(e.Control && (e.KeyCode==Keys.O||e.KeyCode==Keys.J||e.KeyCode==Keys.H||e.KeyCode==Keys.K||e.KeyCode==Keys.T||e.KeyCode==Keys.W||e.KeyCode==Keys.L))
             {
                 e.Handled=true;
                 view.Focus();
@@ -245,6 +258,11 @@ class Station : Form {
         if(p.Length!=4 || !int.TryParse(p[1],out id))return;
         var op=p[2];
         try {
+            if(op=="cancel"){
+                CoreWebView2DownloadOperation item;
+                if(downloads.TryGetValue(id,out item))item.Cancel();
+                return;
+            }
             WebView2 tab;
             if(op=="hide"){
                 activeTab=0;
@@ -262,11 +280,18 @@ class Station : Form {
             if(op=="close"){tabs.Remove(id);tab.Dispose();return;}
             if(op=="show"){
                 var a=Array.ConvertAll(p[3].Split(','),Int32.Parse);
-                if(a.Length!=6||a[4]<1||a[5]<1)return;
+                if((a.Length!=6&&a.Length!=7)||a[4]<1||a[5]<1)return;
                 var x=view.Width/(double)a[4];var y=view.Height/(double)a[5];
-                foreach(var v in tabs.Values)if(v!=tab)v.Hide();
+                WebView2 other=null;
+                if(a.Length==7 && a[6]!=id)tabs.TryGetValue(a[6],out other);
+                foreach(var v in tabs.Values)if(v!=tab&&v!=other)v.Hide();
                 activeTab=id;
                 tab.Bounds=new Rectangle(view.Left+(int)(a[0]*x),view.Top+(int)(a[1]*y),(int)(a[2]*x),(int)(a[3]*y));
+                if(other!=null){
+                    tab.Width=(tab.Width-6)/2;
+                    other.Bounds=new Rectangle(tab.Right+6,tab.Top,tab.Width,tab.Height);
+                    other.Show();other.BringToFront();
+                }
                 tab.Show();tab.BringToFront();return;
             }
             var c=tab.CoreWebView2;
@@ -315,7 +340,7 @@ class Station : Form {
     }
 
     async Task Verify() {
-        foreach(string name in new[]{"home","studio","tools","options","dusk","night","line","cut","commands","browser","digest","factory","sample","archive","import","saved","review"}) {
+        foreach(string name in new[]{"home","studio","tools","options","dusk","night","line","cut","commands","browser","digest","media","factory","sample","archive","import","saved","review"}) {
             await view.ExecuteScriptAsync("window.verify('"+name+"')");
             for(int i=0;i<80;i++){
                 var mark=await view.ExecuteScriptAsync("document.body.dataset.proof");

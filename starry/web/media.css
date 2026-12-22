@@ -1,0 +1,39 @@
+body[data-page=media] :is(#stage,#viewTools,#engineering,footer,.sun,.orbit){display:none}
+#media{position:absolute;inset:93px 0 0;display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,380px);width:auto;transform:none;animation:none}
+#reader{display:grid;max-height:none;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0;overflow:hidden}
+#surface{overflow:auto;background:var(--paper)}
+#surface.movie,#surface.picture{display:flex;background:#101214;color:#fff}
+#surface img,#surface video{width:100%;max-height:100%;object-fit:contain;margin:auto;flex:none}
+#surface video{height:100%}
+#surface pre{margin:5% auto;width:min(88%,900px);white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.9 Consolas,"Microsoft YaHei UI",sans-serif;user-select:text}
+#surface table{min-width:100%;border-collapse:collapse;user-select:text}
+#surface td{padding:13px 22px;white-space:pre;border:1px solid var(--line);max-width:500px;overflow:hidden;text-overflow:ellipsis}
+#surface tr:first-child{position:sticky;top:0;background:var(--gold);color:#141618;font-weight:700}
+#surface tr:nth-child(even){background:var(--glass)}
+#transport,#groups,#tabRows>div,#downloads>div{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
+#transport{justify-content:center;border-top:1px solid var(--line)}
+#mediaAside{overflow:auto;padding:24px 18px;background:var(--glass);border-left:1px solid var(--line)}
+#mediaAside h2{font-size:20px;overflow-wrap:anywhere;margin:22px 0 8px}
+#mediaAside p{font-size:13px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
+#media :is(button,select),#hub :is(button:not(.close),input){border-radius:7px;padding:10px 12px;font-size:13px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#media button:not(.primary),#hub button:not(.close,.primary),#hub input{background:var(--glass);border:1px solid var(--line)}
+#mediaAside button,#visits button{width:100%;margin:4px 0;justify-content:center}
+#mediaAside details{margin:18px 0;padding:12px 0}
+#mediaAside summary{cursor:pointer;margin-bottom:8px}
+#mediaAside #queue .selected{border-left:4px solid var(--gold)}
+#chapters{max-height:34vh;overflow:auto}
+#media #chapters button{white-space:normal;text-align:left;line-height:1.65}
+#hub{width:min(680px,90vw);max-height:84vh;overflow:auto}
+#hub input{height:auto;width:90px}
+#tabRows>div>button:first-child,#downloads span{flex:1;min-width:0;overflow-wrap:anywhere}
+#hub h3{margin:22px 0 8px}
+#groups:has(:only-child){display:none}
+body.cinema header,body.cinema #mediaAside,body.cinema #transport{display:none}
+body.cinema #media{inset:0;grid-template-columns:1fr}
+body.dropping:after{content:"松开以在本机打开";position:fixed;inset:5px;z-index:50;display:grid;place-items:center;border:3px dashed var(--gold);background:var(--glass);backdrop-filter:blur(10px);font-size:26px;pointer-events:none}
+@media(max-width:1150px){#strip nav{gap:8px}#strip nav button{font-size:12px}#strip .brand{margin-right:0}}
+
+#localQuestion{width:100%;height:78px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;color:var(--ink);resize:vertical}
+#media #outlineList button{text-align:left;border-left:3px solid var(--gold)}
+#mediaAside details>summary{font-weight:600}
+#surface.movie video:fullscreen{object-fit:contain}

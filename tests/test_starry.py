@@ -46,6 +46,41 @@ class StationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             call(dict(op="fileDigest", snapshot=old["token"], topic="测试"))
 
+    def test_local_evidence_and_web_share_one_report(self):
+        call = self.station.handle
+        file = dict(local=True, title="访谈.mp4", text="00:12 发射时间为明天。")
+        site = dict(url="https://example.org/news", title="公告", text="公告内容")
+        data = call(dict(op="digest", pages=[file, site]))
+        self.assertEqual(data["rows"][0]["link"], "")
+        call(dict(op="fileDigest", snapshot=data["token"], topic="火箭"))
+        self.assertEqual(call(dict(op="search", topic="火箭"))["count"], 2)
+        html = call(dict(op="report", token=data["token"]))
+        self.assertIn("访谈.mp4", (self.home/html["file"]).read_text("utf8"))
+        with self.assertRaises(ValueError):
+            call(dict(op="digest", pages=[dict(file, title="../private")]))
+
+    def test_local_chapters(self):
+        call = self.station.handle
+        call(dict(op="configure", mode="local", endpoint="http://localhost:11434/v1", model="test"))
+        with patch("crawler.starry.run_request", return_value='["准备","发射"]') as send:
+            self.assertEqual(call(dict(op="chapters", parts=["空间站", "点火"]))["titles"], ["准备", "发射"])
+            self.assertTrue(send.call_args.args[0].chapters)
+            with self.assertRaises(ValueError):
+                call(dict(op="chapters", parts=["空间站"]))
+
+    def test_local_sheet(self):
+        import base64
+        import io
+        import zipfile
+        file = io.BytesIO()
+        with zipfile.ZipFile(file, "w") as book:
+            book.writestr("xl/worksheets/sheet1.xml", "<worksheet><sheetData><row><c r='B1'><v>42</v></c></row></sheetData></worksheet>")
+        result = self.station.handle(dict(op="sheet", name="表.xlsx",
+                                          content=base64.b64encode(file.getvalue()).decode()))
+        self.assertEqual(result["rows"], [["", "42"]])
+        with self.assertRaises(ValueError):
+            self.station.handle(dict(op="sheet", name="表.xlsx", content="AAAA"))
+
     def test_demo_is_offline_and_never_persisted(self):
         stages = []
         with patch("crawler.url_plan.fetch_page", side_effect=AssertionError):

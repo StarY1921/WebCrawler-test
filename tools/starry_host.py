@@ -33,9 +33,13 @@ def build(target):
             if name.startswith("lib/"):
                 refs.append("/reference:" + str(file))
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    refs.extend("/reference:" + str(csc.parent / name) for name in (
+        "System.Runtime.dll", "System.Runtime.InteropServices.WindowsRuntime.dll", "System.Threading.Tasks.dll", "System.Runtime.WindowsRuntime.dll"))
+    refs.extend("/reference:" + str(Path(os.environ["WINDIR"]) / "System32/WinMetadata" / ("Windows." + name + ".winmd"))
+                for name in ("Foundation", "Data", "Media", "Graphics", "Storage", "Globalization"))
     subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/codepage:65001",
                     "/win32icon:" + str(src / "starry.ico"), "/out:" + str(target / "Station.exe"),
-                    *refs, str(src / "Station.cs")], check=True)
+                    *refs, str(src / "Station.cs"), str(src / "Media.cs")], check=True)
     subprocess.run(["npm.cmd", "ci", "--ignore-scripts", "--no-fund", "--no-audit", "--prefer-offline"],
                    cwd=src, check=True)
     three = src / "node_modules/three"
@@ -50,7 +54,7 @@ def build(target):
         shutil.copyfile(src / name, web / name)
     for file in ("inter.ttf", "inter-OFL.txt", "spacegrotesk.ttf", "spacegrotesk-OFL.txt", "jetbrainsmono.ttf", "jetbrainsmono-OFL.txt"):
         shutil.copyfile(ROOT / "assets/fonts" / file, web / file)
-    for file in ("index.html", "style.css", "main.js", "scene.js", "studio.js", "studio.css", "navigation.js"):
+    for file in ("index.html", "style.css", "main.js", "scene.js", "studio.js", "studio.css", "navigation.js", "media.js", "media.css"):
         shutil.copyfile(src / "web" / file, web / file)
 
 

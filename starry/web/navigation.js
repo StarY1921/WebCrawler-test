@@ -1,3 +1,4 @@
+import {mediaDesk,browserHub} from './media.js'
 const $=id=>document.getElementById(id)
 function button(text,fn,title=''){
  const b=document.createElement('button');b.textContent=text;b.onclick=fn;b.title=title;return b
@@ -16,15 +17,22 @@ export function navigation({request,go,run,notify,bridge}){
  const send=(op,data='',id=active)=>bridge.postMessage('tab:'+id+':'+op+':'+data)
  const current=()=>tabs.get(active)
  const page=()=>document.body.dataset.page
+ const context={tabs,current,activate,close,create,request,notify,send,display,layout,bridge,begin}
+ const files=mediaDesk(context,addFile)
+ const hub=browserHub(context)
+ window.addEventListener('historyclear',()=>{recent.length=0;display()})
  const onSite=()=>page()==='browser'&&current()?.url
- const pinned=()=>!active||!['home','browser'].includes(page())
+ const pinned=()=>!active||!['home','browser','media'].includes(page())
  function pageChanged(next,fromTab){
    if(!fromTab&&next!=='browser')active=0
+   document.body.classList.remove('cinema')
+   files.show(next==='media'?current():null)
    $('address').blur()
    display()
  }
  $('plus').onclick=()=>create('')
  $('side').onclick=()=>{
+   if(current()?.file){$('mediaThink').click();return}
    if(!onSite()){
      if(page()!=='home')go('home')
      $('demand').focus()
@@ -37,7 +45,9 @@ export function navigation({request,go,run,notify,bridge}){
  function layout(){
    const r=$('viewport').getBoundingClientRect()
    if(document.querySelector('dialog[open]')||!current()?.url||!r.width){send('hide');return}
-   send('show',[r.x,r.y,r.width,r.height,innerWidth,innerHeight].map(Math.round).join(','))
+   const bounds=[r.x,r.y,r.width,r.height,innerWidth,innerHeight].map(Math.round)
+   if(hub.split&&hub.split!==active&&tabs.get(hub.split)?.url)bounds.push(hub.split)
+   send('show',bounds.join(','))
  }
  new ResizeObserver(layout).observe($('viewport'))
  new MutationObserver(layout).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
@@ -45,11 +55,11 @@ export function navigation({request,go,run,notify,bridge}){
    const name=({factory:'采集任务',archive:'资料与研究'})[page()]||'新标签页'
    const home=button('✦　'+name,()=>activate(0),'STARRY 首页')
    home.className='tab homeTab'+(pinned()?' active':'')
-   $('tabs').replaceChildren(home)
+   hub.save();$('tabs').replaceChildren(home)
    for(const [id,t] of tabs){
      const item=document.createElement('div')
      item.className='tab'+(id===active?' active':'')
-     const b=button(t.title||t.url||'新标签页',()=>activate(id),t.url)
+     const b=button((t.group?t.group+' · ':'')+(t.title||t.url||'新标签页'),()=>activate(id),t.url)
      b.onauxclick=e=>{if(e.button===1)close(id)}
      item.append(b,button('×',()=>close(id),'关闭标签'))
      $('tabs').append(item)
@@ -57,7 +67,7 @@ export function navigation({request,go,run,notify,bridge}){
    $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
    for(const id of ['bookmark','back','forward','reload'])$(id).disabled=!onSite()
    $('side').setAttribute('aria-expanded',!!onSite()&&!$('panes').classList.contains('collapsed'))
-   if(document.activeElement!==$('address'))$('address').value=current()?.url||''
+   if(document.activeElement!==$('address'))$('address').value=current()?.file?current().title:current()?.url||''
    $('bookmark').textContent=marks.includes(current()?.url)?'★':'☆'
    $('browserState').textContent=current()?.state||'仅读取公开网址，不传递登录态'
    $('history').replaceChildren()
@@ -66,25 +76,36 @@ export function navigation({request,go,run,notify,bridge}){
  }
  function activate(id){
    active=id
-   go(current()?.url?'browser':'home',undefined,true)
-   if(!current()?.url)$('address').focus()
+   go(current()?.file?'media':current()?.url?'browser':'home',undefined,true)
+   if(!current()?.url&&!current()?.file)$('address').focus()
  }
  function close(id){
-   lastClosed=tabs.get(id)?.url||'';send('close','',id);tabs.delete(id)
+   const t=tabs.get(id)
+   if(!t)return
+   tabs.delete(id)
+   if(t.file)files.dispose(t)
+   else{lastClosed=t.url||lastClosed;send('close','',id)}
+   if(hub.split===id)hub.split=0
    if(id===active)activate([...tabs.keys()].pop()||0);else display()
  }
- function create(url){
+ function addFile(t){
+   if(tabs.size>=10){notify('最多打开 10 个标签');return false}
+   tabs.set(++serial,t);activate(serial);return true
+ }
+ function create(url,group=''){
    if(tabs.size>=10){alert('最多打开 10 个网页标签，请先关闭一个。');return}
-   const id=++serial;tabs.set(id,{url,title:'',state:url?'正在加载…':''})
+   const id=++serial;tabs.set(id,{url,group,title:'',state:url?'正在加载…':''})
    send('create','',id);activate(id)
  }
  function navigate(url){
-   if(!current())return create(url)
+   if(!current()||current().file)return create(url)
    Object.assign(current(),{url,loaded:false,state:'正在加载…'})
    if(current().ready)send('go',encode(url))
    activate(active)
  }
  function key(k){
+   if(k==='O')$('openFiles').click()
+   if(k==='H'||k==='J')hub.open(k)
    if(k==='T')create('')
    if(k==='W'&&active)close(active)
    if(k==='L'){$('address').focus();$('address').select()}
@@ -93,6 +114,8 @@ export function navigation({request,go,run,notify,bridge}){
  bridge.addEventListener('message',({data})=>{
    if(typeof data!=='string'||!data.startsWith('tab:'))return
    const [,num,op,raw]=data.split(':'),id=Number(num),t=tabs.get(id),v=decode(raw)
+   if(op.startsWith('media'))return files.receive(op.slice(5),v)
+   if(op==='download')return hub.download(id,v)
    if(!t)return
    if(op==='read'){
      const [seq,url,text]=v.split('\n')
@@ -103,7 +126,7 @@ export function navigation({request,go,run,notify,bridge}){
    if(op==='ready'){t.ready=true;if(t.url)send('go',encode(t.url),id)}
    if(op==='new'&&id===active&&onSite())return create(v)
    if(op==='key')return key(v)
-   if(op==='url'&&/^https?:/.test(v))t.url=v
+   if(op==='url'&&/^https?:/.test(v)){hub.resume();t.url=v}
    if(op==='title')t.title=v.slice(0,60)
    if(op==='loaded'||op==='failed'){
      t.loaded=op==='loaded';t.state=t.loaded?'读取已显示的正文 · 先在本机整理':'网页加载失败，请检查网址或网络'
@@ -123,6 +146,9 @@ export function navigation({request,go,run,notify,bridge}){
    e.preventDefault()
    const text=$('address').value.trim()
    if(!text)return
+   if(current()?.file&&/^(帮我|请)?(总结|分析|比较|对比|整理)/.test(text)){
+     $('need').value=text;begin(true);return
+   }
    if(onSite()&&/^(帮我|请)?(总结|分析|读懂|对比|比较|整理|采集|提取|抓取).*(当前页|这个网页|本页|这些标签|所有标签|打开的网页)/.test(text)){
      $('need').value=text
      const multiple=/标签|打开的网页/.test(text)
@@ -156,6 +182,7 @@ export function navigation({request,go,run,notify,bridge}){
  const panel=$('digest')
  function read(id){
    const tab=tabs.get(id),expected=tab.url,key=String(++seq)
+   if(tab.file)return Promise.resolve({local:true,title:tab.title,text:tab.text})
    return new Promise((resolve,reject)=>{
      const timer=setTimeout(()=>{reads.delete(key);reject(Error('读取超时，请刷新后重试。'))},6500)
      reads.set(key,{id,finish(url,text){
@@ -192,15 +219,15 @@ export function navigation({request,go,run,notify,bridge}){
    const data=await request('digest',{pages,question})
    if(rev!==generation)return
    snapshot=report=data.token
-   $('digestTitle').textContent=data.rows.length===1?'本页摘录':data.rows.length+' 页对读'
+   $('digestTitle').textContent=data.rows.length===1?'资料摘录':data.rows.length+' 份资料对读'
    $('sources').replaceChildren(...data.rows.map((r,i)=>{
      const block=document.createElement('div'),title=document.createElement('b'),source=document.createElement('small'),body=document.createElement('p')
-     title.textContent='['+(i+1)+']  '+r.title;source.textContent=r.link;body.textContent=r.detail
+     title.textContent='['+(i+1)+']  '+r.title;source.textContent=r.link||r.source;body.textContent=r.detail
      block.append(title,source,body);return block
    }))
    $('focusQuestion').textContent=question
    $('gather').hidden=true;$('digestTools').hidden=false
-   note('已按网址去重。可直接导出摘录，或用 AI 生成带引用的分析。')
+   note('已整理并去重。可直接导出摘录，或用 AI 生成带引用的分析。')
  }
  function begin(multiple){
    if(!current()?.loaded){$('browserState').textContent='请先打开网页并等待加载完成';return}
@@ -217,7 +244,7 @@ export function navigation({request,go,run,notify,bridge}){
      box.type='checkbox';box.checked=id===active;box.tabId=id;choices.push(box)
      label.append(box,t.title||t.url);label.title=t.url;return label
    }))
-   note('勾选需要对读的页面，最多 8 页。只在本机读取正文。')
+   note('选择网页或已提取文字的文件，最多 8 份。先在本机整理。')
    panel.showModal()
    if(!multiple)return $('gather').onclick()
  }
@@ -292,7 +319,7 @@ export function navigation({request,go,run,notify,bridge}){
  $('filter').onkeydown=e=>{if(e.key==='Enter')$('commandsList').firstChild?.click()}
  $('menu').onclick=()=>{if(document.querySelector('dialog[open]'))return;$('filter').value='';$('filter').oninput();$('palette').showModal()}
  document.addEventListener('keydown',e=>{
-   if(e.ctrlKey&&['t','w','l'].includes(e.key.toLowerCase())&&!document.querySelector('dialog[open]')){
+   if(e.ctrlKey&&['t','w','l','o','j','h'].includes(e.key.toLowerCase())&&!document.querySelector('dialog[open]')){
      e.preventDefault();if(e.shiftKey&&e.key.toLowerCase()==='t'&&lastClosed)create(lastClosed);else key(e.key.toUpperCase())
    }
  })
@@ -301,7 +328,7 @@ export function navigation({request,go,run,notify,bridge}){
    catch(e){$('modelState').textContent=e.message}
    finally{$('searchKey').value=''}
  }
- return {create,layout,pageChanged,async verify(){
+ return {create,layout,pageChanged,verifyMedia:files.verify,async verify(){
    create('proof')
    for(let i=0;i<65&&!current()?.loaded;i++)await new Promise(r=>setTimeout(r,100))
    if(!current()?.loaded||current().title!=='STARRY TEST')return false
@@ -311,6 +338,12 @@ export function navigation({request,go,run,notify,bridge}){
    if(!$('digestNote').textContent.includes('.html'))return false
    panel.close()
    const first=active
+   create('proof','测试')
+   for(let i=0;i<65&&!current()?.loaded;i++)await new Promise(r=>setTimeout(r,100))
+   if(!current()?.loaded)return false
+   hub.split=first;layout()
+   await new Promise(r=>setTimeout(r,200))
+   close(active);hub.split=0;layout()
    create('')
    if(page()!=='home'||document.activeElement!==$('address'))return false
    close(active)

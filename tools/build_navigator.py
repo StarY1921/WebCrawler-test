@@ -108,6 +108,11 @@ def build(label: str = "") -> Path:
         from starry_host import build as build_host
     build_host(folder / "StarryUI")
     exe = folder / f"{NAME}.exe"
+    # A Low-integrity launcher cannot create Windows speech recognition contexts.
+    # Only normalize the generated launcher, leaving WebView and user profiles alone.
+    if os.name == "nt":
+        subprocess.run([str(Path(os.environ["SystemRoot"]) / "System32/icacls.exe"),
+                        str(exe), "/setintegritylevel", "Medium"], check=True, stdout=subprocess.DEVNULL)
     print("待验收：", exe)
     print("EXE SHA-256", hashlib.sha256(exe.read_bytes()).hexdigest())
     print("目录字节数", sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()))

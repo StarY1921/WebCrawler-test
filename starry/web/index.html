@@ -1,15 +1,36 @@
 ﻿<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
-<title>星 STARRY</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; media-src blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>星 STARRY</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="media.css"></head>
 <body data-page="home">
 <div id="sky"><div class="sun"></div><div class="orbit"></div><div class="orbit small"></div></div>
 <div id="stage"></div><div id="grain"></div>
 <header><div id="strip"><button class="brand" data-page="home"><svg viewBox="0 0 50 50"><path d="M26 1 29 18 47 21 29 27 20 48 18 30 1 27 20 20Z"/><path d="M41 0 42 5 48 6 42 8 40 14 39 8 33 7 39 5Z"/></svg> 星 <b>STARRY</b></button>
 <div id="tabs"></div><button id="plus" title="新标签页 Ctrl+T">＋</button>
-<nav><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav></div>
+<nav><button id="openFiles" title="打开本地文件 Ctrl+O">打开文件</button><button id="hubButton" title="标签分组、分屏、历史与下载">浏览管理</button><button data-page="factory">采集任务</button><button data-page="archive">资料与研究</button><button id="advanced">高级工具</button></nav></div>
 <div id="toolbar"><form id="location"><button type="button" id="back" title="后退">←</button><button type="button" id="forward" title="前进">→</button><button type="button" id="reload" title="刷新">↻</button><input id="address" aria-label="地址栏" placeholder="搜索、输入网址，或说「帮我找…」"><button id="bookmark" type="button" title="收藏">☆</button><button>↗</button></form><button id="side" aria-expanded="true">✦　研究助手</button><div class="tools"><button id="light" title="切换白昼、日暮和夜航">白昼</button><button id="sound" title="切换音效" aria-label="音效"></button><button id="motion" title="切换静态、省电、完整动效" aria-label="动效"></button><button id="menu" title="快捷操作 Ctrl+K" aria-label="快捷操作">⋯</button></div></div></header>
+<input type="file" id="filePick" hidden multiple>
+<input type="file" id="subPick" hidden accept=".vtt,.srt">
+<dialog class="sheet" id="hub"><button class="close" aria-label="关闭">×</button>
+<div class="eyebrow">STARRY　/　BROWSER</div><h2>浏览管理</h2>
+<div class="pairs"><button id="restore">恢复上次网页</button><button id="clearRecent">清除历史与会话</button></div>
+<p>仅保存网页地址和分组，省略查询参数、片段及本地文件。</p>
+<h3>标签与分屏</h3><div id="groups"></div><div id="tabRows"></div>
+<h3>下载中心</h3><div id="downloads">本次没有下载</div>
+<h3>浏览历史</h3><div id="visits"></div></dialog>
+<main id="media" hidden>
+<section id="reader"><div id="surface"></div><div id="transport"></div></section>
+<aside id="mediaAside"><div class="eyebrow"><em></em> STARRY　/　LOCAL</div>
+<h2 id="mediaTitle"></h2><p id="mediaStatus" role="status"></p>
+<textarea id="localQuestion" maxlength="250" placeholder="对这份资料提问，或与网页对比" aria-label="资料问题"></textarea>
+<button id="mediaThink" class="primary">整理与分析 →</button>
+<div class="pairs"><button id="transcribe">语音转写</button><button id="subs">加载字幕</button></div>
+<button id="outline" hidden>本机 AI 生成章节</button><div id="outlineList"></div>
+<div id="chapters"></div>
+<details open><summary>打开的文件</summary><div id="queue"></div></details>
+<button id="magpie" hidden>打开 Magpie · 窗口缩放</button></aside>
+</main>
 <main id="home">
 <div class="eyebrow"><em></em> STARRY　 /　 ORBITAL RESEARCH</div>
 <h1>星 <strong>STARRY</strong></h1><h2>今天想探索什么？</h2>
@@ -18,7 +39,7 @@
 <div class="compose"><select id="mode" aria-label="采集方式"><option value="auto">自动识别</option><option value="local">本机 AI</option><option value="cloud">外部 API</option></select>
 <button type="button" id="options">采集选项</button><button type="submit" class="primary">开始采集　↗</button></div></form>
 <div class="actions"><button id="demo">▷　离线演示</button><button id="settings">模型设置</button><button id="visit">浏览搜索 →</button></div>
-<p class="caption">网址采集 · 新闻 · GitHub　 /　 可接入全网搜索</p></main>
+<p class="caption">拖入视频、图片或文档即可打开　 /　 Ctrl + O</p></main>
 <main id="browser" hidden>
 
 <div id="panes"><div id="viewport"><span>在上方输入网址或搜索词</span></div>

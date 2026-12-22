@@ -2,11 +2,25 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1239-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1242-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **星 STARRY** 是 Windows 桌面采集与研究工具，原名寻据。完整解压 STARRY-Windows.zip，在可写目录双击 STARRY.exe。保留同级的 StarryUI 和 _internal。三维界面使用系统 WebView2 Runtime，随包提供 Three.js、字体与模型代码。
+
+### 打开本地资料
+
+按 **Ctrl+O** 选取多个文件，或将文件拖到首页、顶部栏或本地阅读区。网页内容区不接收文件。文件和网页共用 10 个标签位。关闭文件后需重新选择。播放进度使用文件名、大小和修改时间在本机记录。
+
+- **视频和声音**　支持系统 WebView2 能解码的 MP4、WebM、MP3、WAV 等。视频可调整倍速、全屏、画中画、截图，按文件列表连续播放。MKV、HEVC 等需看系统解码能力。字幕支持 UTF-8 的 SRT、VTT。
+- **语音与章节**　Windows 系统听写按 20 秒分段，限 96 MB、20 分钟以内的可解码文件。建议先核对原声或加载字幕。点「本机 AI 生成章节」由本机模型为最多 10 组时间段命名，每组取前 480 字。点击标题跳转。系统听写不可用时仍可加载字幕。
+- **图片与 PDF**　使用系统文字识别，可读取视频当前帧。PDF 上限 22 MB，翻到哪一页就读取哪一页，提问使用已读页的摘录。Windows 语言包、扫描清晰度均会影响识别效果。
+- **文本与表格**　TXT、Markdown、JSON、HTML 以安全纯文本查看，不执行脚本。CSV、XLSX 显示首张数据表的前 300 行、48 列，公式只显示已有缓存值。文本和表格限 2 MB。
+- **混合研究**　点「整理与分析」选择本地文字和网页，最多 8 份，按问题提取摘录。核对后再发给模型，导出带文件名、网页出处和引用编号的报告。摘要依赖提取到的文字，未做画面语义识别。
+- **浏览管理**　可给标签填写分组名、选择另一网页左右分屏、恢复上次网页。恢复时省略查询参数、片段和本地文件，登录后的页面可能需要重新定位。Ctrl+H 打开近期历史，Ctrl+J 查看本次下载并取消进行中的下载。清除历史与会话只清理 STARRY 地址记录，不清理浏览器缓存或站点登录。
+- **Magpie**　已登记的电脑可从本地阅读区点「打开 Magpie」，回到 STARRY 后用 Magpie 自己的缩放快捷键。先停用缩放，再按 Esc 退出净览。缩放与画质由外部工具负责，分享包不含 Magpie 和驱动。
+
+### 网页采集与研究
 
 1. **首页**　粘贴公开列表页网址并补充要求，例如「提取标题、价格和链接」。也可直接输入「帮我找 GitHub 上的卫星轨道项目」。默认自动识别，采集结果经确认后才写入专题。
 2. **浏览器**　标签栏与地址栏常驻顶部。Ctrl+T 新建、Ctrl+W 关闭网页标签、Ctrl+Shift+T 恢复最近关闭的网页、Ctrl+L 定位地址栏。右上角黄色按钮可收起和展开网页采集助手。地址栏可输入网址、搜索词或以「帮我」「采集」开头的任务。支持多标签浏览、收藏、历史和选文分析。采集会重新请求公开页面，不传递标签页登录态。支持一次合并最多 8 个网址。单篇文章可点「提取网页正文」，正文最多保留 12,000 字符。

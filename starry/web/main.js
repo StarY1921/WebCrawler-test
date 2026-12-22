@@ -122,7 +122,7 @@ syncView()
 illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
 async function go(next,preferred,fromTab=false){
   page=next;document.body.dataset.page=next
-  for(const id of ['home','factory','archive','browser'])$(id).hidden=id!==next
+  for(const id of ['home','factory','archive','browser','media'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
   browser.pageChanged(next,fromTab);resetView();selected=-1;tone()
   if(next==='archive')await library(preferred||$('topic').value)
@@ -455,7 +455,7 @@ import {navigation} from './navigation.js'
 const browser=navigation({request,go,run,notify,bridge})
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('menu').click();return}
-  if(e.target.matches?.('input,select,textarea')||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.repeat||['archive','browser'].includes(page))return
+  if(e.target.matches?.('input,select,textarea')||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.repeat||['archive','browser','media'].includes(page))return
   if(['r','Escape'].includes(e.key))resetView()
   const index='l c v g x'.split(' ').indexOf(e.key.toLowerCase())
   if(index>=0)all('[data-tool]')[index].click()
@@ -468,7 +468,7 @@ function frame(t){
   requestAnimationFrame(frame)
   if(document.hidden||t-last<(mode===1?31:14))return
   const dt=Math.min(.05,(t-last)/1000);last=t
-  if(page==="browser"||document.querySelector("dialog[open]")){frames=0;period=t;return}
+  if(page==="browser"||page==="media"||document.querySelector("dialog[open]")){frames=0;period=t;return}
   if(mode!==2)time+=dt
   if(!scene||mode===2&&scene.loaded()&&dirty--<=0)return
   scene.draw(time,mode===2?.6:dt,page,view)
@@ -526,6 +526,10 @@ window.verify=async name=>{
   else if(name==='digest'){
     await $('understand').onclick()
     if($('digestTools').hidden)return
+  }
+  else if(name==='media'){
+    $('digest').close()
+    if(!await browser.verifyMedia())return
   }
   else if(name==='review'){
     await library('星际通信 · 本机测试')
