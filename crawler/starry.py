@@ -121,7 +121,10 @@ class Station:
             from .media import magpie, table
             if op == "sheet":
                 return table(msg["name"], msg["content"])
-            return magpie(msg.get("start") is True)
+            start = msg.get("start") is True
+            if start and self.ai:
+                self.ai.close()
+            return magpie(start)
         if op == "aiStatus":
             from .orbit import profile
             from .station_ai import gpu_memory
@@ -289,7 +292,7 @@ def run(home, host, proof=False, smoke=False):
                          tuple(Record("2026-12", name, "测试样例") for name in
                                ("高海拔天线阵列调试", "深空观测站信号记录", "多频段接收机对照"))))
     child = subprocess.Popen([str(host), *(["--proof"] if proof else ["--smoke"] if smoke else [])], cwd=host.parent,
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True, encoding="utf-8")
 
     def reply(data):
         child.stdin.write(json.dumps(data, ensure_ascii=True) + "\n")

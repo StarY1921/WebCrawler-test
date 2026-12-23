@@ -1,11 +1,10 @@
 """统一启动入口：默认开图形界面，带 `--cli` 时走命令行。
 
 源码运行时：`python launcher_gui.py` / `python launcher_gui.py --cli list`
-打包后：     `WebCrawler.exe`（双击，无控制台窗口）
+打包后：     `STARRY.exe`（双击，无控制台窗口）
              `STARRY.exe --cli list`（命令行，参数与 `python -m crawler` 一致）
 
-打包使用 console 子系统 + `--hide-console hide-early`：双击时由 bootloader
-隐藏自己新开的控制台，从命令行启动时则保留父窗口，输出与退出码都正常。
+桌面包使用 Windows 图形子系统。仅命令行入口连接父终端或重定向的管道。
 """
 
 from __future__ import annotations
@@ -24,24 +23,51 @@ def _resolve_base_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
-def _show_console() -> None:
-    """`--cli` 从资源管理器启动时，控制台已被 bootloader 隐藏，这里重新显示。"""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        from ctypes import wintypes
+def _gui_streams(home: Path) -> None:
+    """Windowed PyInstaller sets the three standard streams to None."""
+    if sys.stdin is None:
+        sys.stdin = open(os.devnull, encoding="utf8")
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf8")
+    if sys.stderr is None:
+        try:
+            log = home / "data" / "desktop.log"
+            log.parent.mkdir(exist_ok=True)
+            mode = "w" if log.exists() and log.stat().st_size > 1024**2 else "a"
+            sys.stderr = log.open(mode, encoding="utf8", buffering=1)
+        except OSError:
+            sys.stderr = open(os.devnull, "w", encoding="utf8")
 
-        kernel32 = ctypes.windll.kernel32
-        user32 = ctypes.windll.user32
-        kernel32.GetConsoleWindow.restype = wintypes.HWND
-        user32.IsWindowVisible.argtypes = [wintypes.HWND]
-        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-        hwnd = kernel32.GetConsoleWindow()
-        if hwnd and not user32.IsWindowVisible(hwnd):
-            user32.ShowWindow(hwnd, 5)  # SW_SHOW
-    except Exception:  # noqa: BLE001 - 显示失败也不影响命令行本身
-        pass
+
+def _show_console() -> None:
+    """Restore only CLI streams. Preserve pipes from the studio and scheduled jobs."""
+    if sys.platform != "win32" or all(s is not None for s in (sys.stdin, sys.stdout, sys.stderr)):
+        return
+    import ctypes
+    import msvcrt
+
+    kernel = ctypes.windll.kernel32
+    kernel.GetStdHandle.restype = ctypes.c_void_p
+    kernel.GetFileType.argtypes = [ctypes.c_void_p]
+    for name, number in (("stdin", -10), ("stdout", -11), ("stderr", -12)):
+        handle = kernel.GetStdHandle(number)
+        if handle and kernel.GetFileType(handle) in (1, 3):  # disk / pipe
+            reading = name == "stdin"
+            flags = os.O_RDONLY if reading else os.O_WRONLY
+            fd = msvcrt.open_osfhandle(handle, flags | os.O_BINARY)
+            setattr(sys, name, os.fdopen(fd, "r" if reading else "w", encoding="utf8", buffering=1))
+    if sys.stdout is None or sys.stderr is None or sys.stdin is None:
+        kernel.AttachConsole(-1)
+        for name in ("stdin", "stdout", "stderr"):
+            if getattr(sys, name) is not None:
+                continue
+            reading = name == "stdin"
+            try:
+                stream = open("CONIN$" if reading else "CONOUT$", "r" if reading else "w",
+                              encoding="utf8", buffering=1)
+            except OSError:
+                stream = open(os.devnull, "r" if reading else "w", encoding="utf8")
+            setattr(sys, name, stream)
 
 
 def _close_splash() -> None:
@@ -162,13 +188,15 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true", help="自检后自动退出")
     args, _unknown = parser.parse_known_args()
 
+    _gui_streams(base_dir)
     from crawler.starry import run
     host = base_dir / "StarryUI" / "Station.exe"
     if not getattr(sys, "frozen", False):
         host = base_dir / ".tmp" / "starry-preview" / "StarryUI" / "Station.exe"
     try:
         code = run(base_dir, host, "--proof" in raw_args, args.smoke)
-    except OSError:
+    except OSError as exc:
+        print(f"Desktop startup failed ({exc.errno})", file=sys.stderr)
         code = 4
     if code and not args.smoke and "--proof" not in raw_args and sys.platform == "win32":
         import ctypes

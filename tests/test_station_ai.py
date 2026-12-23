@@ -34,6 +34,13 @@ class StationAITests(unittest.TestCase):
             timer.call_args.args[1]()
             self.ai.manager.stop.assert_called_once()
 
+    def test_scaling_releases_only_managed_model_on_explicit_launch(self):
+        with patch("crawler.media.magpie", return_value={"available": True}):
+            self.station.handle(dict(op="magpie"))
+            self.ai.manager.stop.assert_not_called()
+            self.station.handle(dict(op="magpie", start=True))
+            self.ai.manager.stop.assert_called_once()
+
     def test_custom_endpoint_takes_priority(self):
         call = self.station.handle
         call(dict(op="configure", mode="local", model="other", endpoint="http://localhost:11434/v1"))

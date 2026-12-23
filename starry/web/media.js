@@ -93,7 +93,13 @@ export function browserHub({tabs,current,activate,close,create,send,display,layo
 
 export function mediaDesk({tabs,current,request,notify,bridge,begin,activate},addFile){
  const jobs=new Map(),screen=$('surface'),tools=$('transport')
- let serial=0,active=null
+ let serial=0,active=null,scaling=false
+ function scalingView(enable){
+   if(scaling===enable)return
+   scaling=enable
+   document.body.classList.toggle('cinema',enable)
+   bridge.postMessage(enable?'video:on':'video:off')
+ }
  function native(op,bytes,arg=0){
    const key=String(++serial)
    return new Promise((resolve,reject)=>{
@@ -214,7 +220,7 @@ export function mediaDesk({tabs,current,request,notify,bridge,begin,activate},ad
    const speed=node('select')
    for(const rate of [0.5,0.75,1,1.25,1.5,2,3])speed.add(new Option(rate+'×',rate,false,rate===1))
    speed.onchange=()=>v.playbackRate=Number(speed.value)
-   t.controls=[speed,button('画中画',action(t,async()=>document.pictureInPictureElement?document.exitPictureInPicture():v.requestPictureInPicture())),
+   t.controls=[speed,button('无边框全屏',()=>scalingView(true)),button('画中画',action(t,async()=>document.pictureInPictureElement?document.exitPictureInPicture():v.requestPictureInPicture())),
      button('截图',action(t,async()=>{
        const a=node('a');a.href=frame(t).toDataURL();a.download='STARRY-'+Math.floor(v.currentTime)+'.png';a.click()
      })),button('识别画面',action(t,()=>scan(t)))]
@@ -285,6 +291,7 @@ export function mediaDesk({tabs,current,request,notify,bridge,begin,activate},ad
    }
  }
  function show(t){
+   if(scaling)scalingView(false)
    if(active!==t)active?.player?.pause()
    active=t
    if(!t)return
@@ -328,12 +335,15 @@ export function mediaDesk({tabs,current,request,notify,bridge,begin,activate},ad
  document.addEventListener('drop',e=>{
    e.preventDefault();document.body.classList.remove('dropping');open([...e.dataTransfer.files])
  })
- document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('cinema')})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){scalingView(false);document.body.classList.remove('cinema')}})
  request('magpie').then(d=>$('magpie').hidden=!d.available).catch(()=>{})
  $('magpie').onclick=async()=>{
    try{
+     const t=active
+     if(!t)return
      if(!(await request('magpie',{start:true})).available)throw Error('找不到 Magpie')
-     document.body.classList.add('cinema');notify('回到本窗口后使用 Magpie 缩放快捷键，Esc 退出净览')
+     if(active!==t)return
+     scalingView(true)
    }catch(e){notify(e.message)}
  }
  return {show,dispose,receive,async verify(){

@@ -87,7 +87,7 @@ def build(label: str = "") -> Path:
     print("独立构建目录：", target, flush=True)
     public_source(target)
     command = [
-        sys.executable, "-B", "-m", "PyInstaller", "--onedir", "--console", "--hide-console", "hide-early",
+        sys.executable, "-B", "-m", "PyInstaller", "--onedir", "--windowed",
         "--noupx", "--optimize", "1", "--name", NAME, "--icon", "index.ico", "--version-file", "version_gui.txt",
         "--add-data", "config;config", "--add-data", "examples;examples", "--add-data", "assets;assets",
     ]
@@ -111,8 +111,11 @@ def build(label: str = "") -> Path:
     # A Low-integrity launcher cannot create Windows speech recognition contexts.
     # Only normalize the generated launcher, leaving WebView and user profiles alone.
     if os.name == "nt":
-        subprocess.run([str(Path(os.environ["SystemRoot"]) / "System32/icacls.exe"),
-                        str(exe), "/setintegritylevel", "Medium"], check=True, stdout=subprocess.DEVNULL)
+        label_result = subprocess.run(
+            [str(Path(os.environ["SystemRoot"]) / "System32/icacls.exe"), str(exe), "/setintegritylevel", "Medium"],
+            stdout=subprocess.DEVNULL)
+        if label_result.returncode:
+            print("警告：无法为构建副本设置普通完整性级别。部署时保留原入口权限，并核验系统语音识别。")
     print("待验收：", exe)
     print("EXE SHA-256", hashlib.sha256(exe.read_bytes()).hexdigest())
     print("目录字节数", sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()))

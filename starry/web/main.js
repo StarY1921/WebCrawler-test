@@ -121,7 +121,9 @@ all('[data-tool]').forEach(b=>b.onclick=()=>{
 syncView()
 illuminate(lights.includes(localStorage.light)?localStorage.light:'day')
 async function go(next,preferred,fromTab=false){
+  const resize=page==='media'||next==='media'
   page=next;document.body.dataset.page=next
+  if(resize)scene?.resize()
   for(const id of ['home','factory','archive','browser','media'])$(id).hidden=id!==next
   all('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===next))
   browser.pageChanged(next,fromTab);resetView();selected=-1;tone()

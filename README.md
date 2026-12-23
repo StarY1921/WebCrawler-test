@@ -2,11 +2,13 @@
 
 [![Version](https://img.shields.io/badge/version-1.38.5-D9F24B)](https://github.com/StarY1921/WebCrawler-test)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-1242-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-1244-brightgreen)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **星 STARRY** 是 Windows 桌面采集与研究工具，原名寻据。完整解压 STARRY-Windows.zip，在可写目录双击 STARRY.exe。保留同级的 StarryUI 和 _internal。三维界面使用系统 WebView2 Runtime，随包提供 Three.js、字体与模型代码。
+
+桌面入口为图形程序，双击不需要终端。启动诊断保存在程序目录的 `data/desktop.log`。PowerShell 脚本可用 `& .\STARRY.exe --cli --version | Out-Host` 等待命令行输出。
 
 ### 打开本地资料
 
@@ -18,7 +20,7 @@
 - **文本与表格**　TXT、Markdown、JSON、HTML 以安全纯文本查看，不执行脚本。CSV、XLSX 显示首张数据表的前 300 行、48 列，公式只显示已有缓存值。文本和表格限 2 MB。
 - **混合研究**　点「整理与分析」选择本地文字和网页，最多 8 份，按问题提取摘录。核对后再发给模型，导出带文件名、网页出处和引用编号的报告。摘要依赖提取到的文字，未做画面语义识别。
 - **浏览管理**　可给标签填写分组名、选择另一网页左右分屏、恢复上次网页。恢复时省略查询参数、片段和本地文件，登录后的页面可能需要重新定位。Ctrl+H 打开近期历史，Ctrl+J 查看本次下载并取消进行中的下载。清除历史与会话只清理 STARRY 地址记录，不清理浏览器缓存或站点登录。
-- **Magpie**　已登记的电脑可从本地阅读区点「打开 Magpie」，回到 STARRY 后用 Magpie 自己的缩放快捷键。先停用缩放，再按 Esc 退出净览。缩放与画质由外部工具负责，分享包不含 Magpie 和驱动。
+- **Magpie**　从本地播放页点「Magpie · 全屏播放」，会释放 STARRY 自行启动的本机模型并铺满当前屏幕。切回视频后按 Magpie 的全屏快捷键（本机 Alt+Shift+A）。再按一次停用缩放，然后按 Esc 还原窗口。仅点「无边框全屏」不会启动 Magpie 或停止模型。缩放与画质由外部工具负责，分享包不含 Magpie 和驱动。
 
 ### 网页采集与研究
 

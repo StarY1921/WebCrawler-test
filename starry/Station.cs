@@ -69,6 +69,34 @@ partial class Station : Form {
         bar.Controls.Add(b);
     }
 
+    Rectangle videoRestore;
+    FormWindowState videoState;
+    FormBorderStyle videoBorder;
+    bool videoFull;
+
+    void VideoBounds(bool enter) {
+        if(enter==videoFull)return;
+        videoFull=enter;
+        SuspendLayout();
+        try {
+            if(enter){
+                var target=Screen.FromControl(this).Bounds;
+                videoState=WindowState;
+                videoBorder=FormBorderStyle;
+                videoRestore=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
+                WindowState=FormWindowState.Normal;
+                bar.Hide();
+                FormBorderStyle=FormBorderStyle.None;
+                Bounds=target;
+            }else{
+                FormBorderStyle=videoBorder;
+                Bounds=videoRestore;
+                bar.Show();
+                WindowState=videoState;
+            }
+        } finally { ResumeLayout(true); }
+    }
+
     void Caption() {
         AddControl(minimize,"最小化");
         AddControl(maximize,"最大化");
@@ -144,17 +172,7 @@ partial class Station : Form {
                 var env = await CoreWebView2Environment.CreateAsync(null,profile);
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
-                var beforeFull=WindowState;
-                var border=FormBorderStyle;
-                core.ContainsFullScreenElementChanged+=(sender,args)=>{
-                    if(core.ContainsFullScreenElement){
-                        beforeFull=WindowState;bar.Hide();WindowState=FormWindowState.Normal;
-                        FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;
-                    }else{
-                        WindowState=FormWindowState.Normal;FormBorderStyle=border;
-                        WindowState=beforeFull;bar.Show();
-                    }
-                };
+                core.ContainsFullScreenElementChanged+=(sender,args)=>VideoBounds(core.ContainsFullScreenElement);
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
@@ -167,6 +185,9 @@ partial class Station : Form {
                     if(b.Source != Root+"index.html") return;
                     if(b.WebMessageAsJson == "\"ready\"") {ready=true; splash.Hide(); return;}
                     var json=b.WebMessageAsJson;
+                    if(json=="\"video:on\""||json=="\"video:off\""){
+                        VideoBounds(json=="\"video:on\""||core.ContainsFullScreenElement);return;
+                    }
                     if(json.StartsWith("\"media:")){MediaCommand(json.Trim('"'));return;}
                     foreach(string theme in new[]{"day","dusk","night"})
                         if(json=="\"theme:"+theme+"\""){Theme(theme);return;}
@@ -351,6 +372,15 @@ partial class Station : Form {
             string state = await view.ExecuteScriptAsync("document.body.dataset.proof");
             Console.Error.WriteLine(name+" "+state);
             if(state=="null" || state.IndexOf(name)<0) {Fail();return;}
+            if(name=="media"){
+                var previous=Bounds;
+                VideoBounds(true);
+                await Task.Delay(220);
+                if(bar.Visible || view.ClientSize!=Screen.FromControl(this).Bounds.Size){Fail();return;}
+                VideoBounds(false);
+                await Task.Delay(220);
+                if(!bar.Visible || Bounds!=previous){Fail();return;}
+            }
             if(name=="browser" && (activeTab==0 || !tabs[activeTab].Visible)){Fail();return;}
             if(name=="browser"){
                 var guestTab=tabs[activeTab];

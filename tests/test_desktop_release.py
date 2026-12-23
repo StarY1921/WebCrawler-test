@@ -34,6 +34,19 @@ class SettingsRoundTripTest(unittest.TestCase):
                     self.assertEqual(data[key], future[key])
                 self.assertFalse(list(path.glob("*.tmp")))
 
+    def test_gui_log_preserves_existing_streams(self):
+        import launcher_gui
+        import sys
+        with tempfile.TemporaryDirectory() as folder, patch.object(sys, "stderr", None):
+            out = sys.stdout
+            launcher_gui._gui_streams(Path(folder))
+            try:
+                print("startup", file=sys.stderr)
+                self.assertIs(sys.stdout, out)
+                self.assertIn("startup", (Path(folder) / "data" / "desktop.log").read_text("utf8"))
+            finally:
+                sys.stderr.close()
+
     def test_version_does_not_need_to_seed_a_user_config(self):
         import launcher_gui
 

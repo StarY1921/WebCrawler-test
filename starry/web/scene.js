@@ -133,6 +133,10 @@ export function build(node){
   const clip=[section]
   let split=0,lighting=''
   const update=()=>{
+    if(document.body.dataset.page==='media'){
+      renderer.setSize(1,1,false)
+      return
+    }
     renderer.setPixelRatio(Math.min(devicePixelRatio,mode===1?.8:1.55))
     renderer.setSize(innerWidth,innerHeight)
     renderer.shadowMap.enabled=mode!==1
@@ -154,7 +158,7 @@ export function build(node){
   node.onlostpointercapture=()=>drag=null
   node.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.001),.72,1.6)
   return {
-    loaded:orbitTick.loaded,
+    loaded:orbitTick.loaded,resize:update,
     reset(){zoom=1;target=0;focus=-1},
     mode(value){mode=value;update()},
     select(i){focus=i},
